@@ -5,11 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAccount } from "wagmi";
 import { networks, repoUrl } from "@/lib/env";
-import { GitHubIcon } from "./Icons";
+import { GitHubIcon, Logo } from "./Icons";
 import { useNetwork } from "@/lib/network";
 
 const links = [
-  { href: "/", label: "Try to trick it" },
+  { href: "/", label: "Playground" },
   { href: "/audit", label: "Audit log" },
   { href: "/mandate", label: "Your mandate" },
   { href: "/docs", label: "Docs" },
@@ -24,10 +24,10 @@ export function Header() {
   return (
     <>
       <header className="topbar">
-        <div className="shell">
-          <Link href="/" className="brand">
-            <span className="brand-mark" aria-hidden="true" />
-            <span className="brand-name">TwinSeal</span>
+        <div className="container">
+          <Link href="/" className="brand" aria-label="TwinSeal home">
+            <Logo size={26} />
+            TwinSeal
           </Link>
           <nav className="nav" aria-label="Main">
             {links.map((l) => {
@@ -40,12 +40,8 @@ export function Header() {
             })}
           </nav>
           <div className="topbar-end">
-            <a className="gh-link" href={repoUrl} target="_blank" rel="noreferrer" title="Source code on GitHub">
-              <GitHubIcon />
-              <span>GitHub</span>
-            </a>
             {networks.length > 1 && (
-              <div className="net-switch" role="radiogroup" aria-label="Network">
+              <div className="seg" role="radiogroup" aria-label="Network">
                 {networks.map((n) => (
                   <button
                     key={n.key}
@@ -56,45 +52,64 @@ export function Header() {
                     title={`${n.chain.name} · chain ${n.chain.id}`}
                     onClick={() => select(n.key)}
                   >
-                    <span className={`net-dot ${n.key}`} aria-hidden="true" />
+                    <span className="dot" style={{ color: n.key === "aevum" ? "var(--good)" : "var(--warn)" }} aria-hidden="true" />
                     {n.label}
                   </button>
                 ))}
               </div>
             )}
-            <ConnectButton chainStatus="icon" showBalance={false} accountStatus="address" />
+            <a className="icon-btn" href={repoUrl} target="_blank" rel="noreferrer" title="Source code on GitHub" aria-label="Source code on GitHub">
+              <GitHubIcon size={16} />
+            </a>
+            <ConnectButton chainStatus="icon" showBalance={false} accountStatus="address" label="Connect" />
           </div>
         </div>
       </header>
       {switchingTo && (
         <div className="banner info" role="status">
-          <div className="shell">
+          <div className="container">
             <span>
-              Confirm the switch to <strong>{switchingTo.chain.name}</strong> in your wallet. If no window opened, click the wallet icon in your
-              browser toolbar.
+              Confirm the switch to <strong>{switchingTo.chain.name}</strong> in your wallet.
             </span>
           </div>
         </div>
       )}
       {switchError && !switchingTo && (
         <div className="banner" role="alert">
-          <div className="shell">
+          <div className="container">
             <span>{switchError}</span>
           </div>
         </div>
       )}
       {wrongNetwork && (
         <div className="banner" role="alert">
-          <div className="shell">
+          <div className="container">
             <span>
-              Your wallet is on another network. This app is set to <strong>{net.chain.name} ({net.chain.id})</strong>.
+              Your wallet is on another network. Switch to <strong>{net.chain.name}</strong>.
             </span>
-            <button type="button" className="btn warn small" onClick={() => select(net.key)}>
+            <button type="button" className="btn sm secondary" onClick={() => select(net.key)}>
               Switch network
             </button>
           </div>
         </div>
       )}
     </>
+  );
+}
+
+export function Footer() {
+  return (
+    <footer className="footer">
+      <div className="container">
+        <span>TwinSeal · built on QDay Aevum testnet · MIT</span>
+        <nav aria-label="Footer">
+          <Link href="/docs">Docs</Link>
+          <Link href="/audit">Audit log</Link>
+          <a href={repoUrl} target="_blank" rel="noreferrer">
+            GitHub
+          </a>
+        </nav>
+      </div>
+    </footer>
   );
 }

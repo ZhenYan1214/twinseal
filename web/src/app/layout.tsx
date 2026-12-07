@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Inter_Tight, JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
-import { Header } from "@/components/Header";
+import { Footer, Header } from "@/components/Header";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -21,6 +21,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <Providers>
           <Header />
           {children}
+          <Footer />
         </Providers>
       </body>
     </html>

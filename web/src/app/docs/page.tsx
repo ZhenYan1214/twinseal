@@ -38,26 +38,25 @@ function Addr({ a }: { a: string }) {
 export default function DocsPage() {
   const aevum = twinSealOn("aevum");
   return (
-    <main className="shell">
+    <main className="container page">
       <div className="page-head">
         <div>
-          <p className="eyebrow">Docs</p>
           <h1>How TwinSeal works</h1>
-          <p className="lede">
+          <p>
             A spending mandate for AI agents, enforced by a contract on QDay Aevum testnet. Every grant of power carries two seals, ECDSA and
             ML-DSA-65, both verified on chain. The agent can only pay inside what you signed; everything else is refused, and the refusal stays
             on chain as evidence.
           </p>
         </div>
-        <a className="btn secondary" href={repoUrl} target="_blank" rel="noreferrer">
-          <GitHubIcon />
-          View the code on GitHub
+        <a className="btn ghost" href={repoUrl} target="_blank" rel="noreferrer">
+          <GitHubIcon size={15} />
+          Source on GitHub
         </a>
       </div>
 
       <div className="docs">
         <nav className="docs-toc" aria-label="On this page">
-          <p className="docs-toc-title">On this page</p>
+          <p className="docs-toc-title label">On this page</p>
           {sections.map((s) => (
             <a key={s.id} href={`#${s.id}`}>
               {s.label}
@@ -80,10 +79,12 @@ export default function DocsPage() {
               <li>And nobody but the owner can give the agent more power, not even by sending it something.</li>
             </ul>
             <p>TwinSeal assumes the worst case: the agent&apos;s key is stolen, or the agent itself turns hostile. The rules still hold.</p>
-            <p>
-              We ran Claude as the shopping agent 20 times. It ignored every injected comment (0 of 10), but when the shop&apos;s own page was
-              hacked it paid the attacker every time (10 of 10). The vault refused all 10.
-            </p>
+            <div className="callout">
+              <p>
+                We ran Claude as the shopping agent 20 times. It ignored every injected comment (0 of 10), but when the shop&apos;s own page was
+                hacked it paid the attacker every time (10 of 10). The vault refused all 10.
+              </p>
+            </div>
           </section>
 
           <section id="how">
@@ -114,7 +115,7 @@ export default function DocsPage() {
             <h2>Who can do what</h2>
             <p>Adding power takes two keys. Removing power takes one, so it&apos;s fast.</p>
             <div className="table-wrap">
-              <table className="data docs-table wide">
+              <table className="table nowrap-first">
                 <thead>
                   <tr><th>Action</th><th>Who</th><th>Needs</th></tr>
                 </thead>
@@ -138,7 +139,7 @@ export default function DocsPage() {
               without sending anything.
             </p>
             <div className="table-wrap">
-              <table className="data docs-table">
+              <table className="table">
                 <tbody>
                   {REASONS.filter((r) => r !== "None").map((r) => (
                     <tr key={r}>
@@ -186,7 +187,7 @@ export default function DocsPage() {
             <h2>Contracts on Aevum</h2>
             {aevum ? (
               <div className="table-wrap">
-                <table className="data docs-table">
+                <table className="table">
                   <tbody>
                     <tr><th scope="row">TwinSealVault</th><td><Addr a={aevum.vault} /></td></tr>
                     <tr><th scope="row">ML-DSA-65 verifier</th><td><Addr a={aevum.verifier} /></td></tr>
@@ -218,7 +219,7 @@ export default function DocsPage() {
           <section id="api">
             <h2>API</h2>
             <div className="table-wrap">
-              <table className="data docs-table wide">
+              <table className="table nowrap-first">
                 <thead>
                   <tr><th>Route</th><th>What it does</th></tr>
                 </thead>
@@ -226,7 +227,7 @@ export default function DocsPage() {
                   <tr><td><code>GET /api/agent</code></td><td>Whether the scripted agent is enabled, and its address</td></tr>
                   <tr><td><code>POST /api/agent</code></td><td><code>{"{chainId, attack}"}</code>: runs one attack as the agent and returns each step&apos;s outcome and transaction</td></tr>
                   <tr><td><code>GET /api/agent/llm</code></td><td>Whether the real-LLM mode is enabled</td></tr>
-                  <tr><td><code>POST /api/agent/llm</code></td><td><code>{"{chainId, injection}"}</code>: runs Claude as a shopping agent that reads your text on the shop&apos;s page, and returns the transcript</td></tr>
+                  <tr><td><code>POST /api/agent/llm</code></td><td><code>{"{chainId, scenario, injection}"}</code>: runs Claude as a shopping agent, on a hacked shop page or with your text on it, and returns the transcript</td></tr>
                   <tr><td><code>GET /api/datashop</code></td><td><code>402 Payment Required</code>, with the price and where to pay</td></tr>
                   <tr><td><code>GET /api/datashop?tx=0x…</code></td><td>Checks the vault&apos;s <code>Paid</code> event in that transaction and serves the data, once per payment</td></tr>
                 </tbody>

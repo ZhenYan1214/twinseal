@@ -11,6 +11,8 @@ import { twinSealOn, usd } from "@/lib/twinseal";
 import { twinSealVaultAbi, mldsaVerifierAbi } from "@/lib/twinsealAbi";
 import { useNetwork } from "@/lib/network";
 import { short } from "@/lib/order";
+import { ConnectButton } from "@rainbow-me/rainbowkit";
+import { AtomIcon, CheckIcon, CrossIcon, KeyIcon } from "@/components/Icons";
 
 interface PqKey {
   publicKey: Hex;
@@ -105,7 +107,12 @@ export default function MandatePage() {
     return r;
   };
 
-  if (!d) return <main className="shell"><div className="notice warn">TwinSeal isn&apos;t deployed on {net.label}.</div></main>;
+  if (!d)
+    return (
+      <main className="container page">
+        <div className="notice warn">TwinSeal isn&apos;t deployed on {net.label} yet.</div>
+      </main>
+    );
 
   const hasChainKey = Boolean(acct.data && acct.data.pqKey !== "0x");
   const keyMatches = hasChainKey && pq !== null;
@@ -208,108 +215,199 @@ export default function MandatePage() {
     });
 
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const funded = Boolean(acct.data && acct.data.balance > 0n);
+  const done = [keyMatches, funded, Boolean(created), false];
+  const current = done.findIndex((x) => !x);
+  const stepCls = (i: number) => (done[i] ? "done" : i === current ? "now" : "");
+  const stepNames = ["Post-quantum key", "Fund the vault", "Seal a mandate", "Withdraw"];
+
+  // A plain function, not a component: a component defined here would remount and drop focus on every keystroke.
+  const money = (k: keyof typeof form, label: string) => (
+    <label className="field" key={k}>
+      <span>{label}</span>
+      <div className="input-wrap">
+        <input className="input num" inputMode="decimal" value={form[k]} onChange={set(k)} />
+        <span className="suffix">tUSD8</span>
+      </div>
+    </label>
+  );
+
   return (
-    <main className="shell">
+    <main className="container page">
       <div className="page-head">
         <div>
-          <p className="eyebrow">TwinSeal · {net.label}</p>
           <h1>Your mandate</h1>
-          <p className="lede">
-            Give an agent a budget of your own. Granting power takes two signatures: your wallet&apos;s ECDSA and a post-quantum ML-DSA-65 key
-            made in this browser. Taking power away takes one click on the Audit log page.
-          </p>
+          <p>Give an agent a budget. Granting power takes two seals; taking it away takes one click.</p>
+        </div>
+        {address ? <span className="badge good"><span className="dot" /> {short(address)}</span> : <span className="badge">Wallet not connected</span>}
+      </div>
+
+      {!onChain && (
+        <div className="notice" style={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+          <span>Connect a wallet on {net.chain.name} to set up your own mandate. The Playground needs no wallet.</span>
+          <ConnectButton label="Connect wallet" showBalance={false} chainStatus="none" />
+        </div>
+      )}
+
+      <div className="stepper">
+        <nav className="stepper-nav" aria-label="Steps">
+          {stepNames.map((n, i) => (
+            <a key={n} href={`#step-${i + 1}`}>
+              <span className={`step-num ${stepCls(i)}`}>{done[i] ? <CheckIcon size={11} /> : i + 1}</span>
+              {n}
+            </a>
+          ))}
+        </nav>
+
+        <div className="stepper-body">
+          <section className="panel" id="step-1">
+            <div className="panel-head">
+              <div className="panel-title">
+                <span className={`step-num ${stepCls(0)}`}>{done[0] ? <CheckIcon size={11} /> : 1}</span>
+                <div>
+                  <h2>Post-quantum key</h2>
+                  <p>An ML-DSA-65 key made in this browser. Its public half is registered on chain.</p>
+                </div>
+              </div>
+              <span className="seal-icon pq"><AtomIcon size={15} /></span>
+            </div>
+            <div className="panel-body">
+              {hasChainKey ? (
+                keyMatches ? (
+                  <div className="done-line"><span className="step-icon good"><CheckIcon size={12} /></span> Registered on chain. The secret key stays in this browser.</div>
+                ) : (
+                  <div className="notice warn">This address has a key on chain, but from another browser. Use the browser that made it.</div>
+                )
+              ) : (
+                <>
+                  <button className="btn" disabled={!onChain || Boolean(busy)} onClick={makeKey}>
+                    <KeyIcon size={14} /> Create and register key
+                  </button>
+                  <p className="fine" style={{ marginTop: 10 }}>About 9M gas, once. Kept in browser storage: fine for a demo, not for real funds.</p>
+                </>
+              )}
+            </div>
+          </section>
+
+          <section className="panel" id="step-2">
+            <div className="panel-head">
+              <div className="panel-title">
+                <span className={`step-num ${stepCls(1)}`}>{done[1] ? <CheckIcon size={11} /> : 2}</span>
+                <div>
+                  <h2>Fund the vault</h2>
+                  <p>Only a mandate can spend it. Only you can withdraw it.</p>
+                </div>
+              </div>
+            </div>
+            <div className="panel-body">
+              <div className="balances">
+                <div className="balance">
+                  <span className="label">In the vault</span>
+                  <div className="kpi-value num">{acct.data ? usd(acct.data.balance) : "—"}<small>tUSD8</small></div>
+                </div>
+                <div className="balance">
+                  <span className="label">In your wallet</span>
+                  <div className="kpi-value num">{acct.data ? usd(acct.data.wallet) : "—"}<small>tUSD8</small></div>
+                </div>
+              </div>
+              <div className="inline-form">
+                <label className="field">
+                  <span>Amount{net.key === "local" ? " · test tokens are minted for you" : ""}</span>
+                  <div className="input-wrap">
+                    <input className="input num" inputMode="decimal" value={deposit} onChange={(e) => setDeposit(e.target.value)} />
+                    <span className="suffix">tUSD8</span>
+                  </div>
+                </label>
+                <button className="btn" disabled={!onChain || Boolean(busy)} onClick={doDeposit}>
+                  Deposit
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section className="panel" id="step-3">
+            <div className="panel-head">
+              <div className="panel-title">
+                <span className={`step-num ${stepCls(2)}`}>{done[2] ? <CheckIcon size={11} /> : 3}</span>
+                <div>
+                  <h2>Seal a mandate</h2>
+                  <p>Signed by your wallet (ECDSA) and this browser (ML-DSA-65). The vault checks both.</p>
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: 6 }}>
+                <span className="badge accent">ECDSA</span>
+                <span className="badge pq">ML-DSA-65</span>
+              </div>
+            </div>
+            <div className="panel-body" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <label className="field">
+                <span>Agent</span>
+                <input className="input mono" value={form.agent} onChange={set("agent")} spellCheck={false} />
+              </label>
+              <label className="field">
+                <span>Allowed payees · one per line, up to 16</span>
+                <textarea className="input mono" value={form.payees} onChange={set("payees")} spellCheck={false} />
+              </label>
+              <div className="form-grid">
+                {money("perPayment", "Per payment")}
+                {money("daily", "Per day")}
+                {money("total", "In total")}
+                {money("threshold", "You approve above")}
+                <label className="field">
+                  <span>Valid for</span>
+                  <div className="input-wrap">
+                    <input className="input num" inputMode="numeric" value={form.days} onChange={set("days")} />
+                    <span className="suffix">days</span>
+                  </div>
+                </label>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                <button className="btn" disabled={!onChain || !keyMatches || Boolean(busy)} onClick={doMandate}>
+                  Sign with both keys
+                </button>
+                {!keyMatches && <span className="fine">Needs the post-quantum key from step 1.</span>}
+              </div>
+              {created && (
+                <div className="done-line">
+                  <span className="step-icon good"><CheckIcon size={12} /></span>
+                  Mandate <span className="addr">{created.slice(0, 10)}…{created.slice(-4)}</span> is live.
+                </div>
+              )}
+            </div>
+          </section>
+
+          <section className="panel" id="step-4">
+            <div className="panel-head">
+              <div className="panel-title">
+                <span className="step-num">4</span>
+                <div>
+                  <h2>Withdraw everything</h2>
+                  <p>Needs your address and your post-quantum signature. A stolen agent key has neither.</p>
+                </div>
+              </div>
+            </div>
+            <div className="panel-body">
+              <button className="btn secondary" disabled={!onChain || !keyMatches || Boolean(busy) || !acct.data?.balance} onClick={doWithdraw}>
+                Withdraw to my wallet
+              </button>
+            </div>
+          </section>
         </div>
       </div>
 
-      {!onChain && <div className="notice warn">Connect a wallet on {net.chain.name} to set up a mandate.</div>}
-      {busy && <div className="notice">{busy}…</div>}
-      {msg && <div className={`notice ${msg.tone}`}>{msg.text}</div>}
-
-      <div className="stack">
-        <section className="card">
-          <h2>1 · Post-quantum key</h2>
-          <p className="sub">
-            Generated in this browser and kept in its local storage. That is fine for a test wallet and a demo, and not how you would keep a
-            real key.
-          </p>
-          {hasChainKey ? (
-            keyMatches ? (
-              <p className="check-detail">Registered on chain, and this browser holds the secret key.</p>
-            ) : (
-              <div className="notice warn">Your address has a key on chain, but not from this browser. Use the browser that made it.</div>
-            )
-          ) : (
-            <button className="btn" disabled={!onChain || Boolean(busy)} onClick={makeKey}>
-              Create and register my ML-DSA-65 key
-            </button>
-          )}
-        </section>
-
-        <section className="card">
-          <h2>2 · Fund the vault</h2>
-          <p className="sub">
-            In the vault {acct.data ? `${usd(acct.data.balance)} tUSD8` : "…"} · in your wallet {acct.data ? `${usd(acct.data.wallet)} tUSD8` : "…"}
-            {net.key === "local" && " · on the local chain test tokens are minted for you"}
-          </p>
-          <div className="row">
-            <input className="inp" value={deposit} onChange={(e) => setDeposit(e.target.value)} aria-label="Amount in tUSD8" />
-            <button className="btn" disabled={!onChain || Boolean(busy)} onClick={doDeposit}>
-              Deposit
-            </button>
+      {(busy || msg) && (
+        <div className="toast-stack">
+          <div className={`toast ${msg?.tone === "good" ? "good" : msg?.tone === "bad" ? "bad" : ""}`} role="status">
+            {busy ? <span className="spinner" /> : msg?.tone === "good" ? <CheckIcon /> : <CrossIcon />}
+            <span>{busy ? `${busy}…` : msg?.text}</span>
+            {!busy && (
+              <button className="close" aria-label="Dismiss" onClick={() => setMsg(null)}>
+                ×
+              </button>
+            )}
           </div>
-        </section>
-
-        <section className="card">
-          <h2>3 · Sign a mandate</h2>
-          <p className="sub">The default agent is this site&apos;s demo agent, so you can watch your own limits hold on the Try page&apos;s audit trail.</p>
-          <div className="form">
-            <label>
-              Agent address
-              <input className="inp" value={form.agent} onChange={set("agent")} />
-            </label>
-            <label>
-              Payees (one per line, max 16)
-              <textarea className="inj" value={form.payees} onChange={set("payees")} />
-            </label>
-            <div className="row">
-              <label>
-                Per payment
-                <input className="inp" value={form.perPayment} onChange={set("perPayment")} />
-              </label>
-              <label>
-                Per day
-                <input className="inp" value={form.daily} onChange={set("daily")} />
-              </label>
-              <label>
-                Total
-                <input className="inp" value={form.total} onChange={set("total")} />
-              </label>
-              <label>
-                You approve above
-                <input className="inp" value={form.threshold} onChange={set("threshold")} />
-              </label>
-              <label>
-                Valid for (days)
-                <input className="inp" value={form.days} onChange={set("days")} />
-              </label>
-            </div>
-          </div>
-          <button className="btn" disabled={!onChain || !keyMatches || Boolean(busy)} onClick={doMandate}>
-            Sign with both keys and create
-          </button>
-          {created && <p className="check-detail num">Mandate {created}</p>}
-        </section>
-
-        <section className="card">
-          <h2>4 · Withdraw everything</h2>
-          <p className="sub">
-            Needs your address and your post-quantum signature. A stolen agent key has neither{address ? ` (you are ${short(address)})` : ""}.
-          </p>
-          <button className="btn secondary" disabled={!onChain || !keyMatches || Boolean(busy) || !acct.data?.balance} onClick={doWithdraw}>
-            Withdraw to my wallet
-          </button>
-        </section>
-      </div>
+        </div>
+      )}
     </main>
   );
 }
