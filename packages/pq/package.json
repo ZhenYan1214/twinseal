@@ -1,0 +1,28 @@
+{
+  "name": "@twinseal/pq",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "main": "src/index.js",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "scripts": {
+    "e2e": "node scripts/e2e-local.mjs",
+    "deploy:local": "node scripts/deploy.mjs",
+    "deploy": "node scripts/deploy.mjs",
+    "setup-demo": "node scripts/setup-demo.mjs",
+    "web-env": "node scripts/web-env.mjs",
+    "check-wallets": "node scripts/check-wallets.mjs"
+  },
+  "dependencies": {
+    "@noble/hashes": "^2.0.1",
+    "@noble/post-quantum": "^0.5.4",
+    "ethers": "^6.16.0"
+  },
+  "types": "src/index.d.ts"
+}

@@ -10,8 +10,8 @@ const interTight = Inter_Tight({ subsets: ["latin"], weight: ["500", "600", "700
 const jetbrains = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-jetbrains", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "Aevum Starter Kit", template: "%s · Aevum Starter Kit" },
-  description: "Build and test stablecoin payments on QDay Aevum testnet.",
+  title: { default: "TwinSeal · spending limits an AI agent can't talk its way out of", template: "%s · TwinSeal" },
+  description: "A vault on QDay Aevum that only pays what the owner's post-quantum signed mandate allows, whatever the agent is told.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

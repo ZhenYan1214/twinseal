@@ -1,8 +1,8 @@
 {
-  "name": "aevum-starter-kit",
+  "name": "twinseal",
   "version": "0.1.0",
   "private": true,
-  "description": "Starter kit for building on QDay Aevum testnet: Foundry contracts, a Next.js app and TypeScript examples.",
+  "description": "TwinSeal: spending mandates for AI agents, signed with ECDSA + ML-DSA-65 and enforced on QDay Aevum.",
   "license": "MIT",
   "packageManager": "pnpm@10.8.1",
   "engines": {

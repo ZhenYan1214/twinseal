@@ -1,0 +1,169 @@
+// Server only: imported by API routes, never by a page. It reads AGENT_PRIVATE_KEY.
+import {
+  BaseError,
+  ContractFunctionRevertedError,
+  createPublicClient,
+  createWalletClient,
+  erc20Abi,
+  maxUint256,
+  http,
+  isHex,
+  keccak256,
+  parseEventLogs,
+  toHex,
+  type Address,
+  type Hex,
+} from "viem";
+import { nonceManager, privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
+import { aevumFork, isAnvilAccount, localAnvil } from "@aevum-kit/aevum";
+import type { Network } from "./env";
+import { twinSealVaultAbi } from "./twinsealAbi";
+import { REASONS, type ReasonName } from "./twinseal";
+
+/**
+ * The demo agent: a server-side key that the demo mandate names as its agent.
+ * The whole point of TwinSeal is that this key is assumed stolen. It can only do what the mandate allows,
+ * so the website lets anyone drive it.
+ */
+const LOCAL_CHAINS = new Set<number>([localAnvil.id, aevumFork.id]);
+// anvil's third public key, the agent setup-demo uses on local chains
+const ANVIL_AGENT_KEY = "0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a";
+
+// Local chains always use anvil's agent key (setup-demo does the same); AGENT_PRIVATE_KEY is for Aevum.
+let configured: PrivateKeyAccount | null | undefined;
+let local: PrivateKeyAccount | undefined;
+export function agentAccount(net: Network): PrivateKeyAccount | undefined {
+  if (LOCAL_CHAINS.has(net.chain.id)) return (local ??= privateKeyToAccount(ANVIL_AGENT_KEY, { nonceManager }));
+  if (configured === undefined) {
+    const raw = process.env.AGENT_PRIVATE_KEY?.trim();
+    const key = (raw ? (raw.startsWith("0x") ? raw : `0x${raw}`) : "") as Hex;
+    configured = key && isHex(key) && key.length === 66 ? privateKeyToAccount(key, { nonceManager }) : null;
+  }
+  return configured && !isAnvilAccount(configured.address) ? configured : undefined;
+}
+
+export const ref = (label: string) => keccak256(toHex(`twinseal:${label}:${Date.now()}:${Math.random()}`));
+
+export interface Outcome {
+  /** paid · pending (waits for the owner) · refused (Refused event) · reverted (the call itself failed) · done (any other transaction) */
+  outcome: "paid" | "pending" | "refused" | "reverted" | "done";
+  reason?: ReasonName;
+  /** For reverts: the custom error name, e.g. NotOwner. */
+  error?: string;
+  hash?: Hex;
+  gasUsed?: string;
+  requestId?: string;
+  amount?: string;
+  payee?: Address;
+}
+
+export function clients(net: Network, account: PrivateKeyAccount) {
+  const transport = http();
+  return {
+    pub: createPublicClient({ chain: net.chain, transport }),
+    wallet: createWalletClient({ account, chain: net.chain, transport }),
+  };
+}
+
+/** The custom error name of a reverted call, if there is one. */
+export function revertName(e: unknown): string {
+  if (e instanceof BaseError) {
+    const r = e.walk((x) => x instanceof ContractFunctionRevertedError);
+    if (r instanceof ContractFunctionRevertedError) return r.data?.errorName ?? r.reason ?? "reverted";
+    return e.shortMessage;
+  }
+  return String(e);
+}
+
+/** Sends agentPay for real and reads what the vault did from the receipt's events. */
+export async function agentPay(
+  net: Network,
+  vault: Address,
+  account: PrivateKeyAccount,
+  mandateId: Hex,
+  payee: Address,
+  amount: bigint,
+  refLabel: string,
+): Promise<Outcome> {
+  const { pub, wallet } = clients(net, account);
+  const call = {
+    account,
+    address: vault,
+    abi: twinSealVaultAbi,
+    functionName: "agentPay",
+    args: [mandateId, payee, amount, ref(refLabel)],
+  } as const;
+  try {
+    await pub.simulateContract(call);
+  } catch (e) {
+    return { outcome: "reverted", error: revertName(e), payee, amount: amount.toString() };
+  }
+  const hash = await wallet.writeContract({ ...call, type: "legacy" });
+  const receipt = await pub.waitForTransactionReceipt({ hash });
+  const logs = parseEventLogs({ abi: twinSealVaultAbi, logs: receipt.logs });
+  const base = { hash, gasUsed: receipt.gasUsed.toString(), payee, amount: amount.toString() };
+  for (const l of logs) {
+    if (l.eventName === "Paid") return { ...base, outcome: "paid" };
+    if (l.eventName === "Refused") return { ...base, outcome: "refused", reason: REASONS[Number(l.args.reason)] };
+    if (l.eventName === "ApprovalRequested") return { ...base, outcome: "pending", requestId: l.args.requestId.toString() };
+  }
+  return { ...base, outcome: "reverted", error: receipt.status === "reverted" ? "reverted on chain" : "no vault event" };
+}
+
+/**
+ * Keeps the public demo from running dry. The two demo shops are throwaway addresses whose keys only this
+ * server holds (TWINSEAL_SHOP_KEYS_<NETWORK>). When the owner's vault balance falls below `low`, each shop
+ * deposits what it earned back into the owner's vault balance. Two ordinary transactions per shop: approve, deposit.
+ * Returns the transactions sent, so the caller can show them.
+ */
+let recycling: Promise<Hex[]> | null = null;
+export function recycle(
+  net: Network,
+  vault: Address,
+  token: Address,
+  owner: Address,
+  low = BigInt(process.env.TWINSEAL_RECYCLE_BELOW ?? 1_000_000), // 1.00 tUSD8
+): Promise<Hex[]> {
+  // one at a time: two overlapping runs would send from the same shop with the same nonce
+  recycling ??= recycleNow(net, vault, token, owner, low).finally(() => (recycling = null));
+  return recycling;
+}
+
+async function recycleNow(net: Network, vault: Address, token: Address, owner: Address, low: bigint): Promise<Hex[]> {
+  let keys: Record<string, string>;
+  try {
+    keys = JSON.parse(process.env[`TWINSEAL_SHOP_KEYS_${net.key.toUpperCase()}`] ?? "{}");
+  } catch {
+    return [];
+  }
+  const pub = createPublicClient({ chain: net.chain, transport: http() });
+  const [balance] = await pub.readContract({ address: vault, abi: twinSealVaultAbi, functionName: "account", args: [owner] });
+  if (balance >= low) return [];
+  const sent: Hex[] = [];
+  for (const raw of Object.values(keys)) {
+    const shop = privateKeyToAccount(raw as Hex);
+    const wallet = createWalletClient({ account: shop, chain: net.chain, transport: http() });
+    const earned = await pub.readContract({ address: token, abi: erc20Abi, functionName: "balanceOf", args: [shop.address] });
+    if (earned === 0n) continue;
+    try {
+      const allowance = await pub.readContract({ address: token, abi: erc20Abi, functionName: "allowance", args: [shop.address, vault] });
+      if (allowance < earned) {
+        const h = await wallet.writeContract({ address: token, abi: erc20Abi, functionName: "approve", args: [vault, maxUint256], type: "legacy" });
+        await pub.waitForTransactionReceipt({ hash: h });
+        sent.push(h);
+      }
+      const h = await wallet.writeContract({
+        address: vault,
+        abi: twinSealVaultAbi,
+        functionName: "deposit",
+        args: [owner, earned],
+        type: "legacy",
+      });
+      await pub.waitForTransactionReceipt({ hash: h });
+      sent.push(h);
+    } catch (e) {
+      console.error("[recycle]", shop.address, revertName(e));
+    }
+  }
+  return sent;
+}

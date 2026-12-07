@@ -15,3 +15,14 @@ contracts/cache/
 contracts/broadcast/
 
 .DS_Store
+
+# vendored verifier build output
+contracts/lib/ETHDILITHIUM/out/
+contracts/lib/ETHDILITHIUM/cache/
+
+# deployment secrets (demo keys, post-quantum secret keys)
+deployments/*.secret.json
+.env
+
+# local anvil deployments change on every run
+deployments/31337.json

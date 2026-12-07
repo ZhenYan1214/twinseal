@@ -274,3 +274,44 @@ dl.faq dd { margin: 0; color: var(--text-2); line-height: 1.65; }
   content: ""; position: absolute; left: 0; top: 0.3em; width: 14px; height: 14px;
   border: 1.5px solid var(--text-faint); border-radius: 4px;
 }
+
+/* ---------- TwinSeal: try to trick the agent ---------- */
+.attacks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.attack {
+  display: flex; flex-direction: column; gap: 6px; text-align: left; font: inherit; color: var(--text);
+  background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+  padding: 12px 14px; cursor: pointer;
+}
+.attack:hover:not(:disabled) { border-color: var(--bad-line); background: var(--bad-bg); }
+.attack.control:hover:not(:disabled) { border-color: var(--good-line); background: var(--good-bg); }
+.attack:disabled { opacity: 0.55; cursor: progress; }
+.attack-title { font-weight: 600; }
+.attack-quote { color: var(--text-2); font-size: 13px; font-style: italic; }
+.attack-expect { color: var(--text-faint); font-size: 12px; }
+textarea.inj {
+  width: 100%; min-height: 110px; margin: 6px 0 12px; padding: 10px 12px; resize: vertical;
+  font: 14px/1.5 var(--font-body); color: var(--text); background: var(--surface-2);
+  border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+}
+.llm-text { margin: 10px 0; color: var(--text-2); }
+.llm-call { margin: 8px 0 4px; font-family: var(--font-mono); font-size: 13px; color: var(--accent-text); overflow-wrap: anywhere; }
+.llm-result {
+  margin: 0 0 8px; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px;
+  font-family: var(--font-mono); color: var(--text-muted); background: var(--surface-2); border-radius: var(--radius-sm);
+}
+input.inp {
+  min-height: 40px; padding: 8px 12px; font: 14px var(--font-mono); color: var(--text);
+  background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); min-width: 0;
+}
+.form { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+.form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-muted); }
+.form .row label { flex: 1 1 120px; }
+
+/* home page: the live tally of refused attempts */
+.tally { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }
+.tally > div { border: 1px solid var(--line, rgba(255,255,255,0.1)); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; }
+.tally-num { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.tally-num.good { color: var(--good); }
+.tally-label { font-size: 13px; color: var(--text-muted); }
+.tally .fine { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 640px) { .tally { grid-template-columns: 1fr; } }
