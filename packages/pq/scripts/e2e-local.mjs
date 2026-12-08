@@ -5,7 +5,7 @@
 //   anvil --hardfork shanghai            (terminal 1)
 //   pnpm --filter @twinseal/pq e2e          (terminal 2)
 //
-// RPC_URL and DEPLOYER_KEY can point it elsewhere (for example `make fork`).
+// RPC_URL and DEPLOYER_KEY can point it elsewhere (for example a local fork of Aevum on port 8555).
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -122,7 +122,7 @@ await send("owner approves request 1", vaultAsOwner.approve(1));
 await send("owner revokes mandate", vaultAsOwner.revoke(mandateId));
 const r5 = await send("agentPay after revoke (refused)", vaultAsAgent.agentPay(mandateId, shopA, 100_000n, ref));
 
-const reasons = ["None", "Revoked", "Expired", "PayeeNotAllowed", "OverPerPaymentCap", "OverDailyCap", "OverTotalCap", "InsufficientBalance", "ZeroAmount"];
+const reasons = ["None", "Revoked", "Expired", "PayeeNotAllowed", "OverPerPaymentCap", "OverDailyCap", "OverTotalCap", "InsufficientBalance", "ZeroAmount", "DuplicateRef", "TooManyHeld"];
 const refusedWhy = (r) => {
   const l = r.logs.map((x) => { try { return vault.interface.parseLog(x); } catch { return null; } }).find((x) => x?.name === "Refused");
   return l ? reasons[Number(l.args.reason)] : "none";

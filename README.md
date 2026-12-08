@@ -10,7 +10,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/QDay_Aevum-testnet-4aa385?style=flat-square&labelColor=101114" alt="QDay Aevum testnet" />
   <img src="https://img.shields.io/badge/ML--DSA--65-verified_on_chain-5fe3ee?style=flat-square&labelColor=101114" alt="ML-DSA-65 verified on chain" />
-  <img src="https://img.shields.io/badge/tests-31_passing-4aa385?style=flat-square&labelColor=101114" alt="31 tests passing" />
+  <img src="https://img.shields.io/badge/tests-33_passing-4aa385?style=flat-square&labelColor=101114" alt="33 tests passing" />
   <img src="https://img.shields.io/badge/Solidity-0.8.24-80818c?style=flat-square&labelColor=101114" alt="Solidity 0.8.24" />
   <img src="https://img.shields.io/badge/license-MIT-80818c?style=flat-square&labelColor=101114" alt="MIT license" />
 </p>
@@ -83,6 +83,7 @@ Claude ignored every injected comment, but trusted a hacked shop page every time
 | Revoke one mandate or all, reject a held payment | owner | wallet only, so it's instant |
 | Approve a held payment | owner | wallet only; releases that one request, and only if every rule still holds |
 | Pay inside the mandate | agent | the agent's key |
+| Withdraw its own held payment | agent | the agent's key; moves nothing, frees the queue place |
 | Send tokens or "gifts" to the vault | anyone | grants no power |
 
 Signatures are EIP-712, bound to the chain and the vault, and single-use. Each invoice can be paid once per owner and payee, even from a new mandate. The post-quantum key never leaves the owner's browser except as a passphrase-encrypted backup, and the vault takes no deposit until that key is registered. The full list is in the [write-up](docs/DETAILS.md#safety-and-controls).

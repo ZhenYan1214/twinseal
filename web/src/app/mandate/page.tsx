@@ -89,10 +89,15 @@ export default function MandatePage() {
     setFilledFor(d.vault);
     setForm((f) => ({ ...f, agent: d.demo.agent, payees: Object.values(d.demo.shops).join("\n") }));
   }, [d, filledFor]);
+  // true when the key in `pq` was only found under `:pending`: registration may have been mined after the page lost track
+  const [fromPending, setFromPending] = useState(false);
   useEffect(() => {
     const name = d && address ? keyName(net.chain.id, d.vault, address) : null;
-    const key = name ? loadKey(name) : null;
+    const saved = name ? loadKey(name) : null;
+    const pending = name && !saved ? loadKey(`${name}:pending`) : null;
+    const key = saved ?? pending;
     setPq(key);
+    setFromPending(Boolean(pending));
     setBackupChecked(Boolean(name && key && localStorage.getItem(backupCheckedName(name)) === keccak256(key.publicKey)));
   }, [d, address, net.chain.id]);
 
@@ -123,6 +128,16 @@ export default function MandatePage() {
       return ok === toFunctionSelector("verify(bytes,bytes32,bytes)");
     },
   });
+
+  // A key saved under `:pending` that the verifier confirms is the one on chain: the registration went through, so
+  // keep it as this browser's key. Otherwise the owner would hold a registered key that no page could use or back up.
+  useEffect(() => {
+    if (!fromPending || !pq || !d || !address || match.data !== true) return;
+    const name = keyName(net.chain.id, d.vault, address);
+    localStorage.setItem(name, JSON.stringify(pq));
+    localStorage.removeItem(`${name}:pending`);
+    setFromPending(false);
+  }, [fromPending, pq, d, address, net.chain.id, match.data]);
 
   async function step(label: string, fn: () => Promise<string | void>) {
     setBusy(label);
@@ -186,6 +201,7 @@ export default function MandatePage() {
       localStorage.setItem(name, JSON.stringify(key));
       localStorage.removeItem(`${name}:pending`);
       setPq(key);
+      setFromPending(false);
       setBackupChecked(false);
       return "Your ML-DSA-65 key is registered. Now back it up: choose a passphrase, download the encrypted file and check it. Funding unlocks after that.";
     });

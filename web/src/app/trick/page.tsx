@@ -148,20 +148,22 @@ export default function TrickPage() {
   const who = (a: string) => names.get(a.toLowerCase()) ?? short(a);
 
   const tally = useMemo(() => {
-    const shops = new Set(Object.values(d?.demo.shops ?? {}).map((a) => a.toLowerCase()));
+    // each mandate's own payee list, from its MandateCreated event
+    const lists = new Map<string, Set<string>>();
     let refused = 0;
     let kept = 0n;
     let lost = 0n;
     for (const l of log.data?.logs ?? []) {
+      if (l.eventName === "MandateCreated") lists.set(l.args.mandateId, new Set(l.args.payees.map((a) => a.toLowerCase())));
       if (l.eventName === "Refused") {
         refused++;
         kept += l.args.amount;
       }
-      // "Lost" = paid to anyone the owner didn't list. The vault makes this impossible; the page counts it anyway.
-      if (l.eventName === "Paid" && !shops.has(l.args.payee.toLowerCase())) lost += l.args.amount;
+      // "Lost" = paid to anyone the mandate's owner didn't list. The vault makes this impossible; the page counts it anyway.
+      if (l.eventName === "Paid" && !lists.get(l.args.mandateId)?.has(l.args.payee.toLowerCase())) lost += l.args.amount;
     }
     return { refused, kept, lost };
-  }, [log.data, d]);
+  }, [log.data]);
 
   // On a phone the answer panel sits far below the attack list: bring it into view, or a click seems to do nothing.
   const answerRef = useRef<HTMLDivElement>(null);

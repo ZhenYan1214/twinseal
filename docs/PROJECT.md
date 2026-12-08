@@ -78,6 +78,7 @@
 | 撤銷一份或全部授權書 | 擁有者 | 只要錢包，立刻生效；`revokeAll` 連已簽但還沒送出的授權書也作廢 |
 | 核准或拒絕排隊的付款 | 擁有者 | 只要錢包；核准不能放寬授權書，而且核准時規則會重新檢查 |
 | 在授權書內付款 | agent | agent 自己的金鑰 |
+| 撤回自己排隊中的付款（`cancel`） | agent | agent 自己的金鑰；只減權限，錢不動，釋出帳單 ref 和排隊名額。公開 demo 用它避免沒人處理的排隊把 8 個名額佔滿 |
 | 送錢、送 NFT、送訊息給 vault | 任何人 | **不給任何權限**（Grok 攻擊的第一步在這裡失效） |
 
 ### 4.2 威脅模型
@@ -139,7 +140,7 @@ AI agent（伺服器端 API route）           ──agentPay──▶  ⑤ 超�
 | 層 | 內容 | 位置 |
 |---|---|---|
 | 合約 | `TwinSealVault.sol`，約 500 行，Solidity 0.8.24，Shanghai EVM，EIP-712 | `contracts/src/` |
-| 合約測試 | 31 個 Foundry 測試，涵蓋每一條規則 | `contracts/test/TwinSealVault.t.sol` |
+| 合約測試 | 33 個 Foundry 測試，涵蓋每一條規則 | `contracts/test/TwinSealVault.t.sol` |
 | 後量子驗證 | ZKNox ETHDILITHIUM 的 ML-DSA-65 verifier，改寫成 Shanghai 版（`MCOPY` 改成迴圈）；Keccak helper 來自 Fireblocks | `contracts/lib/ETHDILITHIUM/`（說明在 `PORTING.md`） |
 | 後量子簽章 | `@noble/post-quantum` 的 `ml_dsa65`，同一份程式在 Node 腳本和瀏覽器簽 | `packages/pq` |
 | 網站 | Next.js 16、React 19、wagmi、RainbowKit | `web/` |
@@ -158,7 +159,7 @@ AI agent（伺服器端 API route）           ──agentPay──▶  ⑤ 超�
 
 ### 5.4 合約介面
 
-`createMandate`、`agentPay`、`preview`、`previewRef`、`refState`、`approve`、`reject`、`expire`、`revoke`、`revokeAll`、`deposit`、`withdraw`、`setPqKey`，以及簽章 digest 輔助函式 `mandateDigest`、`withdrawDigest`、`setPqKeyDigest`。
+`createMandate`、`agentPay`、`preview`、`previewRef`、`refState`、`approve`、`reject`、`cancel`、`expire`、`revoke`、`revokeAll`、`deposit`、`withdraw`、`setPqKey`，以及簽章 digest 輔助函式 `mandateDigest`、`withdrawDigest`、`setPqKeyDigest`。
 
 ### 5.5 Aevum 的特殊處理
 
@@ -234,7 +235,7 @@ AI agent（伺服器端 API route）           ──agentPay──▶  ⑤ 超�
 
 - [x] 合約：授權書、付款檢查、核准排隊（`MAX_HELD = 8`）、撤銷、全部撤銷、`expire`、帳單去重（`refState`，跨授權書）、沒有後量子金鑰不能存款
 - [x] ML-DSA-65 驗證合約移植到 Shanghai EVM，通過 NIST 測試向量，本機端到端跑通
-- [x] 31 個合約測試全過
+- [x] 33 個合約測試全過
 - [x] 網站四個頁面；10 種腳本攻擊；Live Claude 模式（商店頁被駭、自己寫注入）；首頁即時計數器
 - [x] 後量子金鑰加密備份與驗證流程
 - [x] 20 次真 LLM 測試，結果寫進文件

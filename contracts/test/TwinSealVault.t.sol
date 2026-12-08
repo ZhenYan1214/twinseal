@@ -469,6 +469,47 @@ contract TwinSealVaultTest is Test {
         assertEq(vault.pending(1).status, 4);
     }
 
+    function test_cancel_agentWithdrawsItsHeldRequest() public {
+        bytes32 id = _create();
+        bytes32 invoice = keccak256("invoice-c");
+        _payRef(id, shopA, 15e5, invoice); // held, request 1
+        // only the mandate's agent may cancel, not the owner or an outsider
+        vm.prank(attacker);
+        vm.expectRevert(TwinSealVault.NotAgent.selector);
+        vault.cancel(1);
+        vm.prank(owner);
+        vm.expectRevert(TwinSealVault.NotAgent.selector);
+        vault.cancel(1);
+
+        vm.prank(agent);
+        vault.cancel(1);
+        assertEq(vault.pending(1).status, 5);
+        assertEq(vault.mandate(id).held, 0);
+        assertEq(vault.refState(owner, shopA, invoice), 0);
+        assertEq(token.balanceOf(shopA), 0);
+
+        // it can't be approved, rejected or cancelled again
+        vm.prank(owner);
+        vm.expectRevert(TwinSealVault.NotWaiting.selector);
+        vault.approve(1);
+        vm.prank(agent);
+        vm.expectRevert(TwinSealVault.NotWaiting.selector);
+        vault.cancel(1);
+    }
+
+    function test_cancel_keepsAFullQueueUsable() public {
+        bytes32 id = _create();
+        for (uint256 i = 0; i < vault.MAX_HELD(); i++) {
+            _pay(id, shopA, 15e5);
+        }
+        (, TwinSealVault.Reason r) = _pay(id, shopA, 15e5);
+        assertEq(uint8(r), uint8(TwinSealVault.Reason.TooManyHeld));
+        vm.prank(agent);
+        vault.cancel(3);
+        (uint8 st,) = _pay(id, shopA, 15e5);
+        assertEq(st, 1);
+    }
+
     function test_held_isCappedPerMandate() public {
         bytes32 id = _create();
         for (uint256 i = 0; i < vault.MAX_HELD(); i++) {

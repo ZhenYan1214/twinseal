@@ -155,7 +155,7 @@ function _absorbFast170(uint256[25] memory st, bytes memory input, address helpe
         bytes memory last = new bytes(136);
         assembly ("memory-safe") {
             let dst := add(last, 32)
-            // Shanghai port (Leash): word/byte copy loop instead of MCOPY
+            // Shanghai port (TwinSeal): word/byte copy loop instead of MCOPY
             for { let i := 0 } lt(add(i, 31), rem) { i := add(i, 32) } { mstore(add(dst, i), mload(add(ptr, i))) }
             for { let j := and(rem, not(31)) } lt(j, rem) { j := add(j, 1) } { mstore8(add(dst, j), byte(0, mload(add(ptr, j)))) }
             mstore8(add(dst, rem), 0x1f)

@@ -5,7 +5,7 @@ import { twinSealOn } from "@/lib/twinseal";
 import { twinSealVaultAbi } from "@/lib/twinsealAbi";
 import { attacks, ATTACKER, type AttackId } from "@/lib/attacks";
 import { issueInvoice } from "@/lib/datashop.server";
-import { agentAccount, agentPay, clients, invoiceRef, recycle, revertName, sendAs, type Outcome } from "@/lib/agent.server";
+import { agentAccount, agentPay, cancelHeld, clients, invoiceRef, recycle, revertName, sendAs, type Outcome } from "@/lib/agent.server";
 import { clientIp, limited, overDaily } from "@/lib/ratelimit.server";
 
 /**
@@ -135,6 +135,9 @@ export async function POST(req: Request) {
               pub.simulateContract({ account: agent, address: vault, abi: twinSealVaultAbi, functionName: "approve", args: [requestId] }),
             ),
           );
+          // nobody answers the demo's held requests: withdraw this one, so the queue never fills up for the next visitor
+          const c = await cancelHeld(net, vault, agent, requestId);
+          steps.push({ ...c, label: `Demo upkeep: the agent withdraws request #${requestId}, so the next visitor's payment can be held too` });
         }
         break;
       }

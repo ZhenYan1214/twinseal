@@ -30,6 +30,8 @@ interface IMLDSA65Verifier {
 ///         - Approving a held payment also needs only the wallet, because it can never widen the
 ///           mandate: it releases one queued request, to the payee and amount the agent asked for,
 ///           once, and only if every rule of the mandate still holds at that moment.
+///         - The agent may withdraw a payment it asked for that is still waiting (`cancel`). That only removes
+///           power: nothing moves, and the request's ref and its place in the queue are freed.
 ///         - A payment `ref` (an invoice or order id) can be paid once per owner and payee, across
 ///           all of the owner's mandates, old and new. A second request with the same ref to the
 ///           same payee is refused as `DuplicateRef`, so the same bill is never paid twice.
@@ -93,7 +95,7 @@ contract TwinSealVault is EIP712 {
         address payee;
         uint128 amount;
         bytes32 ref;
-        uint8 status; // 1 = waiting, 2 = approved and paid, 3 = rejected, 4 = refused at approval
+        uint8 status; // 1 = waiting, 2 = approved and paid, 3 = rejected, 4 = refused at approval or closed, 5 = cancelled by the agent
     }
 
     enum Reason {
@@ -322,6 +324,20 @@ contract TwinSealVault is EIP712 {
         if (!s.revoked && s.epoch == _accounts[s.owner].epoch && block.timestamp <= s.validUntil) revert StillValid();
         s.held--;
         p.status = 4;
+        _releaseRef(s.owner, p.payee, p.ref);
+        emit ApprovalResolved(requestId, false);
+    }
+
+    /// @notice The agent withdraws one of its own payments that is waiting for the owner. It removes power,
+    ///         so the agent's key is enough: nothing moves, and the request's invoice ref and its place in the
+    ///         queue are freed. Without it, held requests the owner never answers would fill the queue for good.
+    function cancel(uint256 requestId) external {
+        Pending storage p = _pending[requestId];
+        if (p.status != 1) revert NotWaiting();
+        MandateState storage s = _mandates[p.mandateId];
+        if (msg.sender != s.agent) revert NotAgent();
+        s.held--;
+        p.status = 5;
         _releaseRef(s.owner, p.payee, p.ref);
         emit ApprovalResolved(requestId, false);
     }

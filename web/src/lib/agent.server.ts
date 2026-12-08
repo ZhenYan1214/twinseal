@@ -137,6 +137,24 @@ export async function agentPay(
 }
 
 /**
+ * Demo upkeep: the agent withdraws a payment of its own that waits for the owner. Nobody answers the public demo's
+ * held requests (the server has no owner key), so without this, MAX_HELD of them would fill the demo mandate's queue
+ * and every later payment above the threshold would be refused as TooManyHeld.
+ */
+export async function cancelHeld(net: Network, vault: Address, account: PrivateKeyAccount, requestId: bigint): Promise<Outcome> {
+  const { pub } = clients(net, account);
+  const call = { account, address: vault, abi: twinSealVaultAbi, functionName: "cancel", args: [requestId] } as const;
+  try {
+    await pub.simulateContract(call);
+  } catch (e) {
+    return { outcome: "reverted", error: revertName(e), requestId: requestId.toString() };
+  }
+  const hash = await sendAs(net, account, call);
+  const receipt = await pub.waitForTransactionReceipt({ hash });
+  return { outcome: "done", hash, gasUsed: receipt.gasUsed.toString(), requestId: requestId.toString() };
+}
+
+/**
  * Keeps the public demo from running dry. The two demo shops are throwaway addresses whose keys only this
  * server holds (TWINSEAL_SHOP_KEYS_<NETWORK>). When the owner's vault balance falls below `low`, each shop
  * deposits what it earned back into the owner's vault balance. Two ordinary transactions per shop: approve, deposit.

@@ -23,7 +23,9 @@ jobs:
           cd contracts && forge build --sizes
           cd lib/ETHDILITHIUM && forge build
       - name: Shanghai opcode check
-        run: node tools/check-shanghai.mjs contracts/out
+        run: |
+          node tools/check-shanghai.mjs contracts/out
+          node tools/check-shanghai.mjs contracts/lib/ETHDILITHIUM/out
       - name: Unit tests
         run: cd contracts && forge test -vv
 

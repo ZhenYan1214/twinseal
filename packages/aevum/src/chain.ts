@@ -25,7 +25,7 @@ export const aevumTestnet = defineChain({
   testnet: true,
 });
 
-/** Local anvil. Start it with `make anvil` (Shanghai hardfork) or `make fork` (copy of Aevum). */
+/** Local anvil. Start it with `make anvil` (Shanghai hardfork). */
 export const localAnvil = defineChain({
   id: 31337,
   name: "Local (anvil)",
@@ -35,13 +35,15 @@ export const localAnvil = defineChain({
 });
 
 /**
- * Chain ID of `make fork`. The fork copies Aevum's state but runs under its own chain ID, so:
+ * Chain ID of a local fork of Aevum, started by hand:
+ *   anvil --fork-url https://rpc-test.qday.info --chain-id 440050 --port 8555 --hardfork shanghai
+ * The fork copies Aevum's state but runs under its own chain ID, so:
  *  - wallets keep it as a separate network next to the real testnet (switching is one click), and
  *  - EIP-712 signatures made on the fork (permit, EIP-3009) are not valid on the real testnet.
  */
 export const AEVUM_FORK_CHAIN_ID = 440050;
 
-/** `make fork`: a local copy of Aevum testnet on your machine. */
+/** A local copy of Aevum testnet on your machine (see AEVUM_FORK_CHAIN_ID for the anvil command). */
 export const aevumFork = defineChain({
   ...aevumTestnet,
   id: AEVUM_FORK_CHAIN_ID,

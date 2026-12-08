@@ -31,7 +31,7 @@ export default function AuditPage() {
     const ownerOf = new Map<Hex, string>();
     const names = new Map<string, string>();
     if (d) for (const [n, a] of Object.entries(d.demo.shops)) names.set(a.toLowerCase(), n);
-    const mandates = new Map<Hex, { id: Hex; owner: string; agent: string; revoked: boolean; block: bigint }>();
+    const mandates = new Map<Hex, { id: Hex; owner: string; agent: string; payees: Set<string>; validUntil: bigint; revoked: boolean; block: bigint }>();
     const pending = new Map<bigint, { id: bigint; mandateId: Hex; payee: string; amount: bigint; open: boolean }>();
     const revokedAllAt = new Map<string, bigint>();
     let paid = 0, refused = 0, paidSum = 0n, refusedSum = 0n, lost = 0n;
@@ -39,7 +39,15 @@ export default function AuditPage() {
     for (const l of logs) {
       if (l.eventName === "MandateCreated") {
         ownerOf.set(l.args.mandateId, l.args.owner);
-        mandates.set(l.args.mandateId, { id: l.args.mandateId, owner: l.args.owner, agent: l.args.agent, revoked: false, block: l.blockNumber });
+        mandates.set(l.args.mandateId, {
+          id: l.args.mandateId,
+          owner: l.args.owner,
+          agent: l.args.agent,
+          payees: new Set(l.args.payees.map((a) => a.toLowerCase())),
+          validUntil: l.args.mandate.validUntil,
+          revoked: false,
+          block: l.blockNumber,
+        });
       }
       if (l.eventName === "MandateRevoked") {
         const m = mandates.get(l.args.mandateId);
@@ -55,7 +63,8 @@ export default function AuditPage() {
       if (l.eventName === "Paid") {
         paid++;
         paidSum += l.args.amount;
-        if (!names.has(l.args.payee.toLowerCase())) lost += l.args.amount;
+        // off the list = not a payee of the mandate that paid (the vault makes this impossible; the page checks anyway)
+        if (!mandates.get(l.args.mandateId)?.payees.has(l.args.payee.toLowerCase())) lost += l.args.amount;
       }
       if (l.eventName === "Refused") {
         refused++;
@@ -68,6 +77,7 @@ export default function AuditPage() {
       const at = revokedAllAt.get(m.owner.toLowerCase());
       if (at !== undefined && at >= m.block) m.revoked = true;
     }
+    const now = BigInt(Math.floor(Date.now() / 1000));
     const mine = (owner?: string) => !onlyMine || (address && owner?.toLowerCase() === address.toLowerCase());
     const kind = (e: string): Filter => (e === "Paid" ? "payments" : e === "Refused" ? "refused" : "admin");
     const feed = [...logs]
@@ -84,11 +94,17 @@ export default function AuditPage() {
       feed,
       names,
       ownerOf,
-      mandates: [...mandates.values()].filter((m) => mine(m.owner)).reverse(),
-      // a held payment on a revoked mandate can never be paid: approving it is refused as Revoked
+      mandates: [...mandates.values()]
+        .filter((m) => mine(m.owner))
+        .map((m) => ({ ...m, expired: !m.revoked && m.validUntil < now }))
+        .reverse(),
+      // a held payment on a revoked or expired mandate can never be paid: approving it is refused
       pending: [...pending.values()]
         .filter((p) => p.open && mine(ownerOf.get(p.mandateId)))
-        .map((p) => ({ ...p, void: Boolean(mandates.get(p.mandateId)?.revoked) })),
+        .map((p) => {
+          const m = mandates.get(p.mandateId);
+          return { ...p, void: Boolean(m && (m.revoked || m.validUntil < now)) };
+        }),
       stats: { paid, refused, paidSum, refusedSum, lost, reasons: [...reasons.entries()].sort((a, b) => b[1] - a[1]) },
     };
   }, [log.data, d, onlyMine, address, filter]);
@@ -172,7 +188,7 @@ export default function AuditPage() {
             {usd(s.lost)}
             <small>tUSD8</small>
           </span>
-          <span className="kpi-sub">paid to anyone off the list</span>
+          <span className="kpi-sub">paid to anyone not on that mandate&apos;s list</span>
         </div>
       </section>
 
@@ -221,7 +237,7 @@ export default function AuditPage() {
                   </div>
                   <div className="fine">
                     Request #{p.id.toString()} · owner {short(view.ownerOf.get(p.mandateId) ?? "")}
-                    {p.void && " · the mandate was revoked, so this can't be paid"}
+                    {p.void && " · the mandate was revoked or has expired, so this can't be paid"}
                   </div>
                 </div>
                 {p.void ? (
@@ -291,7 +307,7 @@ export default function AuditPage() {
                   <td>
                     {m.revoked ? (
                       <span className="badge"><span className="dot" /> Revoked</span>
-                    ) : m.id === d.demo.expiredMandateId ? (
+                    ) : m.expired ? (
                       <span className="badge warn"><span className="dot" /> Expired</span>
                     ) : (
                       <span className="badge good"><span className="dot" /> Active</span>
@@ -357,7 +373,7 @@ export default function AuditPage() {
                     amount = usd(a.amount as bigint);
                   }
                   if (l.eventName === "ApprovalRequested") (tone = "warn"), (name = "Held"), (detail = `to ${who(a.payee as string)} · waiting for the owner`), (amount = usd(a.amount as bigint));
-                  if (l.eventName === "ApprovalResolved") (name = a.approved ? "Approved" : "Rejected"), (detail = `request #${a.requestId}`);
+                  if (l.eventName === "ApprovalResolved") (name = a.approved ? "Approved" : "Closed"), (detail = `request #${a.requestId}${a.approved ? "" : " · not paid (rejected, withdrawn by the agent, or void)"}`);
                   if (l.eventName === "MandateCreated") (tone = "good"), (name = "Mandate created"), (detail = "ECDSA + ML-DSA-65 verified on chain");
                   if (l.eventName === "MandateRevoked") (name = "Mandate revoked"), (detail = "");
                   if (l.eventName === "AllRevoked") (name = "Kill switch"), (detail = `${short(a.owner as string)} revoked every mandate`);

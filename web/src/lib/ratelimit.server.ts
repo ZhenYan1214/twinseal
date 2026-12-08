@@ -1,4 +1,5 @@
-// Server only. In-memory limits: fine for `next start` on one server (see the note in api/relay/route.ts).
+// Server only. In-memory limits: fine for `next start` on one server. On a serverless host each instance keeps its
+// own counts, so they reset when an instance starts; they slow abuse down, they are not a hard cap.
 const hits = new Map<string, number[]>();
 
 /** True when this bucket has more than `max` hits in the last `windowMs`. */
@@ -24,7 +25,8 @@ export function overDaily(name: string, max: number): boolean {
   return d.n > max;
 }
 
-/** The caller's IP; see clientIp in api/relay/route.ts for why the last X-Forwarded-For entry. */
+/** The caller's IP. Without TRUSTED_IP_HEADER, the last X-Forwarded-For entry: that is the one your own proxy
+ *  appended, while the entries before it come from the client and can be forged. */
 export function clientIp(req: Request): string {
   const trusted = process.env.TRUSTED_IP_HEADER?.trim().toLowerCase();
   if (trusted) return req.headers.get(trusted)?.split(",")[0]?.trim() || "unknown";

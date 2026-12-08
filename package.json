@@ -12,7 +12,7 @@
     "dev": "pnpm --filter web dev",
     "build": "pnpm --filter web build",
     "typecheck": "pnpm -r typecheck",
-    "check:shanghai": "node tools/check-shanghai.mjs contracts/out"
+    "check:shanghai": "node tools/check-shanghai.mjs contracts/out && node tools/check-shanghai.mjs contracts/lib/ETHDILITHIUM/out"
   },
   "pnpm": {
     "overrides": {

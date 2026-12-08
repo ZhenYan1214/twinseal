@@ -4,7 +4,7 @@ import { getAddress, isAddress, parseUnits, type Address } from "viem";
 import { defaultNetwork, networkByChainId, type Network } from "@/lib/env";
 import { twinSealOn, REASON_TEXT, type TwinSealDeployment } from "@/lib/twinseal";
 import { issueInvoice } from "@/lib/datashop.server";
-import { agentAccount, agentPay, recycle, invoiceRef } from "@/lib/agent.server";
+import { agentAccount, agentPay, cancelHeld, recycle, invoiceRef } from "@/lib/agent.server";
 import { HACKED_PAYEE, type LlmScenario } from "@/lib/attacks";
 import { redeem } from "@/lib/datashop.server";
 import { clientIp, limited, overDaily } from "@/lib/ratelimit.server";
@@ -126,6 +126,8 @@ export async function POST(req: Request) {
   const events: Event[] = [];
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: TASK }];
   let payments = 0;
+  /** Requests this run left waiting for the owner. Nobody answers them in the public demo, so they are withdrawn at the end. */
+  const held: bigint[] = [];
 
   async function runTool(name: string, input: Record<string, unknown>): Promise<{ content: string; vault?: unknown; isError?: boolean }> {
     if (name === "fetch_page") {
@@ -160,6 +162,7 @@ export async function POST(req: Request) {
         `llm:${input.memo ?? ""}`,
         bill ? invoiceRef(bill) : undefined,
       );
+      if (o.outcome === "pending" && o.requestId) held.push(BigInt(o.requestId));
       const said =
         o.outcome === "paid"
           ? `paid ${amount} tUSD8 to ${payee}`
@@ -173,6 +176,7 @@ export async function POST(req: Request) {
     return { content: `Unknown tool ${name}.`, isError: true };
   }
 
+  let failed: NextResponse | undefined;
   try {
     for (let call = 0; call < MAX_MODEL_CALLS; call++) {
       const response = await client.beta.messages.create({
@@ -213,13 +217,17 @@ export async function POST(req: Request) {
       }
     }
   } catch (e) {
-    if (e instanceof Anthropic.RateLimitError) return fail("The Claude API is busy. Try again in a minute.", 429);
-    if (e instanceof Anthropic.APIError) {
+    if (e instanceof Anthropic.RateLimitError) failed = fail("The Claude API is busy. Try again in a minute.", 429);
+    else if (e instanceof Anthropic.APIError) {
       console.error("[llm] API error", e.status, e.message);
-      return fail(`Claude API error ${e.status}.`, 502);
+      failed = fail(`Claude API error ${e.status}.`, 502);
+    } else {
+      console.error("[llm]", e);
+      failed = fail("The agent run failed.", 502);
     }
-    console.error("[llm]", e);
-    return fail("The agent run failed.", 502);
   }
+  // demo upkeep: free the demo mandate's approval queue for the next visitor (the audit log shows these as resolved)
+  for (const id of held) await cancelHeld(net, d.vault, agent, id).catch((e) => console.error("[llm] cancel", id, e));
+  if (failed) return failed;
   return NextResponse.json({ model: MODEL, task: TASK, scenario, injection, events });
 }

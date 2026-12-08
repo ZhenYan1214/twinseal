@@ -18,6 +18,7 @@ build: ## Compile the vault and the ML-DSA-65 verifier, and check both are Shang
 	cd contracts && forge build
 	cd contracts/lib/ETHDILITHIUM && forge build
 	node tools/check-shanghai.mjs contracts/out
+	node tools/check-shanghai.mjs contracts/lib/ETHDILITHIUM/out
 
 test: ## Vault unit tests (local, no network)
 	cd contracts && forge test -vv

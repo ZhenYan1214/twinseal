@@ -450,7 +450,7 @@ function slice(bytes memory data, uint256 start, uint256 len) pure returns (byte
     assembly {
         let src := add(add(data, 32), start)
         let dst := add(b, 32)
-        // Shanghai port (Leash): word/byte copy loop instead of MCOPY
+        // Shanghai port (TwinSeal): word/byte copy loop instead of MCOPY
         for { let i := 0 } lt(add(i, 31), len) { i := add(i, 32) } { mstore(add(dst, i), mload(add(src, i))) }
             for { let j := and(len, not(31)) } lt(j, len) { j := add(j, 1) } { mstore8(add(dst, j), byte(0, mload(add(src, j)))) }
     }

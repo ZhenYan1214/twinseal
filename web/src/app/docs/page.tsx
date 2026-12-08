@@ -162,6 +162,7 @@ export default function DocsPage() {
                   <tr><td>Revoke one mandate, or all (<code>revokeAll</code>)</td><td>owner</td><td>the wallet only. <code>revokeAll</code> also cancels any mandate you signed but haven&apos;t submitted, and held payments can no longer be approved; anyone can close them with <code>expire</code></td></tr>
                   <tr><td>Approve or reject a held payment</td><td>owner</td><td>the wallet only. Approval can&apos;t widen anything: it releases that one request (same payee, amount and invoice), once, and only if every rule of the mandate still holds at that moment</td></tr>
                   <tr><td>Pay inside the mandate</td><td>agent</td><td>the agent&apos;s key</td></tr>
+                  <tr><td>Withdraw its own held payment (<code>cancel</code>)</td><td>agent</td><td>the agent&apos;s key. It only removes power: nothing moves, and the request&apos;s invoice ref and place in the queue are freed</td></tr>
                   <tr><td>Fund the vault, send tokens or NFTs</td><td>anyone</td><td>grants no power</td></tr>
                 </tbody>
               </table>
