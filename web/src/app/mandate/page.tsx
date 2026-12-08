@@ -2,7 +2,7 @@
 
 import { bytesToHex, hexToBytes, keygen, publicKeyToBlob65, sign } from "@twinseal/pq";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { encodePacked, erc20Abi, getAddress, isAddress, keccak256, parseEventLogs, parseUnits, toBytes, toFunctionSelector, type Address, type Hex } from "viem";
 import { useAccount, useConfig } from "wagmi";
 import { readContract, signTypedData, simulateContract, waitForTransactionReceipt, writeContract } from "wagmi/actions";
@@ -76,6 +76,10 @@ export default function MandatePage() {
     days: "7",
   });
   const [created, setCreated] = useState<Hex | null>(null);
+  // which wizard step is open; null follows the first unfinished one
+  const [openStep, setOpenStep] = useState<number | null>(null);
+  const [newPayee, setNewPayee] = useState("");
+  const [payeeError, setPayeeError] = useState<string | null>(null);
   // backup passphrase (never stored) and whether this browser's key has a backup the owner checked
   const [pass, setPass] = useState("");
   const [pass2, setPass2] = useState("");
@@ -145,6 +149,7 @@ export default function MandatePage() {
     try {
       const done = await fn();
       setMsg({ tone: "good", text: done || `${label}: done.` });
+      setOpenStep(null);
     } catch (e) {
       console.error(label, e);
       setMsg({ tone: "bad", text: `${label}: ${explain(e)}` });
@@ -342,9 +347,24 @@ export default function MandatePage() {
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const funded = Boolean(acct.data && acct.data.balance > 0n);
   const done = [keyMatches && backupChecked, funded, Boolean(created), false];
-  const current = done.findIndex((x) => !x);
+  const current = Math.max(0, done.findIndex((x) => !x));
+  // the open step follows the first unfinished one, unless the owner opened another
+  const active = openStep ?? current;
   const stepCls = (i: number) => (done[i] ? "done" : i === current ? "now" : "");
-  const stepNames = ["Post-quantum key", "Fund the vault", "Seal a mandate", "Withdraw"];
+
+  // payees: known demo shops are shown by name
+  const shopName = new Map(Object.entries(d.demo.shops).map(([n, a]) => [a.toLowerCase(), n]));
+  const payeeList = form.payees.split(/[\s,]+/).filter(Boolean);
+  const setPayees = (list: string[]) => setForm((f) => ({ ...f, payees: list.join("\n") }));
+  const addPayee = () => {
+    const a = newPayee.trim();
+    if (!isAddress(a)) return setPayeeError("That isn't a 0x address.");
+    if (payeeList.some((p) => p.toLowerCase() === a.toLowerCase())) return setPayeeError("Already on the list.");
+    if (payeeList.length >= 16) return setPayeeError("Up to 16 payees.");
+    setPayees([...payeeList, a]);
+    setNewPayee("");
+    setPayeeError(null);
+  };
 
   // Plain functions, not components: a component defined here would remount and drop focus on every keystroke.
   const passField = (label: string, value: string, setValue: (v: string) => void) => (
@@ -366,22 +386,47 @@ export default function MandatePage() {
       }}
     />
   );
-  const money = (k: keyof typeof form, label: string) => (
+  const money = (k: keyof typeof form, label: string, hint: string, unit = "tUSD8") => (
     <label className="field" key={k}>
       <span>{label}</span>
       <div className="input-wrap">
         <input className="input num" inputMode="decimal" value={form[k]} onChange={set(k)} />
-        <span className="suffix">tUSD8</span>
+        <span className="suffix">{unit}</span>
       </div>
+      <small className="field-hint">{hint}</small>
     </label>
   );
 
+  /** One step of the wizard: only the open one shows its body; a finished one shows a one-line summary. */
+  const wizardStep = (i: number, title: string, sub: string, summary: string | null, body: ReactNode) => {
+    const open = i === active;
+    return (
+      <li className={`wz-step${open ? " open" : ""}${done[i] ? " done" : ""}`} key={title}>
+        <div className="wz-head">
+          <span className={`step-num ${stepCls(i)}`}>{done[i] ? <CheckIcon size={11} /> : i + 1}</span>
+          <div className="wz-title">
+            <h2>{title}</h2>
+            {open ? <p>{sub}</p> : done[i] && summary ? <p className="wz-summary">{summary}</p> : null}
+          </div>
+          {!open && (
+            <button type="button" className="wz-edit" onClick={() => setOpenStep(i)}>
+              {done[i] ? "Edit" : i < current ? "Open" : "Look ahead"}
+            </button>
+          )}
+        </div>
+        {open && <div className="wz-body">{body}</div>}
+      </li>
+    );
+  };
+
+  const stepTitles = ["Make your quantum-safe key", "Add money to the vault", "Set your agent's spending rules", "Take your money back"];
+
   return (
-    <main className="container page">
+    <main className="container page narrow">
       <div className="page-head">
         <div>
           <h1>Your mandate</h1>
-          <p>Give an agent a budget. Granting power takes two seals; taking it away takes one click.</p>
+          <p>Give an AI agent a budget it can&apos;t break. Four steps; granting power takes two seals, taking it away takes one click.</p>
         </div>
         {address ? <span className="badge good"><span className="dot" /> {short(address)}</span> : <span className="badge">Wallet not connected</span>}
       </div>
@@ -393,190 +438,198 @@ export default function MandatePage() {
         </div>
       )}
 
-      <div className="stepper">
-        <nav className="stepper-nav" aria-label="Steps">
-          {stepNames.map((n, i) => (
-            <a key={n} href={`#step-${i + 1}`}>
-              <span className={`step-num ${stepCls(i)}`}>{done[i] ? <CheckIcon size={11} /> : i + 1}</span>
-              {n}
-            </a>
-          ))}
-        </nav>
+      <div className="wz-progress" aria-label={`Step ${current + 1} of 4`}>
+        {stepTitles.map((t, i) => (
+          <span key={t} className={done[i] ? "done" : i === current ? "now" : ""} />
+        ))}
+        <span className="wz-progress-label">
+          {done.slice(0, 3).every(Boolean) ? "All set up" : `Step ${current + 1} of 4 · ${stepTitles[current]}`}
+        </span>
+      </div>
 
-        <div className="stepper-body">
-          <section className="panel" id="step-1">
-            <div className="panel-head">
-              <div className="panel-title">
-                <span className={`step-num ${stepCls(0)}`}>{done[0] ? <CheckIcon size={11} /> : 1}</span>
-                <div>
-                  <h2>Post-quantum key</h2>
-                  <p>An ML-DSA-65 key made in this browser. Its public half is registered on chain.</p>
-                </div>
-              </div>
-              <span className="seal-icon pq"><AtomIcon size={15} /></span>
-            </div>
-            <div className="panel-body">
-              {!acct.isSuccess || (hasChainKey && pq && match.isPending) ? (
-                <p className="fine">{onChain ? "Reading your account from the chain…" : "Connect a wallet to see your key."}</p>
-              ) : hasChainKey ? (
-                keyMatches ? (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                    {backupChecked ? (
-                      <div className="done-line"><span className="step-icon good"><CheckIcon size={12} /></span> Registered on chain, and your encrypted backup is checked.</div>
-                    ) : (
-                      <div className="notice warn">Registered on chain. Back the key up before you fund the vault: without the key you can still revoke, but not withdraw. No wallet-only recovery exists, on purpose.</div>
-                    )}
-                    <details open={!backupChecked}>
-                      <summary className="fine" style={{ cursor: "pointer" }}>{backupChecked ? "Make another backup" : "Back up the key"}</summary>
-                      <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 12 }}>
-                        <div className="inline-form">
-                          {passField("Passphrase", pass, setPass)}
-                          {passField("Same passphrase again", pass2, setPass2)}
-                          <button className={`btn sm ${backupChecked || downloaded ? "secondary" : ""}`} disabled={Boolean(busy) || pass.length < MIN_PASSPHRASE || pass !== pass2} onClick={downloadBackup}>
-                            Download encrypted backup
-                          </button>
-                        </div>
-                        <label className={`btn sm ${downloaded && !backupChecked ? "" : "secondary"}`} style={{ alignSelf: "flex-start" }} aria-disabled={pass.length < MIN_PASSPHRASE}>
-                          Check the backup file
-                          {fileInput(checkBackup)}
-                        </label>
-                        <span className="fine">
-                          The file holds your post-quantum key, encrypted with this passphrase (AES-256-GCM, key from PBKDF2-SHA256). Treat it like a private key: keep it offline, and the passphrase somewhere else. The passphrase isn&apos;t stored anywhere.
-                        </span>
-                      </div>
-                    </details>
-                  </div>
+      <ol className="wizard">
+        {wizardStep(
+          0,
+          stepTitles[0],
+          "A second key, made in this browser. Your wallet alone can't move money out of the vault, so a stolen wallet isn't enough.",
+          "Registered on chain · backup checked",
+          !acct.isSuccess || (hasChainKey && pq && match.isPending) ? (
+            <p className="fine">{onChain ? "Reading your account from the chain…" : "Connect a wallet first."}</p>
+          ) : hasChainKey ? (
+            keyMatches ? (
+              <div className="wz-stack">
+                {backupChecked ? (
+                  <div className="done-line"><span className="step-icon good"><CheckIcon size={12} /></span> Your key is registered, and your encrypted backup is checked.</div>
                 ) : (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                    <div className="notice warn">{pq ? "The key in this browser isn't the one registered on chain." : "This address has a key on chain, but this browser doesn't hold it."} Restore it from your backup file.</div>
-                    <div className="inline-form">
-                      {passField("Backup passphrase", pass, setPass)}
-                      <label className="btn sm secondary">
-                        Restore from backup
-                        {fileInput(restore)}
-                      </label>
-                    </div>
+                  <div className="notice warn">
+                    Your key is registered. Now back it up: without it you can still switch your agent off, but you can&apos;t take your money out. There is no
+                    wallet-only recovery, on purpose.
                   </div>
-                )
-              ) : (
-                <>
-                  <button className="btn" disabled={!onChain || Boolean(busy)} onClick={makeKey}>
-                    <KeyIcon size={14} /> Create and register key
-                  </button>
-                  <p className="fine" style={{ marginTop: 10 }}>About 9M gas, once. The key is made from a 32-byte seed in this browser. Next you back it up to a passphrase-encrypted file and check that file before funding.</p>
-                </>
-              )}
-            </div>
-          </section>
-
-          <section className="panel" id="step-2">
-            <div className="panel-head">
-              <div className="panel-title">
-                <span className={`step-num ${stepCls(1)}`}>{done[1] ? <CheckIcon size={11} /> : 2}</span>
-                <div>
-                  <h2>Fund the vault</h2>
-                  <p>Only a mandate can spend it. Only you can withdraw it.</p>
-                </div>
-              </div>
-            </div>
-            <div className="panel-body">
-              <div className="balances">
-                <div className="balance">
-                  <span className="label">In the vault</span>
-                  <div className="kpi-value num">{acct.data ? usd(acct.data.balance) : "—"}<small>tUSD8</small></div>
-                </div>
-                <div className="balance">
-                  <span className="label">In your wallet</span>
-                  <div className="kpi-value num">{acct.data ? usd(acct.data.wallet) : "—"}<small>tUSD8</small></div>
-                </div>
-              </div>
-              <div className="inline-form">
-                <label className="field">
-                  <span>Amount{net.key === "local" ? " · test tokens are minted for you" : ""}</span>
-                  <div className="input-wrap">
-                    <input className="input num" inputMode="decimal" value={deposit} onChange={(e) => setDeposit(e.target.value)} />
-                    <span className="suffix">tUSD8</span>
+                )}
+                <div className="wz-sub">
+                  <span className="label">{backupChecked ? "Make another backup" : "1 · Download a backup"}</span>
+                  <div className="inline-form">
+                    {passField("Passphrase", pass, setPass)}
+                    {passField("Same passphrase again", pass2, setPass2)}
+                    <button className={`btn ${backupChecked || downloaded ? "secondary" : ""}`} disabled={Boolean(busy) || pass.length < MIN_PASSPHRASE || pass !== pass2} onClick={downloadBackup}>
+                      Download encrypted backup
+                    </button>
                   </div>
-                </label>
-                <button className="btn" disabled={!onChain || Boolean(busy) || !keyMatches || !backupChecked} onClick={doDeposit}>
-                  Deposit
-                </button>
+                </div>
+                <div className="wz-sub">
+                  <span className="label">{backupChecked ? "Check a backup" : "2 · Check that it opens"}</span>
+                  <label className={`btn ${downloaded && !backupChecked ? "" : "secondary"}`} style={{ alignSelf: "flex-start" }} aria-disabled={pass.length < MIN_PASSPHRASE}>
+                    Pick the backup file
+                    {fileInput(checkBackup)}
+                  </label>
+                </div>
+                <p className="fine">
+                  The file is encrypted with your passphrase (AES-256-GCM, PBKDF2-SHA256). Keep it offline and the passphrase somewhere else. The passphrase
+                  isn&apos;t stored anywhere.
+                </p>
               </div>
-              {onChain && !(keyMatches && backupChecked) && (
-                <p className="fine" style={{ marginTop: 10 }}>Funding unlocks once your post-quantum key is registered and its backup is checked (step 1), so money never sits in a vault you couldn&apos;t withdraw from.</p>
-              )}
-            </div>
-          </section>
-
-          <section className="panel" id="step-3">
-            <div className="panel-head">
-              <div className="panel-title">
-                <span className={`step-num ${stepCls(2)}`}>{done[2] ? <CheckIcon size={11} /> : 3}</span>
-                <div>
-                  <h2>Seal a mandate</h2>
-                  <p>Signed by your wallet (ECDSA) and this browser (ML-DSA-65). The vault checks both.</p>
+            ) : (
+              <div className="wz-stack">
+                <div className="notice warn">
+                  {pq ? "The key in this browser isn't the one registered on chain." : "Your address has a key on chain, but this browser doesn't hold it."} Restore it
+                  from your backup file.
+                </div>
+                <div className="inline-form">
+                  {passField("Backup passphrase", pass, setPass)}
+                  <label className="btn secondary">
+                    Restore from backup
+                    {fileInput(restore)}
+                  </label>
                 </div>
               </div>
-              <div style={{ display: "flex", gap: 6 }}>
-                <span className="badge accent">ECDSA</span>
-                <span className="badge pq">ML-DSA-65</span>
+            )
+          ) : (
+            <div className="wz-stack">
+              <button className="btn lg" style={{ alignSelf: "flex-start" }} disabled={!onChain || Boolean(busy)} onClick={makeKey}>
+                <KeyIcon size={14} /> Create my key
+              </button>
+              <p className="fine">Two transactions, once (about 9M gas). Next you&apos;ll save an encrypted backup and check it.</p>
+            </div>
+          ),
+        )}
+
+        {wizardStep(
+          1,
+          stepTitles[1],
+          "Only your spending rules can pay from it, and only you can take it out.",
+          acct.data ? `${usd(acct.data.balance)} tUSD8 in the vault` : null,
+          <div className="wz-stack">
+            <div className="balances">
+              <div className="balance">
+                <span className="label">In the vault</span>
+                <div className="kpi-value num">{acct.data ? usd(acct.data.balance) : "—"}<small>tUSD8</small></div>
+              </div>
+              <div className="balance">
+                <span className="label">In your wallet</span>
+                <div className="kpi-value num">{acct.data ? usd(acct.data.wallet) : "—"}<small>tUSD8</small></div>
               </div>
             </div>
-            <div className="panel-body" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <div className="inline-form">
               <label className="field">
-                <span>Agent</span>
-                <input className="input mono" value={form.agent} onChange={set("agent")} spellCheck={false} />
-              </label>
-              <label className="field">
-                <span>Allowed payees · one per line, up to 16</span>
-                <textarea className="input mono" value={form.payees} onChange={set("payees")} spellCheck={false} />
-              </label>
-              <div className="form-grid">
-                {money("perPayment", "Per payment")}
-                {money("daily", "Per day")}
-                {money("total", "In total")}
-                {money("threshold", "You approve above")}
-                <label className="field">
-                  <span>Valid for</span>
-                  <div className="input-wrap">
-                    <input className="input num" inputMode="numeric" value={form.days} onChange={set("days")} />
-                    <span className="suffix">days</span>
-                  </div>
-                </label>
-              </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                <button className="btn" disabled={!onChain || !keyMatches || Boolean(busy)} onClick={doMandate}>
-                  Sign with both keys
-                </button>
-                {!keyMatches && <span className="fine">Needs the post-quantum key from step 1.</span>}
-              </div>
-              {created && (
-                <div className="done-line">
-                  <span className="step-icon good"><CheckIcon size={12} /></span>
-                  Mandate <span className="addr">{created.slice(0, 10)}…{created.slice(-4)}</span> is live.
+                <span>Amount{net.key === "local" ? " · test tokens are minted for you" : ""}</span>
+                <div className="input-wrap">
+                  <input className="input num" inputMode="decimal" value={deposit} onChange={(e) => setDeposit(e.target.value)} />
+                  <span className="suffix">tUSD8</span>
                 </div>
-              )}
-            </div>
-          </section>
-
-          <section className="panel" id="step-4">
-            <div className="panel-head">
-              <div className="panel-title">
-                <span className="step-num">4</span>
-                <div>
-                  <h2>Withdraw everything</h2>
-                  <p>Needs your address and your post-quantum signature. A stolen agent key has neither.</p>
-                </div>
-              </div>
-            </div>
-            <div className="panel-body">
-              <button className="btn secondary" disabled={!onChain || !keyMatches || Boolean(busy) || !acct.data?.balance} onClick={doWithdraw}>
-                Withdraw to my wallet
+              </label>
+              <button className="btn" disabled={!onChain || Boolean(busy) || !keyMatches || !backupChecked} onClick={doDeposit}>
+                Deposit
               </button>
             </div>
-          </section>
-        </div>
-      </div>
+            {onChain && !(keyMatches && backupChecked) && (
+              <p className="fine">This unlocks after step 1, so your money never sits in a vault you couldn&apos;t take it out of.</p>
+            )}
+          </div>,
+        )}
+
+        {wizardStep(
+          2,
+          stepTitles[2],
+          "Who it may pay and how much. You sign with your wallet and your quantum-safe key; the vault checks both.",
+          created ? `Rules ${created.slice(0, 10)}… are live` : null,
+          <div className="wz-stack">
+            <label className="field">
+              <span>Your agent&apos;s address</span>
+              <input className="input mono" value={form.agent} onChange={set("agent")} spellCheck={false} />
+              {form.agent.toLowerCase() === d.demo.agent.toLowerCase() && <small className="field-hint">The demo agent, the one the Playground uses.</small>}
+            </label>
+
+            <div className="field">
+              <span>It may pay only these</span>
+              <ul className="payee-list">
+                {payeeList.map((a) => (
+                  <li key={a}>
+                    <span className="dot" />
+                    <b>{shopName.get(a.toLowerCase()) ?? "Payee"}</b>
+                    <span className="addr">{short(a)}</span>
+                    <button type="button" className="wz-edit" aria-label={`Remove ${a}`} onClick={() => setPayees(payeeList.filter((p) => p !== a))}>
+                      Remove
+                    </button>
+                  </li>
+                ))}
+                {!payeeList.length && <li className="fine">Nobody yet. Add at least one.</li>}
+              </ul>
+              <div className="inline-form">
+                <input
+                  className="input mono"
+                  style={{ flex: "1 1 240px" }}
+                  placeholder="0x… address to add"
+                  value={newPayee}
+                  spellCheck={false}
+                  onChange={(e) => {
+                    setNewPayee(e.target.value);
+                    setPayeeError(null);
+                  }}
+                  onKeyDown={(e) => e.key === "Enter" && addPayee()}
+                />
+                <button type="button" className="btn secondary" onClick={addPayee} disabled={!newPayee.trim()}>
+                  + Add
+                </button>
+              </div>
+              {payeeError && <small className="field-hint bad">{payeeError}</small>}
+            </div>
+
+            <div className="form-grid">
+              {money("perPayment", "Most per payment", "Anything bigger is blocked.")}
+              {money("threshold", "Ask me above", "Bigger payments wait until you approve them.")}
+              {money("daily", "Most per day", "Counted from midnight UTC.")}
+              {money("total", "Most in total", "The most it can ever spend.")}
+              {money("days", "Valid for", "After that the rules stop working.", "days")}
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <button className="btn lg" disabled={!onChain || !keyMatches || Boolean(busy) || !payeeList.length} onClick={doMandate}>
+                Sign with both keys
+              </button>
+              <span className="badge accent"><KeyIcon size={11} /> Wallet</span>
+              <span className="badge pq"><AtomIcon size={11} /> Quantum-safe key</span>
+            </div>
+            {!keyMatches && <p className="fine">Needs your quantum-safe key from step 1.</p>}
+            {created && (
+              <div className="done-line">
+                <span className="step-icon good"><CheckIcon size={12} /></span>
+                Rules <span className="addr">{created.slice(0, 10)}…{created.slice(-4)}</span> are live.
+              </div>
+            )}
+          </div>,
+        )}
+
+        {wizardStep(
+          3,
+          stepTitles[3],
+          "Moves everything in the vault back to your wallet. It needs your quantum-safe key, which a stolen agent key doesn't have.",
+          null,
+          <div className="wz-stack">
+            <button className="btn secondary" style={{ alignSelf: "flex-start" }} disabled={!onChain || !keyMatches || Boolean(busy) || !acct.data?.balance} onClick={doWithdraw}>
+              Withdraw {acct.data ? usd(acct.data.balance) : ""} tUSD8 to my wallet
+            </button>
+          </div>,
+        )}
+      </ol>
 
       {(busy || msg) && (
         <div className="toast-stack">
