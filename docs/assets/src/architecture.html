@@ -1,0 +1,172 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="base.css" />
+<style>
+  .card { width: 1800px; padding: 72px 80px 64px; }
+  .legend { display: flex; flex-direction: column; gap: 12px; align-items: flex-end; font-size: 15px; color: var(--text-2); }
+  .legend div { display: flex; align-items: center; gap: 12px; }
+  .legend i { display: block; width: 44px; height: 0; border-top: 3px solid; }
+
+  .zone-label { display: flex; align-items: center; gap: 14px; font-size: 14px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--text-3); }
+  .zone-label::after { content: ""; flex: 1; border-top: 1px dashed var(--border-2); }
+  .zone-label b { color: var(--text); letter-spacing: 0.16em; }
+
+  .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+  .actor { border: 1px solid var(--border-2); border-radius: 22px; background: var(--surface); padding: 26px 28px 24px; }
+  .actor .top { display: flex; align-items: center; gap: 14px; }
+  .ic { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-3); flex: none; }
+  .ic svg { width: 24px; height: 24px; stroke: var(--text); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .actor h3 { font-size: 26px; font-weight: 700; }
+  .actor .where { font-size: 15px; color: var(--text-3); margin-top: 2px; }
+  .holds { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; }
+  .hold { display: flex; align-items: center; gap: 12px; font-size: 17px; color: var(--text-2); }
+  .hold .k { font-family: var(--mono); font-size: 13px; padding: 4px 9px; border-radius: 7px; border: 1px solid var(--border-2); color: var(--text); background: var(--surface-2); flex: none; min-width: 96px; text-align: center; }
+  .hold .k.pq { color: var(--pq); border-color: var(--pq-line); background: var(--pq-soft); }
+  .hold .k.ag { color: var(--warn); border-color: var(--warn-line); background: var(--warn-soft); }
+  .hold .k.ok { color: var(--good); border-color: var(--good-line); background: var(--good-soft); }
+
+  .wires { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; height: 170px; }
+  .boundary { position: absolute; left: 0; right: 0; top: 128px; border-top: 1.5px dashed var(--border-2); }
+  .boundary span { position: absolute; right: 0; top: -26px; font-size: 13px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--text-4); }
+  .wire { position: relative; display: flex; justify-content: center; }
+  .wire .line { position: absolute; top: 0; bottom: 0; left: 50%; border-left: 2.5px solid; transform: translateX(-50%); }
+  .wire .line.two { left: calc(50% - 5px); }
+  .wire .line.two + .line.two { left: calc(50% + 5px); }
+  .wire .ah { position: absolute; left: 50%; transform: translateX(-50%); width: 20px; height: 14px; fill: currentColor; }
+  .wire .ah.down { bottom: -1px; }
+  .wire .ah.up { top: -1px; }
+  .wire .lbl { position: relative; z-index: 1; align-self: flex-start; margin-top: 30px; background: var(--bg); padding: 10px 14px; border-radius: 12px; text-align: center; max-width: 330px; }
+  .wire .lbl .n { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-size: 14px; font-weight: 900; color: var(--bg); margin-right: 8px; vertical-align: 1px; }
+  .wire .lbl b { font-size: 18px; font-weight: 700; }
+  .wire .lbl code { display: block; font-family: var(--mono); font-size: 13.5px; color: var(--text-2); margin-top: 6px; }
+  .c-seal { color: var(--pq); border-color: var(--pq) !important; }
+  .c-agent { color: var(--warn); border-color: var(--warn) !important; }
+  .c-pay { color: var(--good); border-color: var(--good) !important; }
+  .bg-seal { background: var(--pq); } .bg-agent { background: var(--warn); } .bg-pay { background: var(--good); }
+
+  .vault { border: 1.5px solid var(--brand-line); border-radius: 26px; padding: 30px 34px 32px;
+    background: radial-gradient(900px 260px at 50% -40%, rgba(134, 196, 164, 0.18), transparent 70%), var(--surface); }
+  .vault .vh { display: flex; align-items: center; gap: 16px; }
+  .vault .vh img { width: 44px; height: 44px; }
+  .vault h3 { font-size: 32px; font-weight: 900; }
+  .vault .vh span { font-size: 17px; color: var(--text-2); }
+  .vault .vh .tag { margin-left: auto; }
+  .pipe { display: grid; grid-template-columns: repeat(5, 1fr) 40px 1.15fr; align-items: center; gap: 12px; margin-top: 26px; }
+  .chk { position: relative; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border-2); padding: 16px 16px 15px; }
+  .chk .i { font-family: var(--mono); font-size: 12.5px; color: var(--brand); }
+  .chk b { display: block; font-size: 17.5px; font-weight: 700; margin-top: 6px; }
+  .chk small { display: block; font-size: 14px; color: var(--text-3); margin-top: 3px; }
+  .chk:not(:nth-child(5))::after { content: ""; position: absolute; right: -11px; top: 50%; width: 10px; border-top: 2px solid var(--border-2); }
+  .to { text-align: center; color: var(--text-3); font-size: 26px; }
+  .outs { display: flex; flex-direction: column; gap: 8px; }
+  .out { display: flex; align-items: center; gap: 10px; border-radius: 12px; padding: 10px 14px; font-size: 16.5px; font-weight: 700; border: 1px solid; }
+  .out span { font-weight: 400; color: var(--text-2); font-size: 14.5px; margin-left: auto; }
+  .out.g { color: var(--good); border-color: var(--good-line); background: var(--good-soft); }
+  .out.y { color: var(--warn); border-color: var(--warn-line); background: var(--warn-soft); }
+  .out.r { color: var(--bad); border-color: var(--bad-line); background: var(--bad-soft); }
+
+  .stubs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; height: 46px; }
+  .stubs div { border-left: 2px dashed var(--border-2); margin-left: 50%; }
+  .libs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+  .lib { border: 1px solid var(--border-2); border-radius: 18px; background: var(--surface); padding: 20px 24px; }
+  .lib .t { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .lib b { font-size: 20px; font-weight: 700; }
+  .lib .g { font-family: var(--mono); font-size: 13px; color: var(--text-3); white-space: nowrap; }
+  .lib p { font-size: 15.5px; color: var(--text-2); margin-top: 6px; line-height: 1.45; }
+  .lib.pq { border-color: var(--pq-line); }
+  .lib.pq b { color: var(--pq); }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="head" style="margin-bottom: 56px">
+      <div>
+        <div class="eyebrow">System architecture</div>
+        <h2>One contract holds the money <em>and checks every rule.</em></h2>
+        <p style="max-width: 980px">Keys stay where they belong. The agent can only ask; the vault decides, on chain, every time.</p>
+      </div>
+      <div class="legend">
+        <div><i class="c-seal"></i>adds power · wallet + ML-DSA-65</div>
+        <div><i class="c-agent"></i>asks to pay · agent key only</div>
+        <div><i class="c-pay"></i>money and events out</div>
+      </div>
+    </div>
+
+    <div class="zone-label">Off chain</div>
+    <div class="cols" style="margin-top: 24px">
+      <div class="actor">
+        <div class="top"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></span>
+          <div><h3>Owner</h3><div class="where">in the browser · /mandate</div></div></div>
+        <div class="holds">
+          <div class="hold"><span class="k">ECDSA</span>Wallet signs the mandate</div>
+          <div class="hold"><span class="k pq">ML-DSA-65</span>Made in the browser, never leaves it</div>
+          <div class="hold"><span class="k">AES-GCM</span>Encrypted backup, checked before funding</div>
+        </div>
+      </div>
+      <div class="actor">
+        <div class="top"><span class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 13h.01M15 13h.01M9 16.5h6"/></svg></span>
+          <div><h3>AI agent</h3><div class="where">server side · scripted or Claude</div></div></div>
+        <div class="holds">
+          <div class="hold"><span class="k ag">agent key</span>Can ask the vault to pay. Nothing else</div>
+          <div class="hold"><span class="k">tools</span><span class="mono" style="font-size:15px">pay · fetch_page</span></div>
+          <div class="hold"><span class="k">threat</span>Prompt-injected, or key stolen</div>
+        </div>
+      </div>
+      <div class="actor">
+        <div class="top"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 9l1.5-5h13L20 9"/><path d="M4 9h16v11H4z"/><path d="M9 20v-6h6v6"/></svg></span>
+          <div><h3>Shop</h3><div class="where">a paid API · DataShop</div></div></div>
+        <div class="holds">
+          <div class="hold"><span class="k">402</span>Asks for payment with an invoice</div>
+          <div class="hold"><span class="k ok">Paid</span>Serves once the vault's event matches</div>
+          <div class="hold"><span class="k">invoice</span>Each one settles once</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="wires">
+      <div class="boundary"><span>chain boundary</span></div>
+      <div class="wire">
+        <div class="line two c-seal"></div><div class="line two c-seal"></div><svg class="ah down c-seal" viewBox="0 0 20 14"><path d="M0 0h20L10 14z"/></svg>
+        <div class="lbl"><b><span class="n bg-seal">1</span>Seal a mandate</b><code>payees · caps · expiry</code></div>
+      </div>
+      <div class="wire">
+        <div class="line c-agent"></div><svg class="ah down c-agent" viewBox="0 0 20 14"><path d="M0 0h20L10 14z"/></svg>
+        <div class="lbl"><b><span class="n bg-agent">2</span>Ask to pay</b><code>agentPay(payee, amount, invoice)</code></div>
+      </div>
+      <div class="wire">
+        <div class="line c-pay"></div><svg class="ah up c-pay" viewBox="0 0 20 14"><path d="M10 0l10 14H0z"/></svg>
+        <div class="lbl"><b><span class="n bg-pay">3</span>Paid, or refused</b><code>tUSD8 transfer · Paid event</code></div>
+      </div>
+    </div>
+
+    <div class="vault">
+      <div class="vh"><img src="../logo.svg" alt="" /><h3>TwinSealVault</h3><span>on QDay Aevum · holds the owner's tUSD8 and checks every request</span>
+        <span class="tag good"><span class="dot"></span>refusals don't revert</span></div>
+      <div class="pipe">
+        <div class="chk"><span class="i">01</span><b>Mandate live</b><small>not revoked or expired</small></div>
+        <div class="chk"><span class="i">02</span><b>Payee listed</b><small>set by the owner</small></div>
+        <div class="chk"><span class="i">03</span><b>Within caps</b><small>payment · day · total</small></div>
+        <div class="chk"><span class="i">04</span><b>Invoice unpaid</b><small>per owner and payee</small></div>
+        <div class="chk"><span class="i">05</span><b>Approval line</b><small>above it, hold</small></div>
+        <div class="to">→</div>
+        <div class="outs">
+          <div class="out g">Paid<span>to the payee</span></div>
+          <div class="out y">Held<span>for the owner</span></div>
+          <div class="out r">Refused<span>reason on chain</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stubs"><div></div><div></div><div></div></div>
+    <div class="libs">
+      <div class="lib pq"><div class="t"><b>ML-DSA-65 verifier</b><span class="g">≈1.56M gas</span></div><p>ZKNox's Solidity verifier, ported to Shanghai. Runs only when power is added.</p></div>
+      <div class="lib"><div class="t"><b>Post-quantum key store</b><span class="g">once per owner</span></div><p>Each owner's public key, stored as SSTORE2 data with a Keccak helper.</p></div>
+      <div class="lib"><div class="t"><b>tUSD8</b><span class="g">6 decimals</span></div><p>Aevum's test stablecoin. The only token the vault holds.</p></div>
+    </div>
+
+    <div class="foot"><span><b>31</b> contract tests · Shanghai opcode check in CI · EIP-712 signatures bound to chain and vault</span><span>github.com/ZhenYan1214/twinseal</span></div>
+  </div>
+</body>
+</html>

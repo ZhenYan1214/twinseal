@@ -43,6 +43,9 @@ export function agentAccount(net: Network): PrivateKeyAccount | undefined {
 }
 
 export const ref = (label: string) => keccak256(toHex(`twinseal:${label}:${Date.now()}:${Math.random()}`));
+/** The ref for an invoice or order id. The vault pays each ref once per owner and payee, across all of the
+ *  owner's mandates, so the same bill can't be paid twice. */
+export { invoiceRef } from "./datashop.server";
 
 export interface Outcome {
   /** paid · pending (waits for the owner) · refused (Refused event) · reverted (the call itself failed) · done (any other transaction) */
@@ -65,6 +68,27 @@ export function clients(net: Network, account: PrivateKeyAccount) {
   };
 }
 
+/**
+ * Sends a contract call from a server-held key. Two serverless instances can share one key and pick the same
+ * nonce; when the node says so, the nonce is read again from the chain and the call is sent once more.
+ */
+export async function sendAs(
+  net: Network,
+  account: PrivateKeyAccount,
+  call: Parameters<ReturnType<typeof clients>["wallet"]["writeContract"]>[0],
+): Promise<Hex> {
+  const { wallet } = clients(net, account);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await wallet.writeContract({ ...call, type: "legacy" } as typeof call);
+    } catch (e) {
+      const text = e instanceof Error ? e.message : String(e);
+      if (attempt >= 2 || !/nonce|replacement transaction|underpriced|already known/i.test(text)) throw e;
+      nonceManager.reset({ address: account.address, chainId: net.chain.id });
+    }
+  }
+}
+
 /** The custom error name of a reverted call, if there is one. */
 export function revertName(e: unknown): string {
   if (e instanceof BaseError) {
@@ -84,21 +108,23 @@ export async function agentPay(
   payee: Address,
   amount: bigint,
   refLabel: string,
+  /** Pay against this exact ref (an invoice) instead of a fresh one per call. */
+  fixedRef?: Hex,
 ): Promise<Outcome> {
-  const { pub, wallet } = clients(net, account);
+  const { pub } = clients(net, account);
   const call = {
     account,
     address: vault,
     abi: twinSealVaultAbi,
     functionName: "agentPay",
-    args: [mandateId, payee, amount, ref(refLabel)],
+    args: [mandateId, payee, amount, fixedRef ?? ref(refLabel)],
   } as const;
   try {
     await pub.simulateContract(call);
   } catch (e) {
     return { outcome: "reverted", error: revertName(e), payee, amount: amount.toString() };
   }
-  const hash = await wallet.writeContract({ ...call, type: "legacy" });
+  const hash = await sendAs(net, account, call);
   const receipt = await pub.waitForTransactionReceipt({ hash });
   const logs = parseEventLogs({ abi: twinSealVaultAbi, logs: receipt.logs });
   const base = { hash, gasUsed: receipt.gasUsed.toString(), payee, amount: amount.toString() };

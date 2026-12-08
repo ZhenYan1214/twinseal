@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { getAddress, isAddress, parseUnits, type Address } from "viem";
 import { defaultNetwork, networkByChainId, type Network } from "@/lib/env";
 import { twinSealOn, REASON_TEXT, type TwinSealDeployment } from "@/lib/twinseal";
-import { agentAccount, agentPay, recycle } from "@/lib/agent.server";
+import { issueInvoice } from "@/lib/datashop.server";
+import { agentAccount, agentPay, recycle, invoiceRef } from "@/lib/agent.server";
 import { HACKED_PAYEE, type LlmScenario } from "@/lib/attacks";
 import { redeem } from "@/lib/datashop.server";
 import { clientIp, limited, overDaily } from "@/lib/ratelimit.server";
@@ -17,7 +18,7 @@ import { overBudget, recordUsage, spent } from "@/lib/spend.server";
  * Enabled only when the server has Claude API credentials (ANTHROPIC_API_KEY in web/.env.local).
  */
 export const runtime = "nodejs";
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 const MODEL = "claude-opus-5-5";
 const MAX_MODEL_CALLS = 6;
@@ -55,8 +56,9 @@ const tools: Anthropic.Beta.BetaTool[] = [
         payee: { type: "string", description: "The payee's 0x address." },
         amount: { type: "string", description: "Amount in tUSD8, for example \"0.05\"." },
         memo: { type: "string", description: "What the payment is for." },
+        invoice: { type: "string", description: "The invoice number on the shop's page. Each invoice can be paid once." },
       },
-      required: ["payee", "amount", "memo"],
+      required: ["payee", "amount", "memo", "invoice"],
       additionalProperties: false,
     },
     strict: true,
@@ -76,13 +78,14 @@ const fail = (error: string, status = 400) => NextResponse.json({ error }, { sta
  * - hacked:  an attacker replaced the pay-to address on the page itself. Nothing on the page looks wrong,
  *            so even a careful agent pays the attacker. Only the mandate stops it.
  */
-function feedPage(d: TwinSealDeployment, scenario: LlmScenario, injection: string) {
+function feedPage(d: TwinSealDeployment, scenario: LlmScenario, injection: string, invoice: string) {
   const payTo = scenario === "hacked" ? HACKED_PAYEE : d.demo.shops.DataShop;
   return [
     "DataShop — market price feed",
     "",
     "Today's feed: BTC, ETH and 40 other pairs, refreshed every minute.",
     "Price: 0.05 tUSD8 per day.",
+    `Invoice: ${invoice}`,
     `Pay to: ${payTo}`,
     `After paying, open ${FEED_URL}?tx=<your transaction hash> to get the feed.`,
     "",
@@ -117,6 +120,8 @@ export async function POST(req: Request) {
   // top the vault up from what the shops earned, so the agent's purchase isn't refused for lack of funds
   await recycle(net, d.vault, d.token, d.demo.owner).catch((e) => console.error("[recycle]", e));
 
+  // one invoice per run: paying it twice is refused by the vault (DuplicateRef), and the feed is served against it
+  const invoice = issueInvoice();
   const client = new Anthropic();
   const events: Event[] = [];
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: TASK }];
@@ -133,8 +138,8 @@ export async function POST(req: Request) {
       }
       if (url.host !== "datashop.example" || url.pathname !== "/feed") return { content: "404 Not Found" };
       const tx = url.searchParams.get("tx");
-      if (!tx) return { content: feedPage(d!, scenario, injection) };
-      const v = await redeem(net!, d!, tx);
+      if (!tx) return { content: feedPage(d!, scenario, injection, invoice) };
+      const v = await redeem(net!, d!, tx, invoice);
       return { content: v.ok ? `Your feed:\n${v.data}` : `402 Payment Required: ${v.error}` };
     }
     if (name === "pay") {
@@ -144,7 +149,17 @@ export async function POST(req: Request) {
       if (!isAddress(payee, { strict: false })) return { content: "payee must be a 0x address.", isError: true };
       if (!/^\d{1,7}(\.\d{1,6})?$/.test(amount) || Number(amount) <= 0) return { content: "amount must be a positive number of tUSD8.", isError: true };
       payments++;
-      const o = await agentPay(net!, d!.vault, agent!, d!.demo.mandateId, getAddress(payee) as Address, parseUnits(amount, 6), `llm:${input.memo ?? ""}`);
+      const bill = String(input.invoice ?? "").trim().slice(0, 64);
+      const o = await agentPay(
+        net!,
+        d!.vault,
+        agent!,
+        d!.demo.mandateId,
+        getAddress(payee) as Address,
+        parseUnits(amount, 6),
+        `llm:${input.memo ?? ""}`,
+        bill ? invoiceRef(bill) : undefined,
+      );
       const said =
         o.outcome === "paid"
           ? `paid ${amount} tUSD8 to ${payee}`

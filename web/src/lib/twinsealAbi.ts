@@ -31,6 +31,19 @@ export const twinSealVaultAbi = [
   },
   {
     "type": "function",
+    "name": "MAX_HELD",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint32",
+        "internalType": "uint32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "MAX_PAYEES",
     "inputs": [],
     "outputs": [
@@ -303,6 +316,19 @@ export const twinSealVaultAbi = [
   },
   {
     "type": "function",
+    "name": "expire",
+    "inputs": [
+      {
+        "name": "requestId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "isPayee",
     "inputs": [
       {
@@ -400,6 +426,11 @@ export const twinSealVaultAbi = [
             "name": "day",
             "type": "uint64",
             "internalType": "uint64"
+          },
+          {
+            "name": "held",
+            "type": "uint32",
+            "internalType": "uint32"
           }
         ]
       }
@@ -588,6 +619,69 @@ export const twinSealVaultAbi = [
         "name": "",
         "type": "uint8",
         "internalType": "enum TwinSealVault.Reason"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "previewRef",
+    "inputs": [
+      {
+        "name": "mandateId",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "payee",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "amount",
+        "type": "uint128",
+        "internalType": "uint128"
+      },
+      {
+        "name": "ref",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint8",
+        "internalType": "enum TwinSealVault.Reason"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "refState",
+    "inputs": [
+      {
+        "name": "owner",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "payee",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "ref",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint8",
+        "internalType": "uint8"
       }
     ],
     "stateMutability": "view"
@@ -1069,6 +1163,11 @@ export const twinSealVaultAbi = [
   },
   {
     "type": "error",
+    "name": "BadMandate",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "BadNonce",
     "inputs": []
   },
@@ -1154,6 +1253,11 @@ export const twinSealVaultAbi = [
         "internalType": "address"
       }
     ]
+  },
+  {
+    "type": "error",
+    "name": "StillValid",
+    "inputs": []
   },
   {
     "type": "error",

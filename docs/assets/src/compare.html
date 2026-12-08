@@ -1,0 +1,49 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="base.css" />
+<style>
+  .mx { border: 1px solid var(--border-2); border-radius: 24px; background: var(--surface); overflow: hidden; }
+  .row { display: grid; grid-template-columns: 1.3fr repeat(5, 1fr); align-items: center; border-top: 1px solid var(--border); }
+  .row:first-child { border-top: 0; }
+  .row > * { padding: 22px 18px; text-align: center; }
+  .row > :first-child { text-align: left; padding-left: 28px; }
+  .row.h { background: var(--surface-2); }
+  .row.h span { font-size: 17px; font-weight: 700; line-height: 1.25; }
+  .row.h span small { display: block; font-weight: 400; font-size: 13.5px; color: var(--text-3); margin-top: 4px; }
+  .row .us { background: linear-gradient(180deg, rgba(134, 196, 164, 0.14), rgba(134, 196, 164, 0.05)); box-shadow: inset 1px 0 0 var(--brand-line), inset -1px 0 0 var(--brand-line); align-self: stretch; display: grid; place-items: center; }
+  .row.h .us { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .row.h .us img { width: 26px; height: 26px; }
+  .q b { display: block; font-size: 19px; font-weight: 700; }
+  .q small { display: block; font-size: 14.5px; color: var(--text-3); margin-top: 3px; }
+  .y { width: 30px; height: 30px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--good-soft); color: var(--good); border: 1px solid var(--good-line); font-style: normal; font-weight: 900; font-size: 18px; }
+  .us .y { background: var(--brand); color: var(--bg); border: 0; }
+  .n { font-size: 15px; color: var(--text-3); }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="head">
+      <div>
+        <div class="eyebrow">How it compares</div>
+        <h2>Spending caps aren't new. <em>The seal and the record are.</em></h2>
+      </div>
+      <img class="logo" src="../logo.svg" alt="" />
+    </div>
+    <div class="mx">
+      <div class="row h"><span></span>
+        <span class="us"><img src="../logo.svg" alt="" />TwinSeal</span>
+        <span>Base<small>Spend Permissions</small></span>
+        <span>Safe<small>Allowance Module</small></span>
+        <span>MetaMask<small>ERC-7715 permissions</small></span>
+        <span>Circle · Turnkey<small>server policies</small></span></div>
+      <div class="row"><span class="q"><b>Spending limits and revoke</b><small>caps, expiry, kill switch</small></span><span class="us"><i class="y">✓</i></span><span><i class="y">✓</i></span><span><i class="y">✓</i></span><span><i class="y">✓</i></span><span><i class="y">✓</i></span></div>
+      <div class="row"><span class="q"><b>Enforced by a contract</b><small>not by a server you trust</small></span><span class="us"><i class="y">✓</i></span><span><i class="y">✓</i></span><span><i class="y">✓</i></span><span><i class="y">✓</i></span><span class="n">server side</span></div>
+      <div class="row"><span class="q"><b>Post-quantum signature to grant power</b><small>ML-DSA-65, checked on chain</small></span><span class="us"><i class="y">✓</i></span><span class="n">—</span><span class="n">—</span><span class="n">—</span><span class="n">—</span></div>
+      <div class="row"><span class="q"><b>Every refusal kept on chain</b><small>with its reason, nothing reverted</small></span><span class="us"><i class="y">✓</i></span><span class="n">reverts</span><span class="n">reverts</span><span class="n">reverts</span><span class="n">server log</span></div>
+    </div>
+    <div class="foot"><span>From each project's public docs, December 2026. Links in the README.</span><span>github.com/ZhenYan1214/twinseal</span></div>
+  </div>
+</body>
+</html>

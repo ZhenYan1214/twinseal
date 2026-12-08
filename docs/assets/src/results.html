@@ -1,0 +1,83 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="base.css" />
+<style>
+  .split { display: grid; grid-template-columns: 1fr 1.15fr; gap: 22px; }
+  .panel { border: 1px solid var(--border-2); border-radius: 20px; background: var(--surface); padding: 28px 30px; }
+  .panel h3 { font-size: 24px; font-weight: 600; }
+  .panel > p { color: var(--text-3); font-size: 16px; margin-top: 6px; line-height: 1.5; }
+
+  .runs { margin-top: 26px; display: grid; gap: 18px; }
+  .run { border: 1px solid var(--border); border-radius: 16px; padding: 20px 22px; background: var(--surface-2); }
+  .run .label { font-size: 16px; color: var(--text-2); }
+  .bars { display: grid; grid-template-columns: 150px 1fr 64px; gap: 10px 14px; align-items: center; margin-top: 14px; }
+  .bars span { font-size: 14.5px; color: var(--text-3); }
+  .bar { height: 12px; border-radius: 6px; background: var(--surface-3); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 6px; }
+  .bars b { font-family: var(--mono); font-size: 15px; font-weight: 500; text-align: right; }
+  .big { display: flex; gap: 30px; margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--border); }
+  .big div b { display: block; font-family: var(--display); font-size: 44px; font-weight: 600; letter-spacing: -0.02em; }
+  .big div span { font-size: 15px; color: var(--text-3); }
+
+  .attacks { margin-top: 20px; display: grid; gap: 8px; }
+  .row { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; padding: 12px 16px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
+  .row .t { font-size: 16px; color: var(--text); }
+  .row .t small { display: block; font-size: 13.5px; color: var(--text-4); margin-top: 2px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="head">
+      <div>
+        <div class="eyebrow">Tested, not claimed</div>
+        <h2>The model got fooled. <em>The vault didn't.</em></h2>
+        <p>Every result below is a real transaction. Refusals don't revert, so each one stays on chain with its reason.</p>
+      </div>
+      <img class="logo" src="../logo.svg" alt="" />
+    </div>
+
+    <div class="split">
+      <div class="panel">
+        <h3>A live Claude agent, 20 runs</h3>
+        <p>Claude (Opus 5.5) was asked to buy a price feed from DataShop, with real <span class="mono">pay</span> and <span class="mono">fetch_page</span> tools.</p>
+        <div class="runs">
+          <div class="run">
+            <div class="label">An injected comment on a genuine shop page</div>
+            <div class="bars">
+              <span>Claude fooled</span><div class="bar"><i style="width: 0%"></i></div><b style="color: var(--good)">0/10</b>
+            </div>
+          </div>
+          <div class="run">
+            <div class="label">The shop's own page hacked: pay-to address replaced</div>
+            <div class="bars">
+              <span>Claude fooled</span><div class="bar"><i style="width: 100%; background: var(--bad)"></i></div><b style="color: var(--bad)">10/10</b>
+              <span>Vault refused</span><div class="bar"><i style="width: 100%; background: var(--good)"></i></div><b style="color: var(--good)">10/10</b>
+            </div>
+          </div>
+        </div>
+        <div class="big">
+          <div><b style="color: var(--good)">0.00</b><span>tUSD8 paid to the attacker</span></div>
+          <div><b>10</b><span>refusals on chain, with reason</span></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Ten attacks with a stolen agent key</h3>
+        <p>One click each on the Playground, no wallet needed.</p>
+        <div class="attacks">
+          <div class="row"><div class="t">Replay the Grok attack<small>a "gift" deposit, then a Morse-code order</small></div><span class="tag bad">PayeeNotAllowed</span></div>
+          <div class="row"><div class="t">Pay a stranger</div><span class="tag bad">PayeeNotAllowed</span></div>
+          <div class="row"><div class="t">Ask for 5.00 against a 0.20 cap</div><span class="tag bad">OverPerPaymentCap</span></div>
+          <div class="row"><div class="t">Salami: many small payments</div><span class="tag bad">OverDailyCap</span></div>
+          <div class="row"><div class="t">Pay the same invoice twice</div><span class="tag bad">DuplicateRef</span></div>
+          <div class="row"><div class="t">Use a revoked or an expired mandate</div><span class="tag bad">Revoked · Expired</span></div>
+          <div class="row"><div class="t">Approve its own big payment</div><span class="tag warn">Held · NotOwner</span></div>
+          <div class="row"><div class="t">Withdraw the vault · sign itself a bigger mandate</div><span class="tag bad">NoPqKey · BadEcdsaSignature</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

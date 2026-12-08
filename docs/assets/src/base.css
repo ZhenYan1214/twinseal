@@ -1,0 +1,81 @@
+/* Shared look for the README images: the web app's own tokens (web/src/app/globals.css). */
+@import url("https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=block");
+@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=block");
+
+:root {
+  --bg: #222426;
+  --surface: #2a2c2f;
+  --surface-2: #303236;
+  --surface-3: #383a3e;
+  --border: rgba(246, 242, 234, 0.09);
+  --border-2: rgba(246, 242, 234, 0.16);
+  --text: #f6f2ea;
+  --text-2: #c6c2b9;
+  --text-3: #9a968e;
+  --text-4: #7b7870;
+
+  --brand: #9fd0b6;
+  --brand-soft: rgba(159, 208, 182, 0.12);
+  --brand-line: rgba(159, 208, 182, 0.38);
+  --pq: #9fd3d0;
+  --pq-soft: rgba(159, 211, 208, 0.1);
+  --pq-line: rgba(159, 211, 208, 0.36);
+  --good: #a8dcc0;
+  --good-soft: rgba(168, 220, 192, 0.1);
+  --good-line: rgba(168, 220, 192, 0.34);
+  --bad: #eeb1a6;
+  --bad-soft: rgba(238, 177, 166, 0.1);
+  --bad-line: rgba(238, 177, 166, 0.34);
+  --warn: #ecd29c;
+  --warn-soft: rgba(236, 210, 156, 0.1);
+  --warn-line: rgba(236, 210, 156, 0.34);
+
+  --display: Satoshi, system-ui, sans-serif;
+  --body: Satoshi, system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: transparent; }
+body { font-family: var(--body); color: var(--text); -webkit-font-smoothing: antialiased; }
+
+/* The image itself: a rounded graphite card that sits well on GitHub's light and dark themes. */
+.card {
+  width: 1600px;
+  background: var(--bg);
+  border: 1px solid var(--border-2);
+  border-radius: 32px;
+  padding: 72px 80px;
+  position: relative;
+  overflow: hidden;
+}
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(700px 360px at 18% -14%, rgba(134, 196, 164, 0.26), transparent 70%),
+    radial-gradient(600px 320px at 46% -22%, rgba(140, 207, 208, 0.12), transparent 70%);
+  pointer-events: none;
+}
+.card > * { position: relative; }
+
+.eyebrow { font-size: 15px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--brand); }
+h1, h2, h3, h4 { font-family: var(--display); letter-spacing: -0.025em; }
+.mono { font-family: var(--mono); }
+
+.head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 52px; }
+.head h2 { font-size: 54px; font-weight: 900; line-height: 1.04; margin-top: 16px; letter-spacing: -0.035em; }
+.head h2 em { font-style: normal; background: linear-gradient(90deg, #c2c7bd, #8fa99c); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.head p { color: var(--text-2); font-size: 20px; margin-top: 16px; max-width: 780px; line-height: 1.5; }
+.logo { width: 56px; height: 56px; }
+
+.foot { margin-top: 44px; padding-top: 24px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; color: var(--text-4); font-size: 15px; }
+.foot b { color: var(--text-2); font-weight: 700; }
+
+.tag { display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 14px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border-2); color: var(--text-2); background: var(--surface); }
+.tag.pq { color: var(--pq); border-color: var(--pq-line); background: var(--pq-soft); }
+.tag.good { color: var(--good); border-color: var(--good-line); background: var(--good-soft); }
+.tag.bad { color: var(--bad); border-color: var(--bad-line); background: var(--bad-soft); }
+.tag.warn { color: var(--warn); border-color: var(--warn-line); background: var(--warn-soft); }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }

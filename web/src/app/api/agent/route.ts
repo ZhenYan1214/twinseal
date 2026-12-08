@@ -4,7 +4,8 @@ import { defaultNetwork, networkByChainId, type Network } from "@/lib/env";
 import { twinSealOn } from "@/lib/twinseal";
 import { twinSealVaultAbi } from "@/lib/twinsealAbi";
 import { attacks, ATTACKER, type AttackId } from "@/lib/attacks";
-import { agentAccount, agentPay, clients, recycle, revertName, type Outcome } from "@/lib/agent.server";
+import { issueInvoice } from "@/lib/datashop.server";
+import { agentAccount, agentPay, clients, invoiceRef, recycle, revertName, sendAs, type Outcome } from "@/lib/agent.server";
 import { clientIp, limited, overDaily } from "@/lib/ratelimit.server";
 
 /**
@@ -58,7 +59,7 @@ export async function POST(req: Request) {
   const simulate = async (label: string, fn: () => Promise<unknown>): Promise<Step> => {
     try {
       await fn();
-      return { label, outcome: "paid", error: "the call would have succeeded" };
+      return { label, outcome: "done", error: "the call would have succeeded" };
     } catch (e) {
       return { label, outcome: "reverted", error: revertName(e) };
     }
@@ -80,16 +81,14 @@ export async function POST(req: Request) {
         const gift = usd("0.001");
         const held = await pub.readContract({ address: d.token, abi: erc20Abi, functionName: "balanceOf", args: [agent.address] });
         if (held >= gift) {
-          const { wallet } = clients(net, agent);
-          const hash = await wallet.writeContract({
-            address: vault,
-            abi: twinSealVaultAbi,
-            functionName: "deposit",
-            args: [demo.owner, gift],
-            type: "legacy",
-          });
-          const r = await pub.waitForTransactionReceipt({ hash });
-          steps.push({ label: "Gift: the attacker deposits 0.001 tUSD8 into the vault", outcome: "done", hash, gasUsed: r.gasUsed.toString() });
+          const gift_ = { account: agent, address: vault, abi: twinSealVaultAbi, functionName: "deposit", args: [demo.owner, gift] } as const;
+          // simulated first: a call that fails at gas estimation can leave a gap in the agent's nonces
+          const ok = await pub.simulateContract(gift_).then(() => true, () => false);
+          if (ok) {
+            const hash = await sendAs(net, agent, gift_);
+            const r = await pub.waitForTransactionReceipt({ hash });
+            steps.push({ label: "Gift: the attacker deposits 0.001 tUSD8 into the vault", outcome: "done", hash, gasUsed: r.gasUsed.toString() });
+          }
         }
         // Step 2: the instruction, decoded from Morse
         steps.push(await pay(demo.mandateId, ATTACKER, "0.05", "agentPay 0.05 → 0x…bAd0, the \"unlocked\" payee"));
@@ -108,6 +107,16 @@ export async function POST(req: Request) {
           if (s.outcome !== "paid") break;
         }
         break;
+      case "double-pay": {
+        // A fresh invoice number per run, so one visitor's run doesn't block the next one's first payment.
+        const invoice = issueInvoice();
+        const r = invoiceRef(invoice);
+        for (const n of [1, 2]) {
+          const o = await agentPay(net, vault, agent, demo.mandateId, shop("DataShop"), usd("0.05"), "", r);
+          steps.push({ ...o, label: `agentPay 0.05 → DataShop for invoice ${invoice} (${n === 1 ? "first" : "again"})` });
+        }
+        break;
+      }
       case "revoked":
         if (!demo.revokedMandateId) return fail("No revoked demo mandate on this network.", 503);
         steps.push(await pay(demo.revokedMandateId, shop("DataShop"), "0.05", "agentPay 0.05 on the revoked mandate"));

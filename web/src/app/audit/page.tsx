@@ -11,7 +11,7 @@ import { explain } from "@/lib/errors";
 import { twinSealOn, REASONS, REASON_TEXT, usd } from "@/lib/twinseal";
 import { twinSealVaultAbi } from "@/lib/twinsealAbi";
 import { useNetwork } from "@/lib/network";
-import { short } from "@/lib/order";
+import { short } from "@/lib/format";
 
 type Filter = "all" | "payments" | "refused" | "admin";
 
@@ -85,7 +85,10 @@ export default function AuditPage() {
       names,
       ownerOf,
       mandates: [...mandates.values()].filter((m) => mine(m.owner)).reverse(),
-      pending: [...pending.values()].filter((p) => p.open && mine(ownerOf.get(p.mandateId))),
+      // a held payment on a revoked mandate can never be paid: approving it is refused as Revoked
+      pending: [...pending.values()]
+        .filter((p) => p.open && mine(ownerOf.get(p.mandateId)))
+        .map((p) => ({ ...p, void: Boolean(mandates.get(p.mandateId)?.revoked) })),
       stats: { paid, refused, paidSum, refusedSum, lost, reasons: [...reasons.entries()].sort((a, b) => b[1] - a[1]) },
     };
   }, [log.data, d, onlyMine, address, filter]);
@@ -99,7 +102,8 @@ export default function AuditPage() {
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const hash = await writeContract(config, { address: d.vault, abi: twinSealVaultAbi, functionName: fn, args: args as any, chainId: net.chain.id, type: "legacy" } as any);
-      await waitForTransactionReceipt(config, { hash, chainId: net.chain.id });
+      const r = await waitForTransactionReceipt(config, { hash, chainId: net.chain.id });
+      if (r.status !== "success") throw new Error("The transaction reverted.");
       setMsg({ tone: "good", text: `${label}: done.` });
       void log.refetch();
     } catch (e) {
@@ -152,18 +156,18 @@ export default function AuditPage() {
         <div className="panel kpi">
           <span className="label">Refused</span>
           <span className="kpi-value bad">{s.refused}</span>
-          <span className="kpi-sub">attempts recorded on chain</span>
+          <span className="kpi-sub">requests recorded on chain, retries included</span>
         </div>
         <div className="panel kpi">
-          <span className="label">Kept by the vault</span>
+          <span className="label">Asked for, refused</span>
           <span className="kpi-value">
             {usd(s.refusedSum)}
             <small>tUSD8</small>
           </span>
-          <span className="kpi-sub">from refused attempts</span>
+          <span className="kpi-sub">the sum of refused requests; nothing moved</span>
         </div>
         <div className="panel kpi">
-          <span className="label">Lost to strangers</span>
+          <span className="label">Paid off the list</span>
           <span className="kpi-value good">
             {usd(s.lost)}
             <small>tUSD8</small>
@@ -217,9 +221,18 @@ export default function AuditPage() {
                   </div>
                   <div className="fine">
                     Request #{p.id.toString()} · owner {short(view.ownerOf.get(p.mandateId) ?? "")}
+                    {p.void && " · the mandate was revoked, so this can't be paid"}
                   </div>
                 </div>
-                {isOwner(view.ownerOf.get(p.mandateId)) ? (
+                {p.void ? (
+                  isOwner(view.ownerOf.get(p.mandateId)) ? (
+                    <button className="btn sm ghost" disabled={Boolean(busy)} onClick={() => send(`Clear #${p.id}`, "reject", [p.id])}>
+                      Clear
+                    </button>
+                  ) : (
+                    <span className="badge">Void</span>
+                  )
+                ) : isOwner(view.ownerOf.get(p.mandateId)) ? (
                   <div style={{ display: "flex", gap: 6 }}>
                     <button className="btn sm" disabled={Boolean(busy)} onClick={() => send(`Approve #${p.id}`, "approve", [p.id])}>
                       <CheckIcon size={12} /> Approve
@@ -241,7 +254,12 @@ export default function AuditPage() {
         <div className="panel-head">
           <h2>Mandates</h2>
           {address && (
-            <button className="btn sm danger" disabled={Boolean(busy)} onClick={() => send("Revoke all my mandates", "revokeAll", [])}>
+            <button
+              className="btn sm danger"
+              disabled={Boolean(busy)}
+              title="Stops every mandate you created, cancels any you signed but haven't submitted, and voids held payments. One wallet click."
+              onClick={() => send("Revoke all my mandates", "revokeAll", [])}
+            >
               <PowerIcon size={13} /> Revoke all mine
             </button>
           )}

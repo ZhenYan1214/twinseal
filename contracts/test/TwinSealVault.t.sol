@@ -30,8 +30,8 @@ contract TwinSealVaultTest is Test {
         token.mint(owner, 100e6);
         vm.startPrank(owner);
         token.approve(address(vault), type(uint256).max);
-        vault.deposit(owner, 20e6);
         _registerKey(pqKey, "");
+        vault.deposit(owner, 20e6);
         vm.stopPrank();
         vm.warp(1_800_000_000);
     }
@@ -77,9 +77,16 @@ contract TwinSealVaultTest is Test {
         id = vault.createMandate(m, _payees(), e, p);
     }
 
+    uint256 refCounter;
+
+    /// Each call pays a fresh invoice, so the one-payment-per-ref rule never gets in the way of other tests.
     function _pay(bytes32 id, address to, uint128 amt) internal returns (uint8 st, TwinSealVault.Reason r) {
+        return _payRef(id, to, amt, keccak256(abi.encode("req", ++refCounter)));
+    }
+
+    function _payRef(bytes32 id, address to, uint128 amt, bytes32 ref) internal returns (uint8 st, TwinSealVault.Reason r) {
         vm.prank(agent);
-        return vault.agentPay(id, to, amt, keccak256("req"));
+        return vault.agentPay(id, to, amt, ref);
     }
 
     // ---------------------------------------------------------------- creating mandates
@@ -139,7 +146,7 @@ contract TwinSealVaultTest is Test {
         bytes32 id = _create();
         vm.expectEmit(true, true, false, true, address(vault));
         emit TwinSealVault.Refused(id, attacker, 0.5e6, keccak256("req"), TwinSealVault.Reason.PayeeNotAllowed);
-        (uint8 st, TwinSealVault.Reason r) = _pay(id, attacker, 0.5e6);
+        (uint8 st, TwinSealVault.Reason r) = _payRef(id, attacker, 0.5e6, keccak256("req"));
         assertEq(st, 2);
         assertEq(uint8(r), uint8(TwinSealVault.Reason.PayeeNotAllowed));
         assertEq(token.balanceOf(attacker), 0);
@@ -302,5 +309,178 @@ contract TwinSealVaultTest is Test {
         assertEq(uint8(r), uint8(TwinSealVault.Reason.PayeeNotAllowed));
         (, r) = _pay(id, shopA, 3e6);
         assertEq(uint8(r), uint8(TwinSealVault.Reason.OverPerPaymentCap));
+    }
+
+    // ---------------------------------------------------------------- review fixes: revocation, refs, approval
+
+    function test_revokeAll_cancelsSignedButUnsubmittedMandate() public {
+        TwinSealVault.Mandate memory m = _mandate();
+        (bytes memory e, bytes memory p) = _sign(m); // signed with both keys, kept by someone, not submitted
+        vm.prank(owner);
+        vault.revokeAll();
+        vm.expectRevert(TwinSealVault.BadNonce.selector);
+        vault.createMandate(m, _payees(), e, p);
+    }
+
+    function test_revokeAll_voidsHeldPayments() public {
+        bytes32 id = _create();
+        (uint8 st,) = _pay(id, shopA, 15e5); // above the 1.00 threshold: held
+        assertEq(st, 1);
+        vm.startPrank(owner);
+        vault.revokeAll();
+        vault.approve(1); // approving after the kill switch moves nothing
+        vm.stopPrank();
+        assertEq(vault.pending(1).status, 4);
+        assertEq(token.balanceOf(shopA), 0);
+    }
+
+    function test_ref_paidOnce() public {
+        bytes32 id = _create();
+        bytes32 invoice = keccak256("invoice-42");
+        (uint8 st,) = _payRef(id, shopA, 5e5, invoice);
+        assertEq(st, 0);
+        (uint8 st2, TwinSealVault.Reason r) = _payRef(id, shopA, 5e5, invoice);
+        assertEq(st2, 2);
+        assertEq(uint8(r), uint8(TwinSealVault.Reason.DuplicateRef));
+        assertEq(token.balanceOf(shopA), 5e5);
+        assertEq(vault.refState(owner, shopA, invoice), 2);
+    }
+
+    function test_ref_heldThenRejected_canBeRetried() public {
+        bytes32 id = _create();
+        bytes32 invoice = keccak256("invoice-7");
+        (uint8 st,) = _payRef(id, shopA, 15e5, invoice);
+        assertEq(st, 1);
+        // while it is held, the same invoice cannot be queued or paid a second time
+        (, TwinSealVault.Reason r) = _payRef(id, shopA, 5e5, invoice);
+        assertEq(uint8(r), uint8(TwinSealVault.Reason.DuplicateRef));
+        vm.prank(owner);
+        vault.reject(1);
+        (uint8 st3,) = _payRef(id, shopA, 5e5, invoice);
+        assertEq(st3, 0);
+    }
+
+    function test_ref_heldThenApproved_isPaidOnce() public {
+        bytes32 id = _create();
+        bytes32 invoice = keccak256("invoice-9");
+        _payRef(id, shopA, 15e5, invoice);
+        vm.prank(owner);
+        vault.approve(1);
+        assertEq(token.balanceOf(shopA), 15e5);
+        (, TwinSealVault.Reason r) = _payRef(id, shopA, 15e5, invoice);
+        assertEq(uint8(r), uint8(TwinSealVault.Reason.DuplicateRef));
+    }
+
+    function test_zeroRef_isNotTracked() public {
+        bytes32 id = _create();
+        (uint8 a,) = _payRef(id, shopA, 5e5, bytes32(0));
+        (uint8 b,) = _payRef(id, shopA, 5e5, bytes32(0));
+        assertEq(a, 0);
+        assertEq(b, 0);
+    }
+
+    function test_approval_cannotWidenTheMandate() public {
+        bytes32 id = _create();
+        _pay(id, shopA, 15e5); // held: 1.50 of a 5.00 daily cap
+        _pay(id, shopA, 2e6); // held
+        _pay(id, shopA, 2e6); // held
+        vm.startPrank(owner);
+        vault.approve(1);
+        vault.approve(2);
+        vault.approve(3); // 1.50 + 2.00 + 2.00 > 5.00: the daily cap still applies at approval
+        vm.stopPrank();
+        assertEq(token.balanceOf(shopA), 35e5);
+        assertEq(vault.pending(3).status, 4);
+    }
+
+    function test_ref_newMandateCannotPayAnOldBill() public {
+        bytes32 id = _create();
+        bytes32 invoice = keccak256("invoice-77");
+        _payRef(id, shopA, 5e5, invoice);
+        vm.prank(owner);
+        vault.revokeAll();
+        bytes32 id2 = _create(); // a fresh mandate, same owner
+        assertTrue(id2 != id);
+        (uint8 st, TwinSealVault.Reason r) = _payRef(id2, shopA, 5e5, invoice);
+        assertEq(st, 2);
+        assertEq(uint8(r), uint8(TwinSealVault.Reason.DuplicateRef));
+        assertEq(token.balanceOf(shopA), 5e5);
+    }
+
+    function test_ref_isPerPayee() public {
+        bytes32 id = _create();
+        bytes32 invoice = keccak256("invoice-1"); // two shops may both number a bill "1"
+        (uint8 a,) = _payRef(id, shopA, 5e5, invoice);
+        (uint8 b,) = _payRef(id, shopB, 5e5, invoice);
+        assertEq(a, 0);
+        assertEq(b, 0);
+    }
+
+    function test_ref_heldUnderRevokedMandate_clearedThenPayableUnderNewOne() public {
+        bytes32 id = _create();
+        bytes32 invoice = keccak256("invoice-8");
+        _payRef(id, shopA, 15e5, invoice); // held
+        vm.prank(owner);
+        vault.revokeAll();
+        bytes32 id2 = _create();
+        (, TwinSealVault.Reason r) = _payRef(id2, shopA, 5e5, invoice);
+        assertEq(uint8(r), uint8(TwinSealVault.Reason.DuplicateRef)); // still reserved by the held one
+        vm.prank(owner);
+        vault.reject(1); // the owner clears the void request
+        (uint8 st,) = _payRef(id2, shopA, 5e5, invoice);
+        assertEq(st, 0);
+    }
+
+    function test_deposit_needsAPqKeyFirst() public {
+        address stranger = makeAddr("stranger");
+        vm.expectRevert(TwinSealVault.NoPqKey.selector);
+        vault.deposit(stranger, 1e6);
+    }
+
+    function test_create_rejectsPastExpiry() public {
+        TwinSealVault.Mandate memory m = _mandate();
+        m.validUntil = uint64(block.timestamp);
+        (bytes memory e, bytes memory p) = _sign(m);
+        address[] memory ps = _payees();
+        vm.expectRevert(TwinSealVault.BadMandate.selector);
+        vault.createMandate(m, ps, e, p);
+    }
+
+    function test_expire_closesHeldPaymentsOfARevokedMandate() public {
+        bytes32 id = _create();
+        bytes32 invoice = keccak256("invoice-5");
+        _payRef(id, shopA, 15e5, invoice); // held
+        vm.expectRevert(TwinSealVault.StillValid.selector);
+        vault.expire(1);
+        vm.prank(owner);
+        vault.revokeAll();
+        vm.prank(makeAddr("anyone"));
+        vault.expire(1);
+        assertEq(vault.pending(1).status, 4);
+        assertEq(vault.refState(owner, shopA, invoice), 0);
+        assertEq(token.balanceOf(shopA), 0);
+    }
+
+    function test_expire_afterTheMandateExpires() public {
+        bytes32 id = _create();
+        _pay(id, shopA, 15e5); // held
+        vm.warp(block.timestamp + 8 days);
+        vault.expire(1);
+        assertEq(vault.pending(1).status, 4);
+    }
+
+    function test_held_isCappedPerMandate() public {
+        bytes32 id = _create();
+        for (uint256 i = 0; i < vault.MAX_HELD(); i++) {
+            (uint8 st,) = _pay(id, shopA, 15e5);
+            assertEq(st, 1);
+        }
+        (uint8 st2, TwinSealVault.Reason r) = _pay(id, shopA, 15e5);
+        assertEq(st2, 2);
+        assertEq(uint8(r), uint8(TwinSealVault.Reason.TooManyHeld));
+        vm.prank(owner);
+        vault.reject(1); // a free place again
+        (uint8 st3,) = _pay(id, shopA, 15e5);
+        assertEq(st3, 1);
     }
 }

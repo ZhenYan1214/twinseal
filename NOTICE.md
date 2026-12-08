@@ -18,19 +18,22 @@ The Solidity libraries below are git submodules that keep their own LICENSE file
 | forge-std | v1.9.6 | MIT or Apache-2.0 | https://github.com/foundry-rs/forge-std |
 | OpenZeppelin Contracts | v5.1.0 | MIT | https://github.com/OpenZeppelin/openzeppelin-contracts |
 
+The vendored verifier carries its own copies of forge-std, sstore2 (MIT) and InterfaceVerifier under `contracts/lib/ETHDILITHIUM/lib`, each with its LICENSE file.
+
 ## JavaScript packages (direct dependencies)
 
 | Package | Version | License | Used in |
 |---|---|---|---|
-| next | 16.4.3 | MIT | web |
+| next | 16.4.6 | MIT | web |
 | react, react-dom | 19.2.0 | MIT | web |
 | @rainbow-me/rainbowkit | 2.2.11 | MIT | web |
 | wagmi | 2.19.5 | MIT | web |
 | @tanstack/react-query | 5.90.2 | MIT | web |
-| viem | 2.57.12 | MIT | web, examples, packages/aevum |
+| viem | 2.57.12 | MIT | web, packages/aevum |
 | @anthropic-ai/sdk | 1.17.0 | MIT | web (LLM agent route) |
 | ethers | 6.16.0 | MIT | packages/pq scripts |
-| tsx | 4.23.15 | MIT | examples (dev) |
+| @noble/post-quantum | 0.5.x | MIT | packages/pq (ML-DSA-65 key generation and signing) |
+| @noble/hashes | 2.0.x | MIT | packages/pq |
 | typescript | 5.9.3 | Apache-2.0 | all (dev) |
 
 Their own dependencies carry their own licenses. To list them all, run `pnpm licenses list` in the repo root.

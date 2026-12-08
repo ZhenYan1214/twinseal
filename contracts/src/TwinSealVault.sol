@@ -27,6 +27,17 @@ interface IMLDSA65Verifier {
 ///           ECDSA (the owner's wallet) AND ML-DSA-65 (the owner's post-quantum key).
 ///         - Anything that REMOVES power (revoke one mandate, revoke all, reject a pending
 ///           payment) needs only the owner's wallet, so it is one click and fast.
+///         - Approving a held payment also needs only the wallet, because it can never widen the
+///           mandate: it releases one queued request, to the payee and amount the agent asked for,
+///           once, and only if every rule of the mandate still holds at that moment.
+///         - A payment `ref` (an invoice or order id) can be paid once per owner and payee, across
+///           all of the owner's mandates, old and new. A second request with the same ref to the
+///           same payee is refused as `DuplicateRef`, so the same bill is never paid twice.
+///           A ref is used up by any payment that carried it, whatever the amount: if an agent pays the
+///           wrong amount against an invoice, the shop sees an underpayment and issues a new invoice.
+///         - There is deliberately no wallet-only recovery or upgrade path. Losing the post-quantum
+///           key means the owner can still revoke, but cannot withdraw or grant power again; the
+///           key is derived from a 32-byte seed the owner must back up.
 ///         - Nobody else can change anything. Sending tokens or anything else to the vault
 ///           never adds power; only `deposit` credits a balance, and deposits grant nothing.
 ///
@@ -66,6 +77,7 @@ contract TwinSealVault is EIP712 {
         uint128 spentTotal;
         uint128 spentToday;
         uint64 day;
+        uint32 held; // payments of this mandate waiting for the owner, at most MAX_HELD
     }
 
     struct Account {
@@ -93,7 +105,9 @@ contract TwinSealVault is EIP712 {
         OverDailyCap,
         OverTotalCap,
         InsufficientBalance,
-        ZeroAmount
+        ZeroAmount,
+        DuplicateRef,
+        TooManyHeld
     }
 
     // ------------------------------------------------------------------ constants
@@ -106,6 +120,8 @@ contract TwinSealVault is EIP712 {
     bytes32 public constant SET_PQ_KEY_TYPEHASH = keccak256("SetPqKey(address owner,bytes32 keyHash,uint64 nonce)");
 
     uint256 public constant MAX_PAYEES = 16;
+    /// @notice Held payments one mandate may have open at once, so an agent can't flood the owner's queue.
+    uint32 public constant MAX_HELD = 8;
 
     // ------------------------------------------------------------------ storage
 
@@ -118,6 +134,9 @@ contract TwinSealVault is EIP712 {
     mapping(bytes32 mandateId => address[]) private _payees;
     mapping(uint256 requestId => Pending) private _pending;
     uint256 public pendingCount;
+    /// @notice Per owner, payee and ref: 0 = unused, 1 = held for approval, 2 = paid. Shared by all of
+    ///         the owner's mandates, so a new mandate can't pay an old bill again. A zero ref is never tracked.
+    mapping(address owner => mapping(address payee => mapping(bytes32 ref => uint8))) public refState;
 
     // ------------------------------------------------------------------ events
 
@@ -150,6 +169,8 @@ contract TwinSealVault is EIP712 {
     error NotWaiting();
     error InsufficientBalanceForWithdraw();
     error ZeroAddress();
+    error BadMandate();
+    error StillValid();
 
     constructor(IERC20 token_, IMLDSA65Verifier pqVerifier_) EIP712("TwinSealVault", "1") {
         if (address(token_) == address(0) || address(pqVerifier_) == address(0)) revert ZeroAddress();
@@ -193,6 +214,10 @@ contract TwinSealVault is EIP712 {
         }
         if (keccak256(abi.encodePacked(payees)) != m.payeesHash) revert BadPayees();
         if (m.agent == address(0) || payees[0] == address(0)) revert ZeroAddress();
+        if (m.validUntil <= block.timestamp) revert BadMandate();
+        for (uint256 i = 0; i < payees.length; i++) {
+            if (payees[i] == address(this)) revert BadPayees(); // a payment to the vault would be stuck
+        }
 
         mandateId = mandateDigest(m);
         if (ECDSA.recover(mandateId, ecdsaSig) != m.owner) revert BadEcdsaSignature();
@@ -243,9 +268,13 @@ contract TwinSealVault is EIP712 {
         emit MandateRevoked(mandateId);
     }
 
-    /// @notice Kill switch: stop every mandate the caller has ever created.
+    /// @notice Kill switch: stop every mandate the caller has ever created, cancel any mandate that is
+    ///         signed but not yet submitted (its nonce no longer matches), and void every held payment
+    ///         (approving one afterwards is refused as `Revoked`; anyone can close them with `expire`).
     function revokeAll() external {
-        uint64 e = ++_accounts[msg.sender].epoch;
+        Account storage acct = _accounts[msg.sender];
+        uint64 e = ++acct.epoch;
+        acct.mandateNonce++;
         emit AllRevoked(msg.sender, e);
     }
 
@@ -256,9 +285,12 @@ contract TwinSealVault is EIP712 {
         if (p.status != 1) revert NotWaiting();
         MandateState storage s = _mandates[p.mandateId];
         if (s.owner != msg.sender) revert NotOwner();
-        Reason r = _check(s, p.mandateId, p.payee, p.amount);
+        s.held--;
+        // the request's own ref was reserved when it was queued, so it is not checked again here
+        Reason r = _check(s, p.mandateId, p.payee, p.amount, bytes32(0));
         if (r != Reason.None) {
             p.status = 4;
+            _releaseRef(s.owner, p.payee, p.ref);
             emit ApprovalResolved(requestId, false);
             emit Refused(p.mandateId, p.payee, p.amount, p.ref, r);
             return;
@@ -272,17 +304,36 @@ contract TwinSealVault is EIP712 {
     function reject(uint256 requestId) external {
         Pending storage p = _pending[requestId];
         if (p.status != 1) revert NotWaiting();
-        if (_mandates[p.mandateId].owner != msg.sender) revert NotOwner();
+        MandateState storage s = _mandates[p.mandateId];
+        if (s.owner != msg.sender) revert NotOwner();
+        s.held--;
         p.status = 3;
+        _releaseRef(msg.sender, p.payee, p.ref);
+        emit ApprovalResolved(requestId, false);
+    }
+
+    /// @notice Close a held payment whose mandate was revoked (one or all) or has expired. It could
+    ///         never be approved anyway; closing it frees its invoice ref and its place in the queue.
+    ///         Anyone may call it: it moves nothing and grants nothing.
+    function expire(uint256 requestId) external {
+        Pending storage p = _pending[requestId];
+        if (p.status != 1) revert NotWaiting();
+        MandateState storage s = _mandates[p.mandateId];
+        if (!s.revoked && s.epoch == _accounts[s.owner].epoch && block.timestamp <= s.validUntil) revert StillValid();
+        s.held--;
+        p.status = 4;
+        _releaseRef(s.owner, p.payee, p.ref);
         emit ApprovalResolved(requestId, false);
     }
 
     // ================================================================== funds in
 
     /// @notice Credit `owner`'s balance with tokens the caller approved. Anyone may fund any owner;
-    ///         funding grants no power.
+    ///         funding grants no power. The owner must have a post-quantum key first: otherwise the
+    ///         first `setPqKey` would need only the wallet, and the funds would rest on ECDSA alone.
     function deposit(address owner, uint128 amount) external {
         if (owner == address(0)) revert ZeroAddress();
+        if (_accounts[owner].pqKey.length == 0) revert NoPqKey();
         _accounts[owner].balance += amount;
         token.safeTransferFrom(msg.sender, address(this), amount);
         emit Deposited(owner, msg.sender, amount);
@@ -293,7 +344,8 @@ contract TwinSealVault is EIP712 {
     /// @notice The agent asks to pay `payee`. Inside the mandate: paid now, or queued for the owner
     ///         if above the approval threshold. Outside the mandate: nothing moves and a `Refused`
     ///         event records the attempt and the reason. Only the mandate's agent may call this.
-    /// @param ref The agent's reference (for example the id of the API request being paid for).
+    /// @param ref The bill being paid (an invoice or order id, hashed). Each one is paid once per owner and
+    ///            payee; zero means untracked.
     /// @return status 0 = paid, 1 = waiting for approval, 2 = refused
     /// @return reason Why it was refused (Reason.None otherwise)
     function agentPay(bytes32 mandateId, address payee, uint128 amount, bytes32 ref)
@@ -304,14 +356,20 @@ contract TwinSealVault is EIP712 {
         if (s.owner == address(0)) revert UnknownMandate();
         if (msg.sender != s.agent) revert NotAgent();
 
-        reason = _check(s, mandateId, payee, amount);
+        reason = _check(s, mandateId, payee, amount, ref);
         if (reason != Reason.None) {
             emit Refused(mandateId, payee, amount, ref, reason);
             return (2, reason);
         }
         if (amount > s.approvalThreshold) {
+            if (s.held >= MAX_HELD) {
+                emit Refused(mandateId, payee, amount, ref, Reason.TooManyHeld);
+                return (2, Reason.TooManyHeld);
+            }
+            s.held++;
             uint256 requestId = ++pendingCount;
             _pending[requestId] = Pending(mandateId, payee, amount, ref, 1);
+            if (ref != bytes32(0)) refState[s.owner][payee][ref] = 1;
             emit ApprovalRequested(requestId, mandateId, payee, amount, ref);
             return (1, Reason.None);
         }
@@ -373,12 +431,19 @@ contract TwinSealVault is EIP712 {
     function preview(bytes32 mandateId, address payee, uint128 amount) external view returns (Reason) {
         MandateState storage s = _mandates[mandateId];
         if (s.owner == address(0)) revert UnknownMandate();
-        return _check(s, mandateId, payee, amount);
+        return _check(s, mandateId, payee, amount, bytes32(0));
+    }
+
+    /// @notice Like `preview`, and also says whether this ref was already paid or is held.
+    function previewRef(bytes32 mandateId, address payee, uint128 amount, bytes32 ref) external view returns (Reason) {
+        MandateState storage s = _mandates[mandateId];
+        if (s.owner == address(0)) revert UnknownMandate();
+        return _check(s, mandateId, payee, amount, ref);
     }
 
     // ================================================================== internal
 
-    function _check(MandateState storage s, bytes32 mandateId, address payee, uint128 amount)
+    function _check(MandateState storage s, bytes32 mandateId, address payee, uint128 amount, bytes32 ref)
         private
         view
         returns (Reason)
@@ -387,6 +452,7 @@ contract TwinSealVault is EIP712 {
         if (s.revoked || s.epoch != _accounts[s.owner].epoch) return Reason.Revoked;
         if (block.timestamp > s.validUntil) return Reason.Expired;
         if (!isPayee[mandateId][payee]) return Reason.PayeeNotAllowed;
+        if (ref != bytes32(0) && refState[s.owner][payee][ref] != 0) return Reason.DuplicateRef;
         if (amount > s.perPaymentCap) return Reason.OverPerPaymentCap;
         uint256 today = s.day == block.timestamp / 1 days ? s.spentToday : 0;
         if (today + amount > s.dailyCap) return Reason.OverDailyCap;
@@ -403,9 +469,14 @@ contract TwinSealVault is EIP712 {
         }
         s.spentToday += amount;
         s.spentTotal += amount;
+        if (ref != bytes32(0)) refState[s.owner][payee][ref] = 2;
         _accounts[s.owner].balance -= amount;
         token.safeTransfer(payee, amount);
         emit Paid(mandateId, payee, amount, ref);
+    }
+
+    function _releaseRef(address owner, address payee, bytes32 ref) private {
+        if (ref != bytes32(0)) refState[owner][payee][ref] = 0;
     }
 
     function _pqValid(bytes memory pqKey, bytes32 digest, bytes calldata sig) private view returns (bool) {

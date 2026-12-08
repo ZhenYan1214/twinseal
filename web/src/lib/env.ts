@@ -8,8 +8,6 @@ export interface Network {
   /** Short name for the network switcher. */
   label: string;
   chain: Chain;
-  /** Your Checkout on this network, if you deployed one. */
-  checkout?: Address;
   /** Only scan events from this block onward on the Activity page. */
   deployBlock?: bigint;
   /** Explorer links only make sense on the real testnet. */
@@ -25,7 +23,6 @@ const all: Record<NetworkKey, Network> = {
     key: "aevum",
     label: "Aevum testnet",
     chain: aevumTestnet,
-    checkout: address(process.env.NEXT_PUBLIC_CHECKOUT_AEVUM),
     deployBlock: block(process.env.NEXT_PUBLIC_DEPLOY_BLOCK_AEVUM),
     hasExplorer: true,
   },
@@ -33,7 +30,6 @@ const all: Record<NetworkKey, Network> = {
     key: "fork",
     label: "Local fork",
     chain: aevumFork,
-    checkout: address(process.env.NEXT_PUBLIC_CHECKOUT_FORK),
     deployBlock: block(process.env.NEXT_PUBLIC_DEPLOY_BLOCK_FORK),
     hasExplorer: false,
   },
@@ -41,7 +37,6 @@ const all: Record<NetworkKey, Network> = {
     key: "local",
     label: "Local anvil",
     chain: localAnvil,
-    checkout: address(process.env.NEXT_PUBLIC_CHECKOUT_LOCAL),
     deployBlock: undefined,
     hasExplorer: false,
   },

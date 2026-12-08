@@ -1,0 +1,76 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="base.css" />
+<style>
+  .split { display: grid; grid-template-columns: 1.6fr 1fr; gap: 28px; }
+  .mx { border: 1px solid var(--border-2); border-radius: 24px; background: var(--surface); overflow: hidden; }
+  .row { display: grid; grid-template-columns: 1fr 140px 140px 140px; align-items: center; border-top: 1px solid var(--border); }
+  .row > * { padding: 19px 22px; }
+  .row:first-child { border-top: 0; }
+  .row.h { background: var(--surface-2); }
+  .row.h span { font-size: 14px; font-weight: 700; text-align: center; padding: 18px 8px; }
+  .row.h > span:first-child { text-align: left; padding-left: 26px; color: var(--text-3); letter-spacing: 0.14em; text-transform: uppercase; font-size: 13px; }
+  .row.h .k { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .row.h .k small { font-weight: 400; font-size: 13px; color: var(--text-3); }
+  .k .chip { font-family: var(--mono); font-size: 13px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border-2); background: var(--surface-3); }
+  .k .chip.pq { color: var(--pq); border-color: var(--pq-line); background: var(--pq-soft); }
+  .k .chip.ag { color: var(--warn); border-color: var(--warn-line); background: var(--warn-soft); }
+  .act { padding-left: 26px !important; }
+  .act b { display: block; font-size: 19px; font-weight: 700; }
+  .act small { display: block; font-size: 14.5px; color: var(--text-3); margin-top: 3px; }
+  .c { display: grid; place-items: center; }
+  .on { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--text); color: var(--bg); font-style: normal; font-weight: 900; font-size: 19px; }
+  .on.pq { background: var(--pq); }
+  .on.ag { background: var(--warn); }
+  .off { width: 12px; height: 2px; background: var(--text-4); border-radius: 2px; }
+  .grp { font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; padding: 12px 26px !important; grid-column: 1 / -1; }
+  .grp.add { color: var(--pq); background: var(--pq-soft); }
+  .grp.rm { color: var(--text-2); background: rgba(246, 242, 234, 0.03); }
+  .grp.use { color: var(--warn); background: var(--warn-soft); }
+  .none { grid-column: 2 / -1; text-align: center; font-size: 15px; color: var(--text-3); }
+
+  .facts { display: flex; flex-direction: column; gap: 16px; }
+  .f { border: 1px solid var(--border-2); border-radius: 22px; background: var(--surface); padding: 24px 26px; flex: 1; }
+  .f .t { font-family: var(--mono); font-size: 13px; color: var(--brand); }
+  .f b { display: block; font-size: 22px; font-weight: 700; margin-top: 8px; letter-spacing: -0.02em; }
+  .f p { font-size: 16px; color: var(--text-2); margin-top: 6px; line-height: 1.5; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="head">
+      <div>
+        <div class="eyebrow">Security model</div>
+        <h2>Adding power takes two keys. <em>Removing it takes one.</em></h2>
+      </div>
+      <img class="logo" src="../logo.svg" alt="" />
+    </div>
+    <div class="split">
+      <div class="mx">
+        <div class="row h"><span>Action</span>
+          <span class="k"><span class="chip">ECDSA</span><small>owner's wallet</small></span>
+          <span class="k"><span class="chip pq">ML-DSA-65</span><small>owner's PQ key</small></span>
+          <span class="k"><span class="chip ag">agent key</span><small>the AI agent</small></span></div>
+        <div class="row"><span class="grp add">Adds power</span></div>
+        <div class="row"><span class="act"><b>Create a mandate</b><small>payees, caps, expiry, approval line</small></span><span class="c"><i class="on">✓</i></span><span class="c"><i class="on pq">✓</i></span><span class="c"><i class="off"></i></span></div>
+        <div class="row"><span class="act"><b>Withdraw from the vault</b><small>to any address</small></span><span class="c"><i class="on">✓</i></span><span class="c"><i class="on pq">✓</i></span><span class="c"><i class="off"></i></span></div>
+        <div class="row"><span class="act"><b>Change the post-quantum key</b><small>current and new key both sign</small></span><span class="c"><i class="on">✓</i></span><span class="c"><i class="on pq">✓</i></span><span class="c"><i class="off"></i></span></div>
+        <div class="row"><span class="grp rm">Removes power · instant</span></div>
+        <div class="row"><span class="act"><b>Revoke one mandate, or all</b><small>also cancels signed, unsent ones</small></span><span class="c"><i class="on">✓</i></span><span class="c"><i class="off"></i></span><span class="c"><i class="off"></i></span></div>
+        <div class="row"><span class="act"><b>Approve or reject a held payment</b><small>approval never widens the mandate</small></span><span class="c"><i class="on">✓</i></span><span class="c"><i class="off"></i></span><span class="c"><i class="off"></i></span></div>
+        <div class="row"><span class="grp use">Uses power</span></div>
+        <div class="row"><span class="act"><b>Pay inside the mandate</b><small>everything else is refused</small></span><span class="c"><i class="off"></i></span><span class="c"><i class="off"></i></span><span class="c"><i class="on ag">✓</i></span></div>
+        <div class="row"><span class="act"><b>Send the vault a "gift"</b><small>tokens, NFTs, messages</small></span><span class="none">grants nothing</span></div>
+      </div>
+      <div class="facts">
+        <div class="f"><span class="t">replay</span><b>Every signature is single-use.</b><p>EIP-712, bound to the chain and the vault, with a nonce.</p></div>
+        <div class="f"><span class="t">invoices</span><b>Each bill is paid once.</b><p>Tracked per owner and payee, even across new mandates.</p></div>
+        <div class="f"><span class="t">custody</span><b>No deposit without a PQ key.</b><p>The page funds only after the encrypted backup is checked.</p></div>
+        <div class="f"><span class="t">upgrades</span><b>No back door.</b><p>No admin, no upgrade function, no wallet-only recovery.</p></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

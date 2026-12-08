@@ -16,23 +16,11 @@ const Svg = ({ size = 16, children, stroke = 1.8 }: { size?: number; children: R
   </svg>
 );
 
-/** TwinSeal mark: two interlocking seals, ECDSA (blue) and post-quantum (cyan). */
+/** TwinSeal mark: two interlocking seal halves, the wallet seal and the post-quantum seal. Colors tuned for the dark UI. */
 export const Logo = ({ size = 24 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-    <defs>
-      <linearGradient id="ts-a" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stopColor="#8fb1ff" />
-        <stop offset="1" stopColor="#3a78ff" />
-      </linearGradient>
-      <linearGradient id="ts-b" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stopColor="#9ff3f8" />
-        <stop offset="1" stopColor="#3cc7d4" />
-      </linearGradient>
-    </defs>
-    <rect width="32" height="32" rx="8" fill="#14161c" />
-    <rect x="0.5" y="0.5" width="31" height="31" rx="7.5" fill="none" stroke="rgba(255,255,255,0.08)" />
-    <circle cx="12.5" cy="16" r="6.2" fill="none" stroke="url(#ts-a)" strokeWidth="2.6" />
-    <circle cx="19.5" cy="16" r="6.2" fill="none" stroke="url(#ts-b)" strokeWidth="2.6" />
+  <svg width={size} height={size} viewBox="0 -28 321 321" aria-hidden="true">
+    <path d="M96.0 0.0 L171.0 0.0 Q180 0 174.9 7.4 L104.0 110.8 Q95 124 106.2 135.4 L148.8 178.6 Q160 190 151.5 203.6 L121.5 251.4 Q113 265 97.0 265.0 L88.0 265.0 Q72 265 60.7 253.7 L11.3 204.3 Q0 193 0.0 177.0 L0.0 98.0 Q0 82 11.2 70.5 L68.8 11.5 Q80 0 96.0 0.0 Z" fill="#e3eee9" />
+    <path d="M222.0 0.0 L234.0 0.0 Q250 0 261.3 11.3 L309.7 59.7 Q321 71 321.0 87.0 L321.0 170.0 Q321 186 309.7 197.3 L253.3 253.7 Q242 265 226.0 265.0 L148.0 265.0 Q139 265 144.3 257.7 L212.5 164.9 Q222 152 211.0 140.4 L163.0 89.6 Q152 78 161.1 64.8 L196.9 13.2 Q206 0 222.0 0.0 Z" fill="#4aa385" />
   </svg>
 );
 

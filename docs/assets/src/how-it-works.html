@@ -1,0 +1,81 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="base.css" />
+<style>
+  .flow { display: grid; grid-template-columns: 330px 70px 470px 70px 1fr; align-items: center; }
+  .box { background: var(--surface); border: 1px solid var(--border-2); border-radius: 18px; padding: 26px 28px; }
+  .box h3 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  .box p { color: var(--text-3); font-size: 17px; line-height: 1.5; margin-top: 8px; }
+  .code { margin-top: 18px; font-family: var(--mono); font-size: 15px; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; line-height: 1.6; }
+  .arrow { display: flex; justify-content: center; }
+  .arrow svg { width: 48px; height: 20px; }
+
+  .vault { border-color: var(--brand-line); background: linear-gradient(180deg, rgba(74,163,133,0.08), var(--surface) 55%); }
+  .vault .title { display: flex; align-items: center; gap: 12px; }
+  .vault .title img { width: 30px; height: 30px; }
+  .checks { margin-top: 18px; display: grid; gap: 10px; }
+  .check { display: flex; align-items: center; gap: 12px; font-size: 17px; color: var(--text-2); }
+  .check i { width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--brand-line); background: var(--brand-soft); display: grid; place-items: center; flex: none; }
+  .check i::after { content: ""; width: 8px; height: 4px; border-left: 2px solid var(--brand); border-bottom: 2px solid var(--brand); transform: rotate(-45deg) translate(1px, -1px); }
+
+  .outs { display: grid; gap: 14px; }
+  .out { border-radius: 16px; padding: 20px 24px; border: 1px solid; display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 14px; }
+  .out b { font-family: var(--display); font-size: 22px; font-weight: 600; }
+  .out span { color: var(--text-2); font-size: 16px; line-height: 1.45; }
+  .out.good { border-color: var(--good-line); background: var(--good-soft); } .out.good b { color: var(--good); }
+  .out.warn { border-color: var(--warn-line); background: var(--warn-soft); } .out.warn b { color: var(--warn); }
+  .out.bad { border-color: var(--bad-line); background: var(--bad-soft); } .out.bad b { color: var(--bad); }
+
+  .rule { margin-top: 36px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .rule > div { border: 1px solid var(--border-2); border-radius: 16px; padding: 22px 26px; background: var(--surface); display: flex; align-items: center; gap: 22px; }
+  .rule h4 { font-family: var(--display); font-size: 21px; font-weight: 600; }
+  .rule p { color: var(--text-3); font-size: 16px; margin-top: 6px; line-height: 1.45; }
+  .keys { display: flex; gap: 8px; flex: none; }
+  .key { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; font-family: var(--mono); font-size: 12px; font-weight: 500; }
+  .key.ec { background: rgba(58,120,255,0.12); border: 1px solid rgba(58,120,255,0.38); color: #9dbbff; }
+  .key.pq { background: var(--pq-soft); border: 1px solid var(--pq-line); color: var(--pq); }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="head">
+      <div>
+        <div class="eyebrow">How it works</div>
+        <h2>The agent asks. <em>The vault decides.</em></h2>
+        <p>The agent never holds the money. Every payment goes through the vault, which checks the mandate you signed, every time, whatever the agent was told.</p>
+      </div>
+      <img class="logo" src="../logo.svg" alt="" />
+    </div>
+
+    <div class="flow">
+      <div class="box">
+        <div class="eyebrow">AI agent · its own key</div>
+        <h3>Asks to pay</h3>
+        <p>A purchasing agent with a budget. It may be prompt-injected, or its key stolen.</p>
+        <div class="code">agentPay(<br />&nbsp;&nbsp;mandate, payee,<br />&nbsp;&nbsp;amount, invoice)</div>
+      </div>
+      <div class="arrow"><svg viewBox="0 0 48 20"><path d="M0 10h42M34 3l8 7-8 7" stroke="#5a5b66" stroke-width="2" fill="none" /></svg></div>
+      <div class="box vault">
+        <div class="title"><img src="../logo.svg" alt="" /><div class="eyebrow">TwinSealVault · on chain</div></div>
+        <h3>Checks the mandate you sealed</h3>
+        <div class="checks">
+          <div class="check"><i></i>Mandate live: not revoked, not expired</div>
+          <div class="check"><i></i>Payee is on your list</div>
+          <div class="check"><i></i>Within per-payment, daily and total caps</div>
+          <div class="check"><i></i>This invoice not already paid</div>
+          <div class="check"><i></i>Above your approval line? Hold it</div>
+        </div>
+      </div>
+      <div class="arrow"><svg viewBox="0 0 48 20"><path d="M0 10h42M34 3l8 7-8 7" stroke="#5a5b66" stroke-width="2" fill="none" /></svg></div>
+      <div class="outs">
+        <div class="out good"><b>Paid</b><span>A listed payee, inside the caps. Emits <span class="mono">Paid</span>.</span></div>
+        <div class="out warn"><b>Waits for you</b><span>Above the approval line. You approve or reject with one click.</span></div>
+        <div class="out bad"><b>Refused</b><span>Anything else. Nothing moves, and <span class="mono">Refused(reason)</span> stays on chain.</span></div>
+      </div>
+    </div>
+
+  </div>
+</body>
+</html>

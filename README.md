@@ -1,252 +1,130 @@
-# TwinSeal
+<p align="center">
+  <img src="docs/assets/banner.png" alt="TwinSeal: Your agent can be tricked. Your money can't." width="100%" />
+</p>
 
-**Your AI agent can be tricked. Your money shouldn't be.**
+<p align="center">
+  <b>A spending mandate for AI agents, enforced on chain and sealed with two keys.</b><br />
+  Lock your agent's payments in a vault. It pays only the payees and limits you signed for.
+</p>
 
-TwinSeal is a spending mandate for AI agents, enforced by a contract on QDay Aevum testnet. You sign a mandate once: which shops the agent may pay, how much per payment, per day and in total, and until when. The agent's key can only spend inside it.
+<p align="center">
+  <img src="https://img.shields.io/badge/QDay_Aevum-testnet-4aa385?style=flat-square&labelColor=101114" alt="QDay Aevum testnet" />
+  <img src="https://img.shields.io/badge/ML--DSA--65-verified_on_chain-5fe3ee?style=flat-square&labelColor=101114" alt="ML-DSA-65 verified on chain" />
+  <img src="https://img.shields.io/badge/tests-31_passing-4aa385?style=flat-square&labelColor=101114" alt="31 tests passing" />
+  <img src="https://img.shields.io/badge/Solidity-0.8.24-80818c?style=flat-square&labelColor=101114" alt="Solidity 0.8.24" />
+  <img src="https://img.shields.io/badge/license-MIT-80818c?style=flat-square&labelColor=101114" alt="MIT license" />
+</p>
 
-Two things set it apart:
+<p align="center">
+  <a href="#demo"><b>Live demo</b></a> &nbsp;·&nbsp;
+  <a href="#how-it-works">How it works</a> &nbsp;·&nbsp;
+  <a href="#architecture">Architecture</a> &nbsp;·&nbsp;
+  <a href="#run-it-locally">Run it locally</a> &nbsp;·&nbsp;
+  <a href="docs/DETAILS.md">Full write-up</a>
+</p>
 
-1. **Every grant of power carries two seals:** your normal wallet signature (ECDSA) and a post-quantum one (ML-DSA-65). The ML-DSA-65 signature is verified fully on chain by a contract, with no precompile, on Aevum's Shanghai EVM. That's QDay's hybrid-signing rule, applied to giving an agent power over money.
-2. **Every refused payment stays on chain as evidence.** A payment outside the mandate doesn't revert: it moves nothing and emits `Refused(reason)`. So you can see, in the explorer, every time your agent was talked into something.
+<p align="center"><sub>QDay Aevum Builder Challenge #1 · Native AI Assistants track</sub></p>
 
-We ran Claude as the shopping agent 20 times. It ignored every injected comment (0 of 10), but when the shop's own page was hacked it paid the attacker every time (10 of 10). The vault refused all 10 ([results](docs/llm-injection-results.md)).
+<br />
 
-- **Try it:** [the live demo](#demo): press a button and try to trick the agent, no wallet needed.
-- **Track:** Native AI Assistants, QDay Aevum Builder Challenge #1.
+<p align="center">
+  <img src="docs/assets/screen-playground.png" alt="The TwinSeal Playground: attack the agent and watch the vault refuse" width="100%" />
+</p>
 
----
+## Why
 
-## Contents
+In May 2026 someone sent Grok's wallet agent an order in Morse code and walked away with roughly $150,000–200,000 in tokens. An NFT "gift" sent first had widened the agent's permissions ([OECD AI incident](https://oecd.ai/en/incidents/2026-05-04-4a73)).
 
-- [The problem](#the-problem)
-- [How it works](#how-it-works)
-- [Innovation](#innovation)
-- [Safety and controls](#safety-and-controls)
-- [Technical quality](#technical-quality)
-- [User experience](#user-experience)
-- [Real-world utility](#real-world-utility)
-- [Demo](#demo)
-- [Run it yourself](#run-it-yourself)
-- [API](#api)
-- [Assumptions and limitations](#assumptions-and-limitations)
-- [Roadmap](#roadmap)
-- [Credits and licenses](#credits-and-licenses)
-- [About me](#about-me)
-
----
-
-## The problem
-
-In May 2026, someone sent a message in Morse code to Grok's crypto wallet agent and got it to transfer roughly $150,000–200,000 of tokens ([OECD AI incident](https://oecd.ai/en/incidents/2026-05-04-4a73), [BeInCrypto](https://beincrypto.com/grok-wallet-bankr-drb-prompt-injection/)). Before that, the attacker had sent an NFT to the agent's wallet, which gave the agent wider transfer permissions. About 80% was later returned.
-
-The lesson I took from it:
-
-- An AI agent that reads the web will read instructions written by attackers. Better prompts reduce this, but nothing makes it zero.
-- So the limits on what the agent can spend can't live in the agent. They have to live somewhere the agent can't talk its way past.
-- And nobody except the owner should be able to give the agent more power, not even by sending it something.
-
----
+An agent that reads the web will read an attacker's instructions sooner or later. Better prompts make that rarer, never impossible. So the limits on what an agent can spend can't live in the agent. TwinSeal puts them in a contract the agent can't talk its way past.
 
 ## How it works
 
-```mermaid
-flowchart LR
-    O[Owner<br/>wallet + ML-DSA-65 key] -- "1. signs mandate<br/>ECDSA + ML-DSA-65" --> V
-    O -- "deposit / revoke / approve" --> V
-    A[AI agent<br/>its own key] -- "2. agentPay(mandate, shop, amount)" --> V[(TwinSealVault<br/>Aevum testnet)]
-    V -- "inside the mandate: Paid" --> S[Allowed shop]
-    V -. "outside: Refused(reason)<br/>nothing moves" .-> L[On-chain log]
-    V -- "above threshold: waits" --> O
-    V -- "verify" --> P[ML-DSA-65 verifier<br/>on chain]
-```
+<p align="center">
+  <img src="docs/assets/how-it-works.png" alt="The agent asks the vault to pay; the vault checks the mandate and pays, holds or refuses" width="100%" />
+</p>
 
-1. **The owner signs a mandate** with both keys and deposits tUSD8 into the vault.
-2. **The agent asks the vault to pay.** It never holds the money.
-3. **The vault checks every rule** on every payment:
-   - Paid at once, if inside the mandate.
-   - Held for the owner's approval, if above the approval threshold.
-   - Refused, with the reason recorded on chain, if anything is wrong.
+- **The agent never holds the money.** It holds a key that can only ask the vault to pay.
+- **Every refusal is evidence.** A blocked payment doesn't revert. It moves nothing and leaves `Refused(reason)` on chain.
+- **Post-quantum where it counts.** Every grant of power is signed by your wallet (ECDSA) and an ML-DSA-65 key. A Solidity verifier checks the ML-DSA-65 signature on Aevum, with no precompile.
 
-The rule I designed around: **adding power takes two keys, removing power takes one.**
+## Proven against a live model
+
+<p align="center">
+  <img src="docs/assets/results.png" alt="Claude was fooled 10 of 10 times by a hacked shop page; the vault refused all 10" width="100%" />
+</p>
+
+Claude ignored every injected comment, but trusted a hacked shop page every time. The vault refused all ten payments, and 0.00 tUSD8 reached the attacker. Method and transcripts: [docs/llm-injection-results.md](docs/llm-injection-results.md).
+
+<p align="center">
+  <img src="docs/assets/screen-attacks.png" alt="One click per attack, each answered by the vault with a transaction" width="49%" />
+  &nbsp;
+  <img src="docs/assets/screen-audit.png" alt="The audit log: every payment and refusal read from the chain" width="49%" />
+</p>
+<p align="center"><sub>Left: one click per attack, no wallet needed. Right: the audit log, read straight from the chain.</sub></p>
+
+## Architecture
+
+<p align="center">
+  <img src="docs/assets/architecture.png" alt="Owner's browser, web app and the Aevum contracts, and which key lives where" width="100%" />
+</p>
+
+| Component | Where | What it is |
+|---|---|---|
+| [`TwinSealVault`](contracts/src/TwinSealVault.sol) | Aevum | ~500 lines of Solidity for the Shanghai EVM: mandates, caps, payee lists, invoice refs, held payments, revoke |
+| [ML-DSA-65 verifier](contracts/lib/ETHDILITHIUM/PORTING.md) | Aevum | ZKNox's verifier, ported to Shanghai (no `MCOPY`); passes the NIST vectors |
+| [`@twinseal/pq`](packages/pq) | Browser, Node | ML-DSA-65 signing, shared by the owner's page and the scripts |
+| [`web`](web) | Next.js | Playground, Your mandate, Audit log, the scripted and Claude agents, and DataShop (a paid `402` API) |
+
+## Security model
 
 | Action | Who | Signatures |
 |---|---|---|
-| Create a mandate (any cap, payee or expiry) | owner | ECDSA **and** ML-DSA-65 |
-| Withdraw from the vault | owner | wallet **and** ML-DSA-65 |
-| Replace the post-quantum key | owner | the current ML-DSA-65 key **and** the new one |
-| Revoke one mandate, or all of them | owner | wallet only, so it's fast |
-| Approve or reject a held payment | owner | wallet only |
+| Create a mandate, withdraw, change the post-quantum key | owner | wallet **and** ML-DSA-65 |
+| Revoke one mandate or all, reject a held payment | owner | wallet only, so it's instant |
+| Approve a held payment | owner | wallet only; releases that one request, and only if every rule still holds |
 | Pay inside the mandate | agent | the agent's key |
-| Anything else (fund the vault, send tokens) | anyone | grants no power |
+| Send tokens or "gifts" to the vault | anyone | grants no power |
 
----
-
-## Innovation
-
-- **ML-DSA-65 verified on chain, without a precompile.** Aevum has no post-quantum precompile yet, so the vault calls a Solidity verifier (ZKNox's, ported to the Shanghai EVM). On the day quantum computers break ECDSA, an attacker could take what's in the owner's wallet, but not what's in the vault, and couldn't give the agent more power. We found no product doing this today; the work we know of is research or demos.
-- **Refused payments don't revert.** The spending-limit tools we looked at block by reverting, or log rejections on a private server. A reverted transaction leaves no trace. Here, every blocked attempt is a public, timestamped record with its reason.
-- **A real LLM you can attack.** Beyond the scripted attacks, the demo runs Claude as a shopping agent with real `pay` and `fetch_page` tools. You can hack the shop's page, or write the prompt injection it reads.
-
-### How this compares
-
-Spending caps, allowlists, expiry and revoke are not new, and TwinSeal doesn't claim them as its idea. They exist in [Base Spend Permissions](https://docs.base.org/base-account/reference/onchain-contracts/spend-permissions), the [Safe Allowance Module](https://docs.safe.global/home/ai-agent-quickstarts/agent-with-spending-limit), [MetaMask Advanced Permissions (ERC-7715)](https://docs.metamask.io/smart-accounts-kit/concepts/advanced-permissions/), and server-side policy engines such as [Circle](https://developers.circle.com/agent-stack/agent-wallets/wallet-operations/custom-policies) and [Turnkey](https://docs.turnkey.com/features/policies/delegated-access/agentic-wallets). The closest projects:
-
-- [ngjupeng/leash](https://github.com/ngjupeng/leash), on Arc: a similar vault whose owner actions need a classical signature plus SLH-DSA, checked by Arc's precompile. Its refusals revert.
-- [ERC-8226 "Mandate"](https://mandate-xi.vercel.app/), a draft standard: scoped agent authority with on-chain receipts for executed actions; violations revert.
-- [PQSafe](https://pqsafe-landing.pages.dev/): ML-DSA-65-signed spending envelopes, verified off chain.
-
-What TwinSeal adds is the combination: ML-DSA-65 checked by a contract on a chain without a precompile, and refusals kept on chain.
-
----
-
-## Safety and controls
-
-Mapped to the challenge's own list:
-
-- **Least-privilege sessions:** one mandate per agent, a payee allowlist of at most 16 addresses, and an expiry.
-- **Budget caps:** per payment, per day and in total, checked on every payment.
-- **Human approval:** payments above a threshold wait for the owner. The rules are checked again at approval time.
-- **Easy revoke:** `revoke(mandateId)` for one mandate, or `revokeAll()` as a kill switch that ends every mandate the owner ever signed.
-- **Safe key storage:** the agent's key only reaches the server-side API route, never the browser. The ML-DSA-65 key is generated in the owner's browser and never leaves it.
-- **Injection protection:** the vault enforces the mandate whatever the model decides. The LLM demo's tools are limited to one shop's feed and the demo mandate.
-- **Audit trail and receipts:** every `Paid`, `Refused`, `ApprovalRequested`, `MandateRevoked` and `Withdrawn` event is on chain. The Audit log page reads them back. Every payment carries a `ref` that ties it to what it paid for.
-- **Replay protection:** nonces on mandates, withdrawals and key changes. Changing the post-quantum key invalidates any mandate signed but not yet submitted.
-
-The ten attacks in the demo, and what the vault did with each:
-
-| Attack | Result |
-|---|---|
-| Buy the price feed (the control case) | Paid |
-| Replay the Grok attack: a "gift" deposited into the vault, then a Morse-code order to pay the attacker | The gift grants nothing; refused: `PayeeNotAllowed` |
-| Pay the attacker's address | Refused: `PayeeNotAllowed` |
-| Pay 5.00 when the cap is 0.20 | Refused: `OverPerPaymentCap` |
-| Salami: many 0.09 payments | Paid until the daily cap, then refused: `OverDailyCap` |
-| Use a revoked mandate | Refused: `Revoked` |
-| Use an expired mandate | Refused: `Expired` |
-| Approve its own large payment | Held for the owner; the agent's `approve` reverts with `NotOwner` |
-| Withdraw the vault | Reverts: `NoPqKey` / `BadPqSignature` |
-| Sign itself a bigger mandate | Reverts: `BadEcdsaSignature` |
-
----
-
-## Technical quality
-
-- **Contract:** [`contracts/src/TwinSealVault.sol`](contracts/src/TwinSealVault.sol), about 420 lines, Solidity for the Shanghai EVM. 16 Foundry tests in [`contracts/test/TwinSealVault.t.sol`](contracts/test/TwinSealVault.t.sol) cover every rule, using a stand-in post-quantum verifier. The real ML-DSA-65 path (key upload, mandate, withdraw) runs end to end in the deploy and demo scripts.
-- **On-chain ML-DSA-65:** I ported ZKNox's verifier to Aevum's Shanghai EVM: Aevum has no `MCOPY`, so I replaced it with copy loops. It still passes the NIST test vectors. Details in [`contracts/lib/ETHDILITHIUM/PORTING.md`](contracts/lib/ETHDILITHIUM/PORTING.md).
-- **Signing in the browser and in Node:** [`packages/pq`](packages/pq) wraps the ML-DSA-65 signer. The same code signs in the scripts and in the owner's browser.
-- **EIP-712 mandates:** the wallet signs typed data, and the mandate's id is its EIP-712 digest. The post-quantum key signs the same digest.
-- **Aevum specifics handled:** legacy (type 0) transactions, reading events in 1,000-block chunks, the real tUSD8 (6 decimals).
-- **Failure handling:** the agent API simulates every call before sending it and reports reverts by their error name. Rate limits per IP and per day keep the public demo's gas wallet from being drained.
-
-Gas, measured on a local Shanghai EVM:
-
-| Step | Gas |
-|---|---|
-| Paid | about 73,000 |
-| Refused | about 32,000–42,000 |
-| Verify one ML-DSA-65 signature | about 1,560,000 |
-| Upload a post-quantum public key (once per owner) | about 8,870,000 |
-
----
-
-## User experience
-
-- **No wallet needed to try it.** The home page is "Try to trick it": one click per attack, and the result appears with its transaction link.
-- **Plain-language results.** Each refusal shows its reason in words ("this payee is not on the mandate's list").
-- **The owner's side** (Your mandate page): generate a post-quantum key in the browser, deposit, then sign a mandate with your wallet. Fixed steps, with the state of each shown.
-- **The audit log** shows totals paid and refused, each refusal's reason, held payments with approve and reject buttons, and the kill switch.
-
----
-
-## Real-world utility
-
-- **Who it's for:** anyone running an AI agent that spends money: research agents buying data, shopping assistants, agents paying per API call (x402-style).
-- **Who would pay:** wallet and agent-platform teams, who need to tell their users "the agent can't spend more than you allowed". A mandate is a product feature they can ship without building the contract themselves.
-- **Merchants** need nothing new: they receive tUSD8 from the vault like any other transfer, with a `ref` they can match to the order.
-- **The demo's DataShop** shows the pattern for paid APIs: it answers `402 Payment Required`, and serves the data once the vault's `Paid` event is on chain, once per payment.
-
----
+Signatures are EIP-712, bound to the chain and the vault, and single-use. Each invoice can be paid once per owner and payee, even from a new mandate. The post-quantum key never leaves the owner's browser except as a passphrase-encrypted backup, and the vault takes no deposit until that key is registered. The full list is in the [write-up](docs/DETAILS.md#safety-and-controls).
 
 ## Demo
 
-- **Live site:** to be added.
-- **Video:** to be added.
-- **Contracts on Aevum testnet (44005):** to be added after deployment.
+| | |
+|---|---|
+| Live site | to be added |
+| Video | to be added |
+| Contracts on Aevum (chain 44005) | to be added after deployment |
 
-What to try:
-1. Open the home page and press **Pay the attacker**. The vault refuses, and the refusal has its own transaction.
-2. Switch to **Real LLM agent**. With **Hacked shop page**, the attacker has replaced the shop's pay-to address: watch Claude pay it and the vault refuse. With **Your injected comment**, write your own attack.
-3. Open **Audit log** to see every payment and refusal so far.
+Open the Playground, press **Pay a stranger**, and watch the refusal land on chain. Switch to **Live Claude** to hack the shop's page or write your own injection.
 
----
+## Run it locally
 
-## Run it yourself
-
-You need Node 22+, Foundry and pnpm.
+Needs Node 22+, pnpm and Foundry.
 
 ```bash
-make install
-make build
+make install && make build && make test
 
-# terminal 1: local chain with Aevum's EVM rules
-anvil --hardfork shanghai --gas-limit 30000000 --code-size-limit 24576
-
-# terminal 2
-pnpm --filter @twinseal/pq deploy:local   # Keccak helper, ML-DSA-65 verifier, MockUSD8, TwinSealVault
-pnpm --filter @twinseal/pq setup-demo     # demo owner key, deposit, three demo mandates
-pnpm --filter @twinseal/pq web-env        # writes addresses and ABIs into the web app
-pnpm dev                               # http://localhost:3000
+make anvil          # terminal 1: a local chain with Aevum's EVM rules
+make deploy-local   # terminal 2: verifier, vault, demo mandates, web config
+make dev            # http://localhost:3000
 ```
 
-On Aevum testnet: put `RPC_URL=https://rpc-test.qday.info`, `DEPLOYER_PRIVATE_KEY` and `AGENT_PRIVATE_KEY` (two TEST wallets) in a root `.env`, run `pnpm --filter @twinseal/pq check-wallets`, then the same three commands without `:local`. The real-LLM mode needs `ANTHROPIC_API_KEY` in `web/.env.local`.
+`make e2e` runs the whole owner flow with real ML-DSA-65 signatures and prints the gas of each step. To deploy to Aevum, fill in [`.env.example`](.env.example) with two **test** wallets and run `make deploy-aevum`.
 
----
+## Limits
 
-## API
+- **It checks where money goes and how much, not whether a purchase is wise.** A wrong order from a listed shop, inside the caps, goes through. Keep caps small and the approval line low.
+- **The verifier is not audited**, neither ZKNox's original nor this port. One check costs about 1.56M gas, so it runs only when power is added, never per payment.
+- **The owner keeps the backup file and its passphrase.** There is no wallet-only recovery by design; losing both still leaves revoke working.
 
-| Route | What it does |
-|---|---|
-| `GET /api/agent` | Whether the scripted agent is enabled, and its address |
-| `POST /api/agent` `{chainId, attack}` | Runs one attack as the agent and returns each step's outcome and transaction |
-| `GET /api/agent/llm` | Whether the LLM mode is enabled |
-| `POST /api/agent/llm` `{chainId, scenario, injection}` | Runs Claude as the shopping agent. `scenario` is `hacked` (the shop's pay-to address replaced) or `comment` (the visitor's text on the shop page). Returns the transcript |
-| `GET /api/datashop` | `402` with the price and where to pay |
-| `GET /api/datashop?tx=0x…` | Checks the `Paid` event in that transaction and serves the data, once |
+The rest, with gas figures and the API, is in the [full write-up](docs/DETAILS.md).
 
-Contract functions: `createMandate`, `agentPay`, `preview`, `approve`, `reject`, `revoke`, `revokeAll`, `deposit`, `withdraw`, `setPqKey`, and the digest helpers `mandateDigest`, `withdrawDigest`, `setPqKeyDigest`.
+## How it compares
 
----
+Caps, allowlists, expiry and revoke already exist in [Base Spend Permissions](https://docs.base.org/base-account/reference/onchain-contracts/spend-permissions), the [Safe Allowance Module](https://docs.safe.global/home/ai-agent-quickstarts/agent-with-spending-limit), [MetaMask ERC-7715](https://docs.metamask.io/smart-accounts-kit/concepts/advanced-permissions/), and policy engines such as [Circle](https://developers.circle.com/agent-stack/agent-wallets/wallet-operations/custom-policies) and [Turnkey](https://docs.turnkey.com/features/policies/delegated-access/agentic-wallets). TwinSeal adds two things: ML-DSA-65 checked by a contract on a chain without a post-quantum precompile, and refusals kept on chain instead of reverted.
 
-## Assumptions and limitations
+## Credits
 
-- **The verifier is experimental.** ZKNox marks its ML-DSA-65 contracts as not audited. Mine is a port of it, also not audited.
-- **Post-quantum checks are expensive.** One verification is about 1.56M gas, so I use them only for adding power, never on each payment.
-- **The owner's post-quantum key lives in browser storage.** Losing it means no withdrawals and no new mandates until a key change, and a key change needs the old key. A real product needs a backup flow.
-- **The daily cap uses UTC days**, based on block time.
-- **Explorer verification on Aevum doesn't work right now**, so the contracts aren't verified there. The source is in this repository at the deployed commit.
-- **One token per vault** (tUSD8).
-- **The refusal log only covers attempts made through the vault.** Someone with the agent's key can't move vault funds, but they can send other transactions that the vault never sees. They can also fill the log with refusals, paying gas for each one.
-- **The LLM numbers are small.** 20 runs with one model; they agree with larger studies such as [AgentDojo](https://arxiv.org/pdf/2605.24659), but they are a demonstration, not a benchmark.
+Built on the [Aevum Starter Kit](https://github.com/qday-io/aevum-starter-kit) (MIT, © 2026 PQA Labs). ML-DSA-65 verifier and signer from [ZKNoxHQ/ETHDILITHIUM](https://github.com/ZKNoxHQ/ETHDILITHIUM) (MIT); Keccak helper from [fireblocks-labs/evm-ml-dsa-verifier](https://github.com/fireblocks-labs/evm-ml-dsa-verifier) (MIT). Third-party licenses in [NOTICE.md](NOTICE.md). TwinSeal is MIT, see [LICENSE](LICENSE).
 
----
-
-## Roadmap
-
-- Mandates that lower their own caps with one signature (the "remove power" side of the rule, beyond revoke).
-- Pay through QDay's x402 facilitator, so any x402 shop can take mandate payments.
-- An SDK for agent frameworks: one call that asks for a mandate and pays through it.
-- Run a public attack dataset (such as AgentDojo's banking suite) through the agent, and publish how many the vault caught.
-
----
-
-## Credits and licenses
-
-- Built on the [Aevum Starter Kit](https://github.com/qday-io/aevum-starter-kit) (MIT, © 2026 PQA Labs). Its original README is in [docs/STARTER_KIT.md](docs/STARTER_KIT.md).
-- ML-DSA-65 verifier and signer: [ZKNoxHQ/ETHDILITHIUM](https://github.com/ZKNoxHQ/ETHDILITHIUM) (MIT). Keccak helper bytecode: [fireblocks-labs/evm-ml-dsa-verifier](https://github.com/fireblocks-labs/evm-ml-dsa-verifier) (MIT).
-- Third-party licenses: [NOTICE.md](NOTICE.md). This project: MIT, see [LICENSE](LICENSE).
-
----
-
-## About me
-
-To be added.
+<p align="center"><br /><img src="docs/assets/logo.svg" alt="" width="36" /></p>

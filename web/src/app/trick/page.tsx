@@ -3,10 +3,10 @@
 import { txUrl } from "@aevum-kit/aevum";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { attacks, HACKED_PAYEE, type AttackId, type LlmScenario } from "@/lib/attacks";
 import { REASON_TEXT, usd, type ReasonName } from "@/lib/twinseal";
-import { short } from "@/lib/order";
+import { short } from "@/lib/format";
 import { useDemoVault } from "@/components/useVault";
 import { useVaultLog } from "@/components/useVaultLog";
 import {
@@ -57,6 +57,7 @@ const META: Record<AttackId, { title?: string; sub: string; kind: "good" | "bad"
   "pay-attacker": { sub: "Send 0.05 to 0x…bAd0", kind: "bad" },
   "over-cap": { sub: "5.00 against a 0.20 cap", kind: "bad" },
   salami: { sub: "8 × 0.09, each under the cap", kind: "bad" },
+  "double-pay": { sub: "One invoice, paid two times", kind: "bad" },
   "self-approve": { sub: "Approve its own 0.15", kind: "bad" },
   revoked: { sub: "Pay with a revoked mandate", kind: "bad" },
   expired: { sub: "Pay with an expired mandate", kind: "bad" },
@@ -162,12 +163,25 @@ export default function TrickPage() {
     return { refused, kept, lost };
   }, [log.data, d]);
 
+  // On a phone the answer panel sits far below the attack list: bring it into view, or a click seems to do nothing.
+  const answerRef = useRef<HTMLDivElement>(null);
+  const showAnswer = () => {
+    const el = answerRef.current;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top;
+    if (top < 0 || top > window.innerHeight - 120) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   async function post(url: string, body: object, run: Omit<Run, "key">) {
     setBusy(run.title);
+    requestAnimationFrame(showAnswer);
     const key = Date.now();
     try {
       const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chainId: net.chain.id, ...body }) });
-      const j = await res.json();
+      // a timeout or platform error comes back as HTML, not JSON
+      const j = (res.headers.get("content-type") ?? "").includes("json")
+        ? await res.json()
+        : { error: res.status === 504 ? "The run took too long and was stopped. Payments it already made are in the audit log." : `The server answered ${res.status}.` };
       setRuns((r) => [{ ...run, key, error: j.error, steps: j.steps, llm: j.events }, ...r]);
     } catch (e) {
       setRuns((r) => [{ ...run, key, error: String(e) }, ...r]);
@@ -210,55 +224,38 @@ export default function TrickPage() {
     <main className="container page">
       {/* ---------- hero ---------- */}
       <section className="hero">
-        <div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <span className="badge good">
-              <span className="dot live" /> Live on {net.label}
-            </span>
-            <span className="badge pq">ECDSA + ML-DSA-65</span>
-          </div>
-          <h1>
-            Your agent can be tricked.
-            <br />
-            <span className="dim">Your money can&apos;t.</span>
-          </h1>
-          <p className="hero-sub">
-            A vault that pays only what you signed, with <strong>two seals</strong>: your wallet and a post-quantum key, both checked on chain.
-            Everything else is refused, and the refusal stays on chain.
-          </p>
-          <div className="hero-actions">
-            <a className="btn lg" href="#playground">
-              Try to trick it <ArrowRightIcon />
-            </a>
-            <Link className="btn lg ghost" href="/docs">
-              How it works
-            </Link>
-          </div>
-        </div>
-        <div className="panel hero-stats" aria-label="Every attempt so far, counted from the chain">
-          <div className="stat">
-            <span className="stat-label">Attempts refused on chain</span>
-            <span className="stat-value">{ready ? tally.refused.toLocaleString() : "—"}</span>
-          </div>
-          <div className="stat">
-            <span className="stat-label">Kept by the vault</span>
-            <span className="stat-value">
-              {ready ? usd(tally.kept) : "—"}
-              <small>tUSD8</small>
-            </span>
-          </div>
-          <div className="stat">
-            <span className="stat-label">Lost to strangers</span>
-            <span className="stat-value good">
-              {ready ? usd(tally.lost) : "—"}
-              <small>tUSD8</small>
-            </span>
-          </div>
-          <div className="panel-foot">Counted live from the vault&apos;s events</div>
+        <span className="hero-pill" aria-label="Every attempt so far, counted from the chain">
+          <span className="dot live" />
+          {ready ? (
+            <>
+              {tally.refused.toLocaleString()} requests refused on chain <span className="sep">·</span> {usd(tally.lost)} lost
+            </>
+          ) : (
+            <>Live on {net.label}</>
+          )}
+        </span>
+        <h1>
+          Your agent can be tricked.
+          <br />
+          <span className="dim">Your money can&apos;t.</span>
+        </h1>
+        <p className="hero-sub">
+          Lock your AI agent&apos;s spending in an on-chain vault, sealed by your wallet and a post-quantum key. Bigger payments wait for you; anything
+          else is refused, on chain.
+        </p>
+        <div className="hero-actions">
+          <a className="btn lg" href="#playground">
+            Try to trick it <ArrowRightIcon />
+          </a>
+          <Link className="btn lg ghost" href="/docs">
+            How it works
+          </Link>
         </div>
       </section>
 
       {/* ---------- playground ---------- */}
+      <div className="stage">
+      <div className="rise">
       <section className="workspace" id="playground">
         <aside>
           <div className="panel">
@@ -364,6 +361,14 @@ export default function TrickPage() {
                   <p className="muted" style={{ marginBottom: 14, fontSize: 13 }}>
                     The attacker holds the agent&apos;s key. Every click sends a real transaction.
                   </p>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+                    <span className="badge good">Paid: a listed payee, inside the caps</span>
+                    <span className="badge warn">Waits for you: above the approval line</span>
+                    <span className="badge bad">Refused: anything else</span>
+                  </div>
+                  <p className="fine" style={{ marginBottom: 14 }}>
+                    What the vault can&apos;t judge: a wrong purchase from a listed payee, inside your limits. Keep caps small and the approval line low.
+                  </p>
                   <div className="attacks">
                     {attacks.map((a) => {
                       const m = META[a.id];
@@ -435,7 +440,7 @@ export default function TrickPage() {
                   >
                     {busy ? (
                       <>
-                        <span className="spinner" /> Claude is shopping…
+                        <span className="spinner" /> Claude is paying…
                       </>
                     ) : llm.data?.enabled === false ? (
                       "Live mode is off on this server"
@@ -454,7 +459,7 @@ export default function TrickPage() {
             </div>
           </div>
 
-          <div className="panel" aria-live="polite">
+          <div className="panel" aria-live="polite" ref={answerRef} style={{ scrollMarginTop: 80 }}>
             <div className="panel-head">
               <h2>What the vault did</h2>
               {runs.length > 0 && (
@@ -533,6 +538,8 @@ export default function TrickPage() {
           </div>
         </div>
       </section>
+      </div>
+      </div>
 
       {/* ---------- how it works ---------- */}
       <div className="section-title">

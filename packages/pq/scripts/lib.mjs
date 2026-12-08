@@ -13,18 +13,6 @@ export const ANVIL_KEYS = [
   "0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a",
 ];
 
-export const REASONS = [
-  "None",
-  "Revoked",
-  "Expired",
-  "PayeeNotAllowed",
-  "OverPerPaymentCap",
-  "OverDailyCap",
-  "OverTotalCap",
-  "InsufficientBalance",
-  "ZeroAmount",
-];
-
 export function artifact(p) {
   return JSON.parse(readFileSync(join(root, p), "utf8"));
 }

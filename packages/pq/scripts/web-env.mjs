@@ -7,7 +7,7 @@
 //   pnpm --filter @twinseal/pq web-env            after deploy + setup-demo, on any chain
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { root, artifact, readDeployment, deploymentsDir } from "./lib.mjs";
+import { root, artifact, readDeployment, deploymentsDir, loadEnv } from "./lib.mjs";
 
 const NETWORK_OF = { 44005: "AEVUM", 440050: "FORK", 31337: "LOCAL" };
 
@@ -48,5 +48,9 @@ for (const [chainId, key] of Object.entries(NETWORK_OF)) {
   if (shops) set(`TWINSEAL_SHOP_KEYS_${key}`, JSON.stringify(shops));
 }
 if (!/^NEXT_PUBLIC_NETWORKS=/m.test(env) && found.length) set("NEXT_PUBLIC_NETWORKS", found.join(","));
+// The scripted agent's key on Aevum: the web server reads it from web/.env.local, so copy it from the root .env
+// (both files are gitignored). Never overwrites a value already there.
+loadEnv();
+if (found.includes("aevum") && process.env.AGENT_PRIVATE_KEY && !/^AGENT_PRIVATE_KEY=/m.test(env)) set("AGENT_PRIVATE_KEY", process.env.AGENT_PRIVATE_KEY);
 writeFileSync(envPath, env);
 console.log(`wrote web/src/lib/twinsealAbi.ts and web/.env.local for: ${found.join(", ") || "nothing (run deploy + setup-demo first)"}`);

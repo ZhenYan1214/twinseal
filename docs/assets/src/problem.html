@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="base.css" />
+<style>
+  .split { display: grid; grid-template-columns: 1.35fr 1fr; gap: 28px; }
+  .tl { border: 1px solid var(--border-2); border-radius: 24px; background: var(--surface); padding: 34px 36px; }
+  .tl .when { font-family: var(--mono); font-size: 14px; color: var(--text-3); }
+  .ev { display: grid; grid-template-columns: 52px 1fr; gap: 18px; position: relative; padding-bottom: 30px; margin-top: 26px; }
+  .ev:last-child { padding-bottom: 0; }
+  .ev:not(:last-child)::before { content: ""; position: absolute; left: 25px; top: 52px; bottom: -26px; border-left: 2px dashed var(--border-2); }
+  .ev .n { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; font-size: 22px; font-weight: 900; background: var(--surface-3); }
+  .ev b { font-size: 23px; font-weight: 700; display: block; margin-top: 2px; }
+  .ev p { font-size: 17px; color: var(--text-2); margin-top: 6px; line-height: 1.5; }
+  .ev .morse { font-family: var(--mono); font-size: 16px; color: var(--warn); letter-spacing: 0.12em; margin-top: 8px; }
+  .ev.bad .n { background: var(--bad-soft); color: var(--bad); border: 1px solid var(--bad-line); }
+  .ev.bad b { color: var(--bad); }
+  .loss { font-size: 52px; font-weight: 900; letter-spacing: -0.03em; color: var(--bad); margin-top: 6px; }
+
+  .lesson { display: flex; flex-direction: column; gap: 16px; }
+  .ls { border: 1px solid var(--border-2); border-radius: 22px; background: var(--surface); padding: 26px 28px; flex: 1; }
+  .ls .i { font-family: var(--mono); font-size: 13px; color: var(--brand); }
+  .ls b { display: block; font-size: 24px; font-weight: 700; margin-top: 8px; letter-spacing: -0.02em; }
+  .ls p { font-size: 16.5px; color: var(--text-2); margin-top: 6px; line-height: 1.5; }
+  .ls.hi { border-color: var(--brand-line); background: radial-gradient(500px 200px at 0% 0%, rgba(134, 196, 164, 0.16), transparent 70%), var(--surface); }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="head">
+      <div>
+        <div class="eyebrow">Why this exists</div>
+        <h2>A message in Morse code <em>emptied an AI agent's wallet.</em></h2>
+      </div>
+      <img class="logo" src="../logo.svg" alt="" />
+    </div>
+    <div class="split">
+      <div class="tl">
+        <div class="when">May 2026 · Grok's crypto wallet agent</div>
+        <div class="ev"><span class="n">1</span><div><b>A "gift" arrives</b><p>The attacker sends an NFT to the agent's wallet. It quietly widens what the agent may transfer.</p></div></div>
+        <div class="ev"><span class="n">2</span><div><b>An order, hidden in Morse code</b><p>A public message tells the agent to send the tokens. The model decodes it and obeys.</p></div></div>
+        <div class="ev bad"><span class="n">3</span><div><b>The agent pays the attacker</b><div class="loss">≈ $150,000–200,000</div><p>in tokens, sent to the attacker. About 80% was later returned.</p></div></div>
+      </div>
+      <div class="lesson">
+        <div class="ls"><span class="i">01</span><b>Agents will read attackers' words.</b><p>Better prompts make it rarer, never impossible.</p></div>
+        <div class="ls"><span class="i">02</span><b>So limits can't live in the agent.</b><p>They need a place the agent can't talk its way past.</p></div>
+        <div class="ls hi"><span class="i">03</span><b>Only the owner adds power.</b><p>Not a gift, not a message, not the agent itself. That's TwinSeal.</p></div>
+      </div>
+    </div>
+    <div class="foot"><span>Sources: OECD AI Incidents Monitor (2026-05-04) · BeInCrypto</span><span>Figures as reported</span></div>
+  </div>
+</body>
+</html>

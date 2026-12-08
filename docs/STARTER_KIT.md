@@ -1,3 +1,5 @@
+> **Note:** this is the original README of the Aevum Starter Kit that TwinSeal started from, kept for credit. It does not describe TwinSeal, and the Checkout contract and pages it mentions were removed from this repository.
+
 # Aevum Starter Kit
 
 Everything you need to build and demo a stablecoin app on **QDay Aevum testnet** (chain `44005`):

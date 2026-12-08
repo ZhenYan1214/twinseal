@@ -3,20 +3,33 @@
 import { bytesToHex, hexToBytes, keygen, publicKeyToBlob65, sign } from "@twinseal/pq";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { encodePacked, erc20Abi, getAddress, isAddress, keccak256, parseEventLogs, parseUnits, toBytes, type Address, type Hex } from "viem";
+import { encodePacked, erc20Abi, getAddress, isAddress, keccak256, parseEventLogs, parseUnits, toBytes, toFunctionSelector, type Address, type Hex } from "viem";
 import { useAccount, useConfig } from "wagmi";
 import { readContract, signTypedData, simulateContract, waitForTransactionReceipt, writeContract } from "wagmi/actions";
 import { explain } from "@/lib/errors";
 import { twinSealOn, usd } from "@/lib/twinseal";
 import { twinSealVaultAbi, mldsaVerifierAbi } from "@/lib/twinsealAbi";
 import { useNetwork } from "@/lib/network";
-import { short } from "@/lib/order";
+import { short } from "@/lib/format";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { AtomIcon, CheckIcon, CrossIcon, KeyIcon } from "@/components/Icons";
+import { MIN_PASSPHRASE, backupCheckedName, encryptBackup, openBackup, type BackupSecret } from "@/lib/pqBackup";
 
 interface PqKey {
+  /** The 32-byte seed the key pair is derived from. Keys made before backups existed don't have one. */
+  seed?: Hex;
   publicKey: Hex;
   secretKey: Hex;
+}
+
+/** Rebuilds the key from a backup's secret: the seed alone is enough. */
+function keyFromSecret(b: BackupSecret): PqKey {
+  if (b.seed) {
+    const k = keygen(hexToBytes(b.seed));
+    return { seed: b.seed, publicKey: bytesToHex(k.publicKey), secretKey: bytesToHex(k.secretKey) };
+  }
+  if (b.secretKey && b.publicKey) return { publicKey: b.publicKey, secretKey: b.secretKey };
+  throw new Error("This file holds no key.");
 }
 
 const keyName = (chainId: number, vault: string, owner: string) => `twinseal:pq:${chainId}:${vault.toLowerCase()}:${owner.toLowerCase()}`;
@@ -63,12 +76,24 @@ export default function MandatePage() {
     days: "7",
   });
   const [created, setCreated] = useState<Hex | null>(null);
+  // backup passphrase (never stored) and whether this browser's key has a backup the owner checked
+  const [pass, setPass] = useState("");
+  const [pass2, setPass2] = useState("");
+  const [backupChecked, setBackupChecked] = useState(false);
+  const [downloaded, setDownloaded] = useState(false);
 
+  // fill in the demo agent and shops once per vault; clearing a field afterwards must not refill the other one
+  const [filledFor, setFilledFor] = useState<string | null>(null);
   useEffect(() => {
-    if (d && !form.agent) setForm((f) => ({ ...f, agent: d.demo.agent, payees: Object.values(d.demo.shops).join("\n") }));
-  }, [d, form.agent]);
+    if (!d || filledFor === d.vault) return;
+    setFilledFor(d.vault);
+    setForm((f) => ({ ...f, agent: d.demo.agent, payees: Object.values(d.demo.shops).join("\n") }));
+  }, [d, filledFor]);
   useEffect(() => {
-    setPq(d && address ? loadKey(keyName(net.chain.id, d.vault, address)) : null);
+    const name = d && address ? keyName(net.chain.id, d.vault, address) : null;
+    const key = name ? loadKey(name) : null;
+    setPq(key);
+    setBackupChecked(Boolean(name && key && localStorage.getItem(backupCheckedName(name)) === keccak256(key.publicKey)));
   }, [d, address, net.chain.id]);
 
   const acct = useQuery({
@@ -84,6 +109,18 @@ export default function MandatePage() {
       });
       const wallet = await readContract(config, { address: d!.token, abi: erc20Abi, functionName: "balanceOf", args: [address!], chainId: net.chain.id });
       return { balance, mandateNonce, withdrawNonce, epoch, pqKey, wallet };
+    },
+  });
+
+  const match = useQuery({
+    queryKey: ["pq-match", net.chain.id, d?.vault, address, acct.data?.pqKey, pq?.publicKey],
+    enabled: Boolean(d && pq && acct.data && acct.data.pqKey !== "0x"),
+    staleTime: Infinity,
+    queryFn: async () => {
+      const probe = keccak256(crypto.getRandomValues(new Uint8Array(32)));
+      const sig = bytesToHex(sign(toBytes(probe), hexToBytes(pq!.secretKey)));
+      const ok = await readContract(config, { address: d!.verifier, abi: mldsaVerifierAbi, functionName: "verify", args: [acct.data!.pqKey, probe, sig], chainId: net.chain.id });
+      return ok === toFunctionSelector("verify(bytes,bytes32,bytes)");
     },
   });
 
@@ -115,20 +152,26 @@ export default function MandatePage() {
     );
 
   const hasChainKey = Boolean(acct.data && acct.data.pqKey !== "0x");
-  const keyMatches = hasChainKey && pq !== null;
+  // the key in this browser counts only if it is the one registered on chain (a probe signature, checked by the verifier)
+  const keyMatches = hasChainKey && pq !== null && match.data === true;
 
   // 1. Post-quantum key: generated here, uploaded to the verifier, registered with a proof of possession
   const makeKey = () =>
     step("Post-quantum key", async () => {
-      const k = keygen(crypto.getRandomValues(new Uint8Array(32)));
-      const key: PqKey = { publicKey: bytesToHex(k.publicKey), secretKey: bytesToHex(k.secretKey) };
+      // never replace a registered key from here: that needs the current key, and would strand this browser's copy
+      const [, , , , onChainKey] = await readContract(config, { address: d.vault, abi: twinSealVaultAbi, functionName: "account", args: [address!], chainId: net.chain.id });
+      if (onChainKey !== "0x") throw new Error("This address already has a post-quantum key on chain. Restore it from your backup instead.");
+      const seed = crypto.getRandomValues(new Uint8Array(32));
+      const k = keygen(seed);
+      const key: PqKey = { seed: bytesToHex(seed), publicKey: bytesToHex(k.publicKey), secretKey: bytesToHex(k.secretKey) };
       const blob = publicKeyToBlob65(k.publicKey);
       setBusy("Uploading the public key (about 9M gas, the biggest step)");
       const sim = await simulateContract(config, { address: d.verifier, abi: mldsaVerifierAbi, functionName: "setKey", args: [blob], chainId: net.chain.id, account: address });
       const pointers = sim.result as Hex;
       await tx(await writeContract(config, { address: d.verifier, abi: mldsaVerifierAbi, functionName: "setKey", args: [blob], chainId: net.chain.id, type: "legacy" }));
-      localStorage.setItem(keyName(net.chain.id, d.vault, address!), JSON.stringify(key));
-      setPq(key);
+      // kept aside until the vault accepts it, so a failed registration never overwrites a working key
+      const name = keyName(net.chain.id, d.vault, address!);
+      localStorage.setItem(`${name}:pending`, JSON.stringify(key));
       setBusy("Registering it with a proof of possession");
       const [, nonce] = await readContract(config, { address: d.vault, abi: twinSealVaultAbi, functionName: "account", args: [address!], chainId: net.chain.id });
       const digest = await readContract(config, {
@@ -140,7 +183,73 @@ export default function MandatePage() {
       });
       const sig = bytesToHex(sign(toBytes(digest), hexToBytes(key.secretKey)));
       await tx(await writeContract(config, { address: d.vault, abi: twinSealVaultAbi, functionName: "setPqKey", args: [pointers, sig, "0x"], chainId: net.chain.id, type: "legacy" }));
-      return "Your ML-DSA-65 key is registered. The secret part stays in this browser.";
+      localStorage.setItem(name, JSON.stringify(key));
+      localStorage.removeItem(`${name}:pending`);
+      setPq(key);
+      setBackupChecked(false);
+      return "Your ML-DSA-65 key is registered. Now back it up: choose a passphrase, download the encrypted file and check it. Funding unlocks after that.";
+    });
+
+  // Backup and restore. There is deliberately no wallet-only way to replace a lost post-quantum key (that would
+  // make the wallet alone enough to take over the vault), so the backup file is the recovery path. The file is
+  // encrypted with a passphrase, and funding stays locked in this page until the owner has opened a backup with it.
+  const markChecked = (key: PqKey) => {
+    localStorage.setItem(backupCheckedName(keyName(net.chain.id, d.vault, address!)), keccak256(key.publicKey));
+    setBackupChecked(true);
+  };
+  const readBackup = async (file: File) => {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(await file.text());
+    } catch {
+      throw new Error("That file isn't a TwinSeal key backup.");
+    }
+    const { header, secret } = await openBackup(raw, pass);
+    if (header.owner?.toLowerCase() !== address?.toLowerCase()) throw new Error(`This backup belongs to ${short(header.owner ?? "")}, not the connected wallet.`);
+    if (header.chainId !== net.chain.id || header.vault?.toLowerCase() !== d.vault.toLowerCase()) throw new Error("This backup is for another network or vault.");
+    return keyFromSecret(secret);
+  };
+
+  const downloadBackup = () =>
+    step("Backup", async () => {
+      if (!pq || !address) return;
+      if (pass !== pass2) throw new Error("The two passphrases don't match.");
+      const file = await encryptBackup(
+        { chainId: net.chain.id, vault: d.vault, owner: address },
+        pq.seed ? { seed: pq.seed } : { secretKey: pq.secretKey, publicKey: pq.publicKey },
+        pass,
+      );
+      const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `twinseal-pq-key-${address.slice(2, 8).toLowerCase()}-${net.chain.id}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000); // revoking at once can cancel the download in some browsers
+      setDownloaded(true);
+      return "Encrypted backup downloaded. Now check it: pick the file below, with the same passphrase.";
+    });
+
+  const checkBackup = (file: File) =>
+    step("Check backup", async () => {
+      const key = await readBackup(file);
+      if (!pq || key.publicKey !== pq.publicKey) throw new Error("This backup holds a different key from the one in this browser.");
+      markChecked(key);
+      setPass2("");
+      return "Backup checked: it opens with your passphrase and holds the key registered on chain. You can fund the vault now.";
+    });
+
+  const restore = (file: File) =>
+    step("Restore key", async () => {
+      const key = await readBackup(file);
+      // prove it's the key registered on chain: sign a throwaway digest and ask the verifier contract
+      const probe = keccak256(crypto.getRandomValues(new Uint8Array(32)));
+      const sig = bytesToHex(sign(toBytes(probe), hexToBytes(key.secretKey)));
+      const ok = await readContract(config, { address: d.verifier, abi: mldsaVerifierAbi, functionName: "verify", args: [acct.data!.pqKey, probe, sig], chainId: net.chain.id });
+      if (ok !== toFunctionSelector("verify(bytes,bytes32,bytes)")) throw new Error("This key doesn't match the one registered on chain.");
+      localStorage.setItem(keyName(net.chain.id, d.vault, address!), JSON.stringify(key));
+      setPq(key);
+      markChecked(key);
+      return "Key restored and checked against the chain. You can withdraw and seal mandates from this browser.";
     });
 
   // 2. Deposit
@@ -216,12 +325,31 @@ export default function MandatePage() {
 
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const funded = Boolean(acct.data && acct.data.balance > 0n);
-  const done = [keyMatches, funded, Boolean(created), false];
+  const done = [keyMatches && backupChecked, funded, Boolean(created), false];
   const current = done.findIndex((x) => !x);
   const stepCls = (i: number) => (done[i] ? "done" : i === current ? "now" : "");
   const stepNames = ["Post-quantum key", "Fund the vault", "Seal a mandate", "Withdraw"];
 
-  // A plain function, not a component: a component defined here would remount and drop focus on every keystroke.
+  // Plain functions, not components: a component defined here would remount and drop focus on every keystroke.
+  const passField = (label: string, value: string, setValue: (v: string) => void) => (
+    <label className="field" key={label}>
+      <span>{label}</span>
+      <input className="input" type="password" autoComplete="new-password" minLength={MIN_PASSPHRASE} value={value} onChange={(e) => setValue(e.target.value)} placeholder={`${MIN_PASSPHRASE}+ characters`} />
+    </label>
+  );
+  const fileInput = (run: (f: File) => void) => (
+    <input
+      type="file"
+      accept="application/json,.json"
+      hidden
+      disabled={!onChain || Boolean(busy) || pass.length < MIN_PASSPHRASE}
+      onChange={(e) => {
+        const f = e.target.files?.[0];
+        if (f) run(f);
+        e.target.value = "";
+      }}
+    />
+  );
   const money = (k: keyof typeof form, label: string) => (
     <label className="field" key={k}>
       <span>{label}</span>
@@ -272,18 +400,54 @@ export default function MandatePage() {
               <span className="seal-icon pq"><AtomIcon size={15} /></span>
             </div>
             <div className="panel-body">
-              {hasChainKey ? (
+              {!acct.isSuccess || (hasChainKey && pq && match.isPending) ? (
+                <p className="fine">{onChain ? "Reading your account from the chain…" : "Connect a wallet to see your key."}</p>
+              ) : hasChainKey ? (
                 keyMatches ? (
-                  <div className="done-line"><span className="step-icon good"><CheckIcon size={12} /></span> Registered on chain. The secret key stays in this browser.</div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                    {backupChecked ? (
+                      <div className="done-line"><span className="step-icon good"><CheckIcon size={12} /></span> Registered on chain, and your encrypted backup is checked.</div>
+                    ) : (
+                      <div className="notice warn">Registered on chain. Back the key up before you fund the vault: without the key you can still revoke, but not withdraw. No wallet-only recovery exists, on purpose.</div>
+                    )}
+                    <details open={!backupChecked}>
+                      <summary className="fine" style={{ cursor: "pointer" }}>{backupChecked ? "Make another backup" : "Back up the key"}</summary>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 12 }}>
+                        <div className="inline-form">
+                          {passField("Passphrase", pass, setPass)}
+                          {passField("Same passphrase again", pass2, setPass2)}
+                          <button className={`btn sm ${backupChecked || downloaded ? "secondary" : ""}`} disabled={Boolean(busy) || pass.length < MIN_PASSPHRASE || pass !== pass2} onClick={downloadBackup}>
+                            Download encrypted backup
+                          </button>
+                        </div>
+                        <label className={`btn sm ${downloaded && !backupChecked ? "" : "secondary"}`} style={{ alignSelf: "flex-start" }} aria-disabled={pass.length < MIN_PASSPHRASE}>
+                          Check the backup file
+                          {fileInput(checkBackup)}
+                        </label>
+                        <span className="fine">
+                          The file holds your post-quantum key, encrypted with this passphrase (AES-256-GCM, key from PBKDF2-SHA256). Treat it like a private key: keep it offline, and the passphrase somewhere else. The passphrase isn&apos;t stored anywhere.
+                        </span>
+                      </div>
+                    </details>
+                  </div>
                 ) : (
-                  <div className="notice warn">This address has a key on chain, but from another browser. Use the browser that made it.</div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                    <div className="notice warn">{pq ? "The key in this browser isn't the one registered on chain." : "This address has a key on chain, but this browser doesn't hold it."} Restore it from your backup file.</div>
+                    <div className="inline-form">
+                      {passField("Backup passphrase", pass, setPass)}
+                      <label className="btn sm secondary">
+                        Restore from backup
+                        {fileInput(restore)}
+                      </label>
+                    </div>
+                  </div>
                 )
               ) : (
                 <>
                   <button className="btn" disabled={!onChain || Boolean(busy)} onClick={makeKey}>
                     <KeyIcon size={14} /> Create and register key
                   </button>
-                  <p className="fine" style={{ marginTop: 10 }}>About 9M gas, once. Kept in browser storage: fine for a demo, not for real funds.</p>
+                  <p className="fine" style={{ marginTop: 10 }}>About 9M gas, once. The key is made from a 32-byte seed in this browser. Next you back it up to a passphrase-encrypted file and check that file before funding.</p>
                 </>
               )}
             </div>
@@ -318,10 +482,13 @@ export default function MandatePage() {
                     <span className="suffix">tUSD8</span>
                   </div>
                 </label>
-                <button className="btn" disabled={!onChain || Boolean(busy)} onClick={doDeposit}>
+                <button className="btn" disabled={!onChain || Boolean(busy) || !keyMatches || !backupChecked} onClick={doDeposit}>
                   Deposit
                 </button>
               </div>
+              {onChain && !(keyMatches && backupChecked) && (
+                <p className="fine" style={{ marginTop: 10 }}>Funding unlocks once your post-quantum key is registered and its backup is checked (step 1), so money never sits in a vault you couldn&apos;t withdraw from.</p>
+              )}
             </div>
           </section>
 

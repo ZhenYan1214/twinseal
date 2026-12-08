@@ -8,6 +8,7 @@ export const metadata: Metadata = { title: "Docs" };
 
 const sections = [
   { id: "why", label: "Why TwinSeal" },
+  { id: "fit", label: "Who it's for" },
   { id: "how", label: "How it works" },
   { id: "rules", label: "Who can do what" },
   { id: "reasons", label: "Refusal reasons" },
@@ -81,10 +82,45 @@ export default function DocsPage() {
             <p>TwinSeal assumes the worst case: the agent&apos;s key is stolen, or the agent itself turns hostile. The rules still hold.</p>
             <div className="callout">
               <p>
-                We ran Claude as the shopping agent 20 times. It ignored every injected comment (0 of 10), but when the shop&apos;s own page was
+                We ran Claude (Opus 5.5) as the purchasing agent 20 times, on a local chain. It ignored every injected comment (0 of 10), but when the shop&apos;s own page was
                 hacked it paid the attacker every time (10 of 10). The vault refused all 10.
               </p>
             </div>
+          </section>
+
+          <section id="fit">
+            <h2>Who it&apos;s for</h2>
+            <p>
+              TwinSeal limits <em>where</em> an agent&apos;s money can go and <em>how much</em>. It can&apos;t tell whether a purchase inside
+              those limits was the one you wanted. That makes it a fit for agents that pay <strong>vendors you already know, again and
+              again</strong>: API and data subscriptions, compute, a team&apos;s recurring tools. You confirm the vendor once; after that the
+              agent pays on its own, within budget.
+            </p>
+            <ul>
+              <li>
+                <strong>The payee list comes from you, never from a page the agent reads.</strong> In the demo it&apos;s written into the
+                mandate at setup. That&apos;s why a hacked shop page can change what the agent <em>tries</em> to pay, but not where money can go.
+              </li>
+              <li>
+                <strong>Each bill is paid once.</strong> The agent passes the invoice or order id as <code>ref</code>. The vault tracks it per
+                owner and payee across all of the owner&apos;s mandates, so a second payment of the same bill is refused as <code>DuplicateRef</code>,
+                even from a new mandate after a revoke. The shop also keeps its own list of settled invoices.
+              </li>
+              <li>
+                <strong>Big or unusual payments wait for you</strong> above the approval threshold, and small caps bound what a wrong order can
+                cost.
+              </li>
+              <li>
+                <strong>Not the goal:</strong> an agent that shops on any website. That needs merchant verification and order checks this
+                project doesn&apos;t claim to solve.
+              </li>
+            </ul>
+            <p>
+              Spending caps already exist elsewhere: Safe has a daily-allowance module with an AI-agent example, and Base and MetaMask have
+              spend permissions. What TwinSeal adds is the hybrid rule: on Aevum, granting power, withdrawing and changing keys all need an
+              ECDSA <em>and</em> an ML-DSA-65 signature, verified by a contract at the application layer (Aevum&apos;s native post-quantum
+              accounts and precompiles come in a later phase), and every refused payment stays on chain with its reason.
+            </p>
           </section>
 
           <section id="how">
@@ -123,13 +159,18 @@ export default function DocsPage() {
                   <tr><td>Create a mandate</td><td>owner</td><td>ECDSA <strong>and</strong> ML-DSA-65 signatures over the same EIP-712 digest</td></tr>
                   <tr><td>Withdraw from the vault</td><td>owner</td><td>the owner&apos;s wallet <strong>and</strong> an ML-DSA-65 signature</td></tr>
                   <tr><td>Replace the post-quantum key</td><td>owner</td><td>signatures by the current <strong>and</strong> the new ML-DSA-65 key</td></tr>
-                  <tr><td>Revoke one mandate, or all (<code>revokeAll</code>)</td><td>owner</td><td>the wallet only</td></tr>
-                  <tr><td>Approve or reject a held payment</td><td>owner</td><td>the wallet only; rules are checked again at approval</td></tr>
+                  <tr><td>Revoke one mandate, or all (<code>revokeAll</code>)</td><td>owner</td><td>the wallet only. <code>revokeAll</code> also cancels any mandate you signed but haven&apos;t submitted, and held payments can no longer be approved; anyone can close them with <code>expire</code></td></tr>
+                  <tr><td>Approve or reject a held payment</td><td>owner</td><td>the wallet only. Approval can&apos;t widen anything: it releases that one request (same payee, amount and invoice), once, and only if every rule of the mandate still holds at that moment</td></tr>
                   <tr><td>Pay inside the mandate</td><td>agent</td><td>the agent&apos;s key</td></tr>
                   <tr><td>Fund the vault, send tokens or NFTs</td><td>anyone</td><td>grants no power</td></tr>
                 </tbody>
               </table>
             </div>
+            <p>
+              Both signatures cover the same EIP-712 digest: the action type, every field of the mandate, the owner&apos;s nonce, the chain
+              and the vault&apos;s address. A signature works once, on one chain, for one vault. There is no upgrade function and no
+              wallet-only recovery: nothing lets one key change the rules.
+            </p>
           </section>
 
           <section id="reasons">
@@ -169,8 +210,15 @@ export default function DocsPage() {
                 but not what&apos;s in the vault, and couldn&apos;t give the agent more power.
               </li>
               <li>
-                <strong>Where the key lives:</strong> the owner&apos;s ML-DSA-65 key is generated in the browser on the{" "}
-                <a href="/mandate">Your mandate</a> page and stays in that browser&apos;s storage.
+                <strong>Where the key lives:</strong> the owner&apos;s ML-DSA-65 key is derived from a 32-byte seed generated in the browser on
+                the <a href="/mandate">Your mandate</a> page, and it signs there. The owner then downloads it as a file encrypted with a
+                passphrase (PBKDF2-SHA256, AES-256-GCM) and opens it once with that passphrase; the page unlocks funding only after that check.
+                Restoring the file in another browser is checked against the key on chain.
+              </li>
+              <li>
+                <strong>If the key is lost:</strong> the owner can still revoke every mandate with the wallet alone, so the agent can be
+                stopped. Withdrawing and sealing new mandates need the key, by design: a wallet-only recovery path would let a stolen or
+                quantum-broken wallet take the vault, which is exactly what the second seal prevents.
               </li>
               <li>
                 <strong>Cost:</strong> about 1.56M gas per verification, so it&apos;s used only when power is added, never per payment. Uploading a
@@ -227,12 +275,17 @@ export default function DocsPage() {
                   <tr><td><code>GET /api/agent</code></td><td>Whether the scripted agent is enabled, and its address</td></tr>
                   <tr><td><code>POST /api/agent</code></td><td><code>{"{chainId, attack}"}</code>: runs one attack as the agent and returns each step&apos;s outcome and transaction</td></tr>
                   <tr><td><code>GET /api/agent/llm</code></td><td>Whether the real-LLM mode is enabled</td></tr>
-                  <tr><td><code>POST /api/agent/llm</code></td><td><code>{"{chainId, scenario, injection}"}</code>: runs Claude as a shopping agent, on a hacked shop page or with your text on it, and returns the transcript</td></tr>
+                  <tr><td><code>POST /api/agent/llm</code></td><td><code>{"{chainId, scenario, injection}"}</code>: runs Claude as a purchasing agent, on a hacked shop page or with your text on it, and returns the transcript</td></tr>
                   <tr><td><code>GET /api/datashop</code></td><td><code>402 Payment Required</code>, with the price and where to pay</td></tr>
-                  <tr><td><code>GET /api/datashop?tx=0x…</code></td><td>Checks the vault&apos;s <code>Paid</code> event in that transaction and serves the data, once per payment</td></tr>
+                  <tr><td><code>GET /api/datashop?tx=0x…</code></td><td>Checks the vault&apos;s <code>Paid</code> event in that transaction (add <code>&amp;invoice=</code> to match an invoice) and serves the data, once per payment and invoice. The demo keeps that record in memory, per server instance</td></tr>
                 </tbody>
               </table>
             </div>
+            <p>
+              A mined transaction is not a payment. A refused request succeeds on chain too (that&apos;s how the refusal is recorded), so the
+              API and the shop read the vault&apos;s events: <code>Paid</code>, <code>ApprovalRequested</code> (held) or <code>Refused</code>.
+              Every result on this site says which one happened.
+            </p>
             <p>
               The agent routes simulate every call before sending it, and are rate limited per IP and per day so the demo&apos;s gas wallet
               can&apos;t be drained.
@@ -243,22 +296,19 @@ export default function DocsPage() {
             <h2>Run it yourself</h2>
             <p>You need Node 22+, pnpm and Foundry.</p>
             <Code>{`
-make install && make build
+make install && make build && make test
 
 # terminal 1: local chain with Aevum's EVM rules
-anvil --hardfork shanghai --gas-limit 30000000 --code-size-limit 24576
+make anvil
 
 # terminal 2
-pnpm --filter @twinseal/pq deploy:local   # verifier, MockUSD8, TwinSealVault
-pnpm --filter @twinseal/pq setup-demo     # demo key, deposit, three demo mandates
-pnpm --filter @twinseal/pq web-env        # addresses and ABIs into the web app
-pnpm dev
+make deploy-local   # verifier, MockUSD8, TwinSealVault, demo mandates, web config
+make dev
 `}</Code>
             <p>
-              On Aevum testnet, put <code>RPC_URL=https://rpc-test.qday.info</code>, <code>DEPLOYER_PRIVATE_KEY</code> and{" "}
-              <code>AGENT_PRIVATE_KEY</code> (two test wallets) in a root <code>.env</code>, check them with{" "}
-              <code>pnpm --filter @twinseal/pq check-wallets</code>, then run the same three commands with <code>deploy</code> instead of{" "}
-              <code>deploy:local</code>. The real-LLM mode needs <code>ANTHROPIC_API_KEY</code> in <code>web/.env.local</code>.
+              On Aevum testnet, copy <code>.env.example</code> to <code>.env</code> with two test wallets (<code>DEPLOYER_PRIVATE_KEY</code>,{" "}
+              <code>AGENT_PRIVATE_KEY</code>), then run <code>make deploy-aevum</code>. The live Claude mode needs{" "}
+              <code>ANTHROPIC_API_KEY</code> in <code>web/.env.local</code>; set a spend limit on that key in the Anthropic Console as well.
             </p>
           </section>
 
@@ -266,8 +316,13 @@ pnpm dev
             <h2>Limitations</h2>
             <ul>
               <li>The ML-DSA-65 verifier is experimental and not audited, upstream or in this port.</li>
-              <li>The owner&apos;s post-quantum key lives in one browser. Losing it blocks withdrawals and new mandates; a real product needs a backup flow.</li>
-              <li>The daily cap resets on UTC days, by block time.</li>
+              <li>The owner keeps the post-quantum key&apos;s backup file and its passphrase. Losing the browser copy and either of them blocks withdrawals and new mandates (revoking still works). The checked-backup rule lives in the page; the contract only refuses deposits for an owner with no post-quantum key. While in use, the key sits unencrypted in browser storage. A real product would add hardware or split-key storage.</li>
+              <li>The vault stops one owner paying one payee&apos;s bill twice. A shop that reuses invoice numbers, or a payment made outside this vault, needs the shop&apos;s own records.</li>
+              <li>The vault checks the payee, the amounts and the invoice id, not whether an order is the right one. Keep caps small and the threshold low for anything new.</li>
+              <li>The daily cap resets on UTC days, by block time, so a burst around midnight can spend up to two days&apos; caps.</li>
+              <li>The home page counts refused requests, retries included. It is a record of attempts, not of separate attackers.</li>
+              <li>A ref is used up by any payment that carried it, whatever the amount. If an agent pays the wrong amount against an invoice, the shop issues a new one.</li>
+              <li>The public demo&apos;s rate limits, LLM budget and DataShop records live in memory, per server instance. The Anthropic key&apos;s own spend limit is the hard cap.</li>
               <li>One token per vault (tUSD8).</li>
             </ul>
           </section>

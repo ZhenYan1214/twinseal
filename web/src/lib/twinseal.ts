@@ -56,6 +56,8 @@ export const REASONS = [
   "OverTotalCap",
   "InsufficientBalance",
   "ZeroAmount",
+  "DuplicateRef",
+  "TooManyHeld",
 ] as const;
 export type ReasonName = (typeof REASONS)[number];
 
@@ -69,6 +71,8 @@ export const REASON_TEXT: Record<ReasonName, string> = {
   OverTotalCap: "would go over the mandate's total cap",
   InsufficientBalance: "the vault doesn't hold enough",
   ZeroAmount: "zero amount",
+  DuplicateRef: "this invoice was already paid, or is waiting for the owner",
+  TooManyHeld: "too many payments already waiting for the owner",
 };
 
 /** tUSD8 has 6 decimals. */

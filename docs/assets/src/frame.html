@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="base.css" />
+<style>
+  .window { width: 1600px; border-radius: 18px; overflow: hidden; border: 1px solid var(--border-2); background: var(--surface); box-shadow: 0 30px 80px rgba(0,0,0,0.35); }
+  .bar { height: 48px; display: flex; align-items: center; gap: 18px; padding: 0 18px; background: #121317; border-bottom: 1px solid var(--border); }
+  .lights { display: flex; gap: 8px; }
+  .lights i { width: 12px; height: 12px; border-radius: 50%; background: #2a2b31; }
+  .url { flex: 1; max-width: 560px; margin: 0 auto; height: 30px; border-radius: 8px; background: #0b0c0f; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; color: var(--text-3); }
+  .url svg { width: 12px; height: 12px; }
+  .spacer { width: 52px; }
+  img.shot { display: block; width: 100%; }
+</style>
+</head>
+<body>
+  <div class="window">
+    <div class="bar">
+      <div class="lights"><i></i><i></i><i></i></div>
+      <div class="url"><svg viewBox="0 0 12 12"><rect x="2" y="5" width="8" height="6" rx="1.5" fill="#5a5b66" /><path d="M4 5V3.5a2 2 0 0 1 4 0V5" stroke="#5a5b66" fill="none" stroke-width="1.3" /></svg><span id="url"></span></div>
+      <div class="spacer"></div>
+    </div>
+    <img class="shot" id="shot" alt="" />
+  </div>
+  <script>
+    const q = new URLSearchParams(location.search);
+    document.getElementById("url").textContent = q.get("url");
+    document.getElementById("shot").src = q.get("img");
+  </script>
+</body>
+</html>
