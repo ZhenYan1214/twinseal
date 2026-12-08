@@ -1,0 +1,71 @@
+// Server only: the vault's event log, read once and shared by every visitor.
+import { MAX_LOG_RANGE } from "@aevum-kit/aevum";
+import { createPublicClient, http, type Address, type Hex } from "viem";
+import type { Network } from "./env";
+
+/** One vault log, in a form JSON can carry (the block number as a string). The browser decodes it with the ABI. */
+export interface RawLog {
+  blockNumber: string;
+  logIndex: number;
+  transactionHash: Hex;
+  topics: Hex[];
+  data: Hex;
+}
+
+interface Cache {
+  /** The last block read: every log up to and including it is in `logs`. */
+  head: bigint;
+  logs: RawLog[];
+  /** When `head` was last the chain's head. 0 while a first read is still catching up. */
+  at: number;
+}
+
+/**
+ * Every visitor's browser used to walk the chain from the deploy block in 1,000-block requests (Aevum's limit),
+ * one after another. A week after deploying that is hundreds of requests before the page shows a number.
+ * Here the server walks once, keeps what it read in memory, and after that reads only the new blocks.
+ *
+ * In memory, like the rate limits: on a serverless host each instance keeps its own copy and a cold instance
+ * walks from the deploy block again. Progress is saved after every request, so a walk cut short by a timeout
+ * carries on where it stopped on the next call.
+ */
+const caches = new Map<string, Cache>();
+const inflight = new Map<string, Promise<Cache>>();
+/** A cache this fresh is answered as it is; a busy page does not ask the node for the head on every request. */
+const FRESH_MS = 3_000;
+
+export function vaultLog(net: Network, vault: Address, deployBlock?: number): Promise<Cache> {
+  const key = `${net.chain.id}:${vault.toLowerCase()}`;
+  const cached = caches.get(key);
+  if (cached && Date.now() - cached.at < FRESH_MS) return Promise.resolve(cached);
+  // one walk at a time per vault: concurrent visitors wait for the same one
+  let run = inflight.get(key);
+  if (!run) {
+    run = refresh(key, net, vault, deployBlock).finally(() => inflight.delete(key));
+    inflight.set(key, run);
+  }
+  return run;
+}
+
+async function refresh(key: string, net: Network, vault: Address, deployBlock?: number): Promise<Cache> {
+  const pub = createPublicClient({ chain: net.chain, transport: http() });
+  const head = await pub.getBlockNumber();
+  const prev = caches.get(key);
+  // a restarted local chain goes back to a lower block: start over
+  const resume = prev !== undefined && prev.head <= head;
+  let from = resume ? prev.head + 1n : BigInt(deployBlock ?? 0);
+  const logs = resume ? prev.logs : [];
+  while (from <= head) {
+    const to = from + MAX_LOG_RANGE - 1n > head ? head : from + MAX_LOG_RANGE - 1n;
+    const raw = await pub.getLogs({ address: vault, fromBlock: from, toBlock: to });
+    for (const l of raw) {
+      if (l.blockNumber === null || l.logIndex === null || l.transactionHash === null) continue; // pending logs only
+      logs.push({ blockNumber: l.blockNumber.toString(), logIndex: l.logIndex, transactionHash: l.transactionHash, topics: l.topics, data: l.data });
+    }
+    caches.set(key, { head: to, logs, at: to === head ? Date.now() : 0 });
+    from = to + 1n;
+  }
+  const done = { head, logs, at: Date.now() };
+  caches.set(key, done);
+  return done;
+}
