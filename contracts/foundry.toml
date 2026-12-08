@@ -13,6 +13,12 @@ remappings = [
   "forge-std/=lib/forge-std/src/",
 ]
 
+[invariant]
+# test/TwinSealVault.invariant.t.sol: random call sequences against the vault, checked after every call
+runs = 128
+depth = 100
+fail_on_revert = false
+
 [rpc_endpoints]
 aevum = "https://rpc-test.qday.info"
 local = "http://127.0.0.1:8545"

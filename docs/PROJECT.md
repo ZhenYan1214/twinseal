@@ -141,7 +141,7 @@ AI agent（伺服器端 API route）           ──agentPay──▶  ⑤ 超�
 | 層 | 內容 | 位置 |
 |---|---|---|
 | 合約 | `TwinSealVault.sol`，約 500 行，Solidity 0.8.24，Shanghai EVM，EIP-712 | `contracts/src/` |
-| 合約測試 | 33 個 Foundry 測試，涵蓋每一條規則 | `contracts/test/TwinSealVault.t.sol` |
+| 合約測試 | 33 個 Foundry 單元測試，涵蓋每一條規則；7 條 invariant（每次 128 組、各 100 步的隨機操作序列，含攻擊者），故意改壞合約 10 種都會被抓到 | `contracts/test/TwinSealVault.t.sol`、`contracts/test/TwinSealVault.invariant.t.sol` |
 | 後量子驗證 | ZKNox ETHDILITHIUM 的 ML-DSA-65 verifier，改寫成 Shanghai 版（`MCOPY` 改成迴圈）；Keccak helper 來自 Fireblocks | `contracts/lib/ETHDILITHIUM/`（說明在 `PORTING.md`） |
 | 後量子簽章 | `@noble/post-quantum` 的 `ml_dsa65`，同一份程式在 Node 腳本和瀏覽器簽 | `packages/pq` |
 | 網站 | Next.js 16、React 19、wagmi、RainbowKit | `web/` |
@@ -238,7 +238,7 @@ AI agent（伺服器端 API route）           ──agentPay──▶  ⑤ 超�
 
 - [x] 合約：授權書、付款檢查、核准排隊（`MAX_HELD = 8`）、撤銷、全部撤銷、`expire`、帳單去重（`refState`，跨授權書）、沒有後量子金鑰不能存款
 - [x] ML-DSA-65 驗證合約移植到 Shanghai EVM，通過 NIST 測試向量，本機端到端跑通
-- [x] 33 個合約測試全過
+- [x] 33 個合約單元測試、7 條 invariant 全過
 - [x] 網站四個頁面；10 種腳本攻擊；Live Claude 模式（商店頁被駭、自己寫注入）；首頁即時計數器
 - [x] 後量子金鑰加密備份與驗證流程
 - [x] 20 次真 LLM 測試，結果寫進文件
