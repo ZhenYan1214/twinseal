@@ -14,6 +14,7 @@ import { short } from "@/lib/format";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { AtomIcon, CheckIcon, CrossIcon, KeyIcon } from "@/components/Icons";
 import { MIN_PASSPHRASE, backupCheckedName, encryptBackup, openBackup, type BackupSecret } from "@/lib/pqBackup";
+import { checkMandate, type MandateField } from "@/lib/mandateChecks";
 
 interface PqKey {
   /** The 32-byte seed the key pair is derived from. Keys made before backups existed don't have one. */
@@ -298,19 +299,19 @@ export default function MandatePage() {
   const doMandate = () =>
     step("Mandate", async () => {
       if (!pq) throw new Error("This browser doesn't hold your post-quantum key.");
-      if (!isAddress(form.agent)) throw new Error("The agent must be a 0x address.");
       const list = form.payees.split(/[\s,]+/).filter(Boolean);
-      if (!list.length || list.length > 16 || !list.every((a) => isAddress(a))) throw new Error("Payees: 1 to 16 0x addresses.");
+      const problem = checkMandate({ ...form, payees: list }, { owner: address, vault: d.vault }).errors[0];
+      if (problem) throw new Error(problem.text);
       const payees = [...new Set(list.map((a) => getAddress(a)))].sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1)) as Address[];
       const [, nonce] = await readContract(config, { address: d.vault, abi: twinSealVaultAbi, functionName: "account", args: [address!], chainId: net.chain.id });
       const m = {
         owner: address!,
-        agent: getAddress(form.agent),
+        agent: getAddress(form.agent.trim()),
         payeesHash: keccak256(encodePacked(["address[]"], [payees])),
-        perPaymentCap: parseUnits(form.perPayment, 6),
-        dailyCap: parseUnits(form.daily, 6),
-        totalCap: parseUnits(form.total, 6),
-        approvalThreshold: parseUnits(form.threshold, 6),
+        perPaymentCap: parseUnits(form.perPayment.trim(), 6),
+        dailyCap: parseUnits(form.daily.trim(), 6),
+        totalCap: parseUnits(form.total.trim(), 6),
+        approvalThreshold: parseUnits(form.threshold.trim(), 6),
         validUntil: BigInt(Math.floor(Date.now() / 1000) + Math.round(Number(form.days) * 86400)),
         nonce,
       };
@@ -355,6 +356,18 @@ export default function MandatePage() {
   // payees: known demo shops are shown by name
   const shopName = new Map(Object.entries(d.demo.shops).map(([n, a]) => [a.toLowerCase(), n]));
   const payeeList = form.payees.split(/[\s,]+/).filter(Boolean);
+  const checks = checkMandate({ ...form, payees: payeeList }, { owner: address, vault: d.vault, balance: acct.data?.balance });
+  /** What the checks say about one field: errors in red, then warnings in yellow. */
+  const issues = (field: MandateField) => (
+    <>
+      {checks.errors.filter((i) => i.field === field).map((i) => (
+        <small key={i.text} className="field-hint bad" role="alert">{i.text}</small>
+      ))}
+      {checks.warnings.filter((i) => i.field === field).map((i) => (
+        <small key={i.text} className="field-hint warn">{i.text}</small>
+      ))}
+    </>
+  );
   const setPayees = (list: string[]) => setForm((f) => ({ ...f, payees: list.join("\n") }));
   const addPayee = () => {
     const a = newPayee.trim();
@@ -394,6 +407,7 @@ export default function MandatePage() {
         <span className="suffix">{unit}</span>
       </div>
       <small className="field-hint">{hint}</small>
+      {issues(k as MandateField)}
     </label>
   );
 
@@ -556,7 +570,8 @@ export default function MandatePage() {
             <label className="field">
               <span>Your agent&apos;s address</span>
               <input className="input mono" value={form.agent} onChange={set("agent")} spellCheck={false} />
-              {form.agent.toLowerCase() === d.demo.agent.toLowerCase() && <small className="field-hint">The demo agent, the one the Playground uses.</small>}
+              {form.agent.trim().toLowerCase() === d.demo.agent.toLowerCase() && <small className="field-hint">The demo agent, the one the Playground uses.</small>}
+              {issues("agent")}
             </label>
 
             <div className="field">
@@ -592,6 +607,7 @@ export default function MandatePage() {
                 </button>
               </div>
               {payeeError && <small className="field-hint bad">{payeeError}</small>}
+              {issues("payees")}
             </div>
 
             <div className="form-grid">
@@ -602,12 +618,19 @@ export default function MandatePage() {
               {money("days", "Valid for", "After that the rules stop working.", "days")}
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-              <button className="btn lg" disabled={!onChain || !keyMatches || Boolean(busy) || !payeeList.length} onClick={doMandate}>
+              <button className="btn lg" disabled={!onChain || !keyMatches || Boolean(busy) || checks.errors.length > 0} onClick={doMandate}>
                 Sign with both keys
               </button>
               <span className="badge accent"><KeyIcon size={11} /> Wallet</span>
               <span className="badge pq"><AtomIcon size={11} /> Quantum-safe key</span>
             </div>
+            {checks.errors.length > 0 ? (
+              <p className="field-hint bad">Fix {checks.errors.length === 1 ? "the field" : `the ${checks.errors.length} fields`} marked in red to sign.</p>
+            ) : checks.warnings.length > 0 ? (
+              <p className="field-hint warn">
+                {checks.warnings.length === 1 ? "One thing" : `${checks.warnings.length} things`} above may not be what you meant. You can still sign.
+              </p>
+            ) : null}
             {!keyMatches && <p className="fine">Needs your quantum-safe key from step 1.</p>}
             {created && (
               <div className="done-line">

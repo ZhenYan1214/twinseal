@@ -538,6 +538,7 @@ details.more[open] > summary::before { transform: rotate(90deg); }
 .wz-sub { display: flex; flex-direction: column; gap: 10px; }
 .field-hint { font-size: 13px; color: var(--text-4); line-height: 1.4; }
 .field-hint.bad { color: var(--bad); }
+.field-hint.warn { color: var(--warn); }
 .payee-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--bg); }
 .payee-list li { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--border); font-size: 14px; }
 .payee-list li:first-child { border-top: 0; }
