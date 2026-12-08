@@ -44,7 +44,7 @@ An agent that reads the web will read an attacker's instructions sooner or later
 </p>
 
 - **The agent never holds the money.** It holds a key that can only ask the vault to pay.
-- **Every refusal is evidence.** A blocked payment doesn't revert. It moves nothing and leaves `Refused(reason)` on chain.
+- **Every refusal is evidence.** A blocked payment doesn't revert. It moves nothing and leaves `Refused(reason)` on chain. So a successful transaction is not a payment: **only a `Paid` event means money moved.** If you integrate, check the event, never just the receipt's status.
 - **Post-quantum where it counts.** Every grant of power is signed by your wallet (ECDSA) and an ML-DSA-65 key. A Solidity verifier checks the ML-DSA-65 signature on Aevum, with no precompile.
 
 ## Proven against a live model

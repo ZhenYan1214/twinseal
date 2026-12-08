@@ -104,7 +104,8 @@ export default function DocsPage() {
               <li>
                 <strong>Each bill is paid once.</strong> The agent passes the invoice or order id as <code>ref</code>. The vault tracks it per
                 owner and payee across all of the owner&apos;s mandates, so a second payment of the same bill is refused as <code>DuplicateRef</code>,
-                even from a new mandate after a revoke. The shop also keeps its own list of settled invoices.
+                even from a new mandate after a revoke. The shop also keeps its own list of settled invoices. This guards against an agent that is
+                confused, such as a retry, not against a stolen agent key: the agent picks the ref, so that key can send a new one, within the caps.
               </li>
               <li>
                 <strong>Big or unusual payments wait for you</strong> above the approval threshold, and small caps bound what a wrong order can
@@ -145,6 +146,13 @@ export default function DocsPage() {
               Refused payments don&apos;t revert on purpose. A reverted transaction leaves no trace, while a refusal stays in the explorer as
               evidence of every blocked attempt. The <a href="/audit">Audit log</a> reads them back.
             </p>
+            <div className="callout">
+              <p>
+                <strong>If you integrate:</strong> a refused <code>agentPay</code> is still a successful transaction. Only a <code>Paid</code>{" "}
+                event means money moved. Check for it (payee, amount and ref). A contract calling <code>agentPay</code> can also check the <code>status</code> it returns (0 paid, 1
+                held, 2 refused). Never treat <code>receipt.status</code> alone as a payment.
+              </p>
+            </div>
           </section>
 
           <section id="rules">
@@ -318,7 +326,8 @@ make dev
             <ul>
               <li>The ML-DSA-65 verifier is experimental and not audited, upstream or in this port.</li>
               <li>The owner keeps the post-quantum key&apos;s backup file and its passphrase. Losing the browser copy and either of them blocks withdrawals and new mandates (revoking still works). The checked-backup rule lives in the page; the contract only refuses deposits for an owner with no post-quantum key. While in use, the key sits unencrypted in browser storage. A real product would add hardware or split-key storage.</li>
-              <li>The vault stops one owner paying one payee&apos;s bill twice. A shop that reuses invoice numbers, or a payment made outside this vault, needs the shop&apos;s own records.</li>
+              <li>Losing the wallet (not having it stolen) locks the vault too. Withdrawals and revokes are sent by the owner&apos;s own wallet, so without it the money stays put even with the post-quantum key, and the agent stops only when its mandate expires. Any recovery that works with one key alone would undo the point of needing both.</li>
+              <li>The vault refuses a second payment with the same ref to the same payee. The agent supplies the ref, so this stops a confused agent, not a stolen agent key: that key can pay a listed payee again under a new or empty ref, within the caps. A shop that reuses invoice numbers, or a payment made outside this vault, needs the shop&apos;s own records.</li>
               <li>The vault checks the payee, the amounts and the invoice id, not whether an order is the right one. Keep caps small and the threshold low for anything new.</li>
               <li>The daily cap resets on UTC days, by block time, so a burst around midnight can spend up to two days&apos; caps.</li>
               <li>The home page counts refused requests, retries included. It is a record of attempts, not of separate attackers.</li>
