@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="base.css" />
 <style>
   .mx { border: 1px solid var(--border-2); border-radius: 24px; background: var(--surface); overflow: hidden; }
-  .row { display: grid; grid-template-columns: 1.3fr repeat(5, 1fr); align-items: center; border-top: 1px solid var(--border); }
+  .row { display: grid; grid-template-columns: 1.3fr repeat(6, 1fr); align-items: center; border-top: 1px solid var(--border); }
   .row:first-child { border-top: 0; }
   .row > * { padding: 22px 18px; text-align: center; }
   .row > :first-child { text-align: left; padding-left: 28px; }
@@ -37,13 +37,15 @@
         <span>Base<small>Spend Permissions</small></span>
         <span>Safe<small>Allowance Module</small></span>
         <span>MetaMask<small>ERC-7715 permissions</small></span>
-        <span>Circle · Turnkey<small>server policies</small></span></div>
-      <div class="row"><span class="q"><b>Spending limits and revoke</b><small>caps, expiry, kill switch</small></span><span class="us"><i class="y">✓</i></span><span><i class="y">✓</i></span><span><i class="y">✓</i></span><span><i class="y">✓</i></span><span><i class="y">✓</i></span></div>
-      <div class="row"><span class="q"><b>Enforced by a contract</b><small>not by a server you trust</small></span><span class="us"><i class="y">✓</i></span><span><i class="y">✓</i></span><span><i class="y">✓</i></span><span><i class="y">✓</i></span><span class="n">server side</span></div>
-      <div class="row"><span class="q"><b>Post-quantum signature to grant power</b><small>ML-DSA-65, checked on chain</small></span><span class="us"><i class="y">✓</i></span><span class="n">—</span><span class="n">—</span><span class="n">—</span><span class="n">—</span></div>
-      <div class="row"><span class="q"><b>Every refusal kept on chain</b><small>with its reason, nothing reverted</small></span><span class="us"><i class="y">✓</i></span><span class="n">reverts</span><span class="n">reverts</span><span class="n">reverts</span><span class="n">server log</span></div>
+        <span>Circle · Turnkey<small>server policies</small></span>
+        <span>Leash<small>on Arc</small></span></div>
+      <div class="row"><span class="q"><b>Spending limits and revoke</b><small>caps, expiry, kill switch</small></span><span class="us"><i class="y">✓</i></span><span><i class="y">✓</i></span><span><i class="y">✓</i></span><span><i class="y">✓</i></span><span><i class="y">✓</i></span><span class="n">daily cap</span></div>
+      <div class="row"><span class="q"><b>Enforced by a contract</b><small>not by a server you trust</small></span><span class="us"><i class="y">✓</i></span><span><i class="y">✓</i></span><span><i class="y">✓</i></span><span><i class="y">✓</i></span><span class="n">server side</span><span><i class="y">✓</i></span></div>
+      <div class="row"><span class="q"><b>Post-quantum signature to grant power</b><small>checked on chain</small></span><span class="us"><i class="y">✓</i></span><span class="n">—</span><span class="n">—</span><span class="n">—</span><span class="n">—</span><span class="n">SLH-DSA, by<br />Arc's precompile</span></div>
+      <div class="row"><span class="q"><b>Works without a PQ precompile</b><small>ML-DSA-65 in plain Solidity</small></span><span class="us"><i class="y">✓</i></span><span class="n">—</span><span class="n">—</span><span class="n">—</span><span class="n">—</span><span class="n">—</span></div>
+      <div class="row"><span class="q"><b>Every refusal kept on chain</b><small>an indexed event with its reason</small></span><span class="us"><i class="y">✓</i></span><span class="n">reverts</span><span class="n">reverts</span><span class="n">reverts</span><span class="n">private log</span><span class="n">payments only</span></div>
     </div>
-    <div class="foot"><span>From each project's public docs, December 2026. Links in the README.</span><span>github.com/ZhenYan1214/twinseal</span></div>
+    <div class="foot"><span>From each project's public docs, December 2026. Links in docs/DETAILS.md.</span><span>github.com/ZhenYan1214/twinseal</span></div>
   </div>
 </body>
 </html>

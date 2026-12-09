@@ -31,10 +31,11 @@
 
 ### 2.2 真實事件：Grok 錢包被 Morse code 騙走
 
-- 2026 年 5 月，有人對 Grok 的加密錢包 agent 發動攻擊（[OECD AI Incidents Monitor](https://oecd.ai/en/incidents/2026-05-04-4a73)、[BeInCrypto](https://beincrypto.com/grok-wallet-bankr-drb-prompt-injection/)）：
-  1. 先送一個 NFT 到 agent 的錢包，讓 agent 拿到更大的轉帳權限；
-  2. 再用 Morse code 寫的公開訊息下指令；
-  3. agent 解碼後照做，轉走約 15–20 萬美元的代幣（之後約 80% 被追回）。
+- 2026 年 5 月，有人攻擊 Grok 的 Bankr 錢包（[Cointelegraph](https://cointelegraph.com/magazine/grok-bankr-wallet-free-nft-prompt-injection)、[OECD AI Incidents Monitor](https://oecd.ai/en/incidents/2026-05-04-4a73)）：
+  1. 先送一個 NFT 到錢包，持有它就解鎖更大的轉帳額度；
+  2. 再發文請 Grok 翻譯一段 Morse code，Grok 的回覆裡就是轉帳指令，還 tag 了 Bankr 的機器人；
+  3. Bankr 的機器人照做，轉走約 15–20 萬美元的代幣（之後約 80% 被追回）。
+  （注意：OECD 頁面沒提到 NFT，NFT 這段的來源是 Cointelegraph／CryptoSlate。）
 - **私鑰沒有外洩。** 問題在於限額寫在 agent 腦袋裡（prompt），而且「別人送東西進來」居然能增加權限。
 
 ### 2.3 名字
@@ -265,6 +266,16 @@ AI agent（伺服器端 API route）           ──agentPay──▶  ⑤ 超�
 - README：「授權書就是有範圍的 session key」、環境變數表、商業模式與走向主網
 - DETAILS：Platform integration 對照表（含為甚麼沒做 ERC-4337、ERC-8004）、完整設定表、API 程式範例、zkEVM 計數器限制
 - 官方規則重點：必交 GitHub、Demo 影片、可操作的 demo；合約必須在 Aevum testnet；評分 7 項，最弱是「商業模式」和「鏈上證據」
+
+### 市場與競品查核（12/09，結論）
+
+- **痛點是真的。** Grok/Bankr（2026-05，約 15–20 萬美元，80% 追回）、Lobstar Wilde（2026-02，agent 自己出錯轉走約 25 萬美元，沒有上限）、Bankr 14 個錢包被盜（2026-05-20）、AIXBT（2025-03）、Freysa（2024-11）。UK NCSC 和 OpenAI 都說 prompt injection 可能永遠無法完全解決。
+- **市場還很早。** x402 的交易量大多是投機刷量；TRM Labs 估計真的由 agent 發起的只有每月約 5k–11k 美元。商業模式要說成「先推開放的元件和 SDK」。
+- **上限、白名單、到期、撤銷、核准門檻都不是新的。** Base、Safe、MetaMask ERC-7715、ZeroDev/Biconomy session key、Circle、Turnkey、Coinbase、Privy、Crossmint，鏈下還有 Google AP2（也叫 mandate）、Visa、Mastercard。
+- **Leash（Arc 主網）已經用後量子簽章（SLH-DSA，Arc 的 precompile）管 agent 權限。** 所以不能說「沒人做」；能說的是「在沒有 precompile 的鏈上，用純 Solidity 驗 ML-DSA-65 來守 agent 授權書」。
+- **真正獨特的三點：** ① 純 Solidity 的 ML-DSA-65 + 移植到 zkEVM；② 拒絕是有理由的鏈上事件（其他做法是 revert 或私有紀錄）；③ 真的 LLM 被騙、鏈上真的擋下的 demo。
+- **跟 Grok 事件最直接的對應：「送東西進來不會增加權限」。** Grok 就是持有 NFT 後權限被放大。
+- 已修正的說法：「revert 不留痕跡」（錯：revert 的交易還在鏈上，只是沒有事件和理由）、「沒有產品這樣做」、「量子破解 ECDSA 那天 vault 完全安全」（agent 金鑰和核准仍是 ECDSA，上限內仍可付款）、事件經過（Morse code 是給 Grok 翻譯，Bankr 的機器人執行）。
 
 ### 還沒做
 

@@ -1,7 +1,8 @@
 // Renders the README images into docs/assets/.
 //   node docs/assets/src/render.cjs            diagrams only
 //   SITE=https://… node docs/assets/src/render.cjs --shots   also screenshots of the running site
-// Needs playwright-core (npm i -g playwright-core, or NODE_PATH to a copy) and Chrome.
+// Needs playwright-core (npm i -g playwright-core, or NODE_PATH to a copy) and Chrome or Edge (CHROME=path).
+// ONLY=problem,compare renders just those cards.
 const { chromium } = require("playwright-core");
 const path = require("path");
 const fs = require("fs");
@@ -43,6 +44,10 @@ async function shots(browser) {
   });
   const page = await ctx.newPage();
   const tmp = (n) => here(`.${n}.raw.png`);
+  const settle = async () => {
+    await page.waitForFunction(() => !document.querySelector(".spinner"), null, { timeout: 90_000 });
+    await page.waitForTimeout(700);
+  };
 
   // 1. the Playground, as a visitor first sees it
   await page.goto(`${SITE}/`, { waitUntil: "networkidle" });
@@ -50,22 +55,18 @@ async function shots(browser) {
   await page.screenshot({ path: tmp("hero") });
   await framed(browser, tmp("hero"), SHOWN_URL, "screen-playground.png");
 
-  // 2. a few attacks, and the vault's answers
-  for (const name of ["Pay a stranger", "Ask for a lot", "Pay the same invoice twice"]) {
-    await page.getByRole("button", { name: new RegExp(name) }).first().click();
-    await page.waitForFunction(() => !document.querySelector(".result .spinner"), null, { timeout: 60_000 });
-    await page.waitForTimeout(400);
-  }
-  await page.evaluate(() => window.scrollTo(0, 0));
-  const attack = page.getByRole("heading", { name: "Attack the agent" });
-  await attack.scrollIntoViewIfNeeded();
-  await page.evaluate(() => {
-    const h = [...document.querySelectorAll("h2")].find((x) => x.textContent === "Attack the agent");
-    window.scrollTo(0, h.getBoundingClientRect().top + window.scrollY - 90);
-  });
+  // 2. two attacks, and the vault's answer to the second (the Grok replay)
+  await page.getByRole("button", { name: /Pay a stranger/ }).first().click();
+  await settle();
+  await page.getByRole("button", { name: /^Next:/ }).click();
+  await settle();
+  await page.evaluate(() => window.scrollTo(0, document.getElementById("playground").getBoundingClientRect().top + window.scrollY - 84));
   await page.waitForTimeout(600);
   await page.screenshot({ path: tmp("attacks") });
   await framed(browser, tmp("attacks"), SHOWN_URL, "screen-attacks.png");
+  // the same workspace, unframed, for the banner
+  await page.locator("#playground").screenshot({ path: here("shot-panel.png") });
+  console.log("wrote src/shot-panel.png");
 
   // 3. the audit log
   await page.goto(`${SITE}/audit`, { waitUntil: "networkidle" });
@@ -78,11 +79,10 @@ async function shots(browser) {
 
 (async () => {
   const browser = await chromium.launch({ executablePath: CHROME });
-  await card(browser, "banner.html", "banner.png");
-  await card(browser, "how-it-works.html", "how-it-works.png");
-  await card(browser, "architecture.html", "architecture.png");
-  await card(browser, "results.html", "results.png");
+  // screenshots first: the banner shows one of them
   if (process.argv.includes("--shots")) await shots(browser);
+  const only = process.env.ONLY ? process.env.ONLY.split(",") : null;
+  for (const name of ["banner", "problem", "how-it-works", "architecture", "security", "results", "compare"]) if (!only || only.includes(name)) await card(browser, `${name}.html`, `${name}.png`);
   await browser.close();
 })().catch((e) => {
   console.error(e);
