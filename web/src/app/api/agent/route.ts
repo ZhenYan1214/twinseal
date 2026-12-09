@@ -5,7 +5,7 @@ import { twinSealOn } from "@/lib/twinseal";
 import { twinSealVaultAbi } from "@/lib/twinsealAbi";
 import { attacks, ATTACKER, type AttackId } from "@/lib/attacks";
 import { issueInvoice } from "@/lib/datashop.server";
-import { agentAccount, agentPay, cancelHeld, clients, invoiceRef, recycle, revertName, sendAs, type Outcome } from "@/lib/agent.server";
+import { agentAccount, agentPay, cancelHeld, clients, demoHealth, invoiceRef, outOfGas, recycle, revertName, sendAs, type Outcome } from "@/lib/agent.server";
 import { clientIp, limited, overDaily } from "@/lib/ratelimit.server";
 
 /**
@@ -32,7 +32,9 @@ export async function GET(req: Request) {
   const net = networkFor(new URL(req.url).searchParams.get("chainId"));
   const d = net && twinSealOn(net.key);
   const agent = net ? agentAccount(net) : undefined;
-  return NextResponse.json({ enabled: Boolean(d && agent), agent: agent?.address ?? null });
+  // the demo's wallets and mandate: whether the next visitor's try can run (null if the node can't be read)
+  const health = net && d && agent ? await demoHealth(net, d, agent).catch(() => null) : null;
+  return NextResponse.json({ enabled: Boolean(d && agent), agent: agent?.address ?? null, health }, { headers: { "cache-control": "no-store" } });
 }
 
 export async function POST(req: Request) {
@@ -49,6 +51,8 @@ export async function POST(req: Request) {
   if (!net || !d || !agent) return fail("The demo agent isn't set up on this network.", 503);
   const id = body.attack as AttackId;
   if (!attacks.some((a) => a.id === id)) return fail("Unknown attack.");
+  const noGas = await outOfGas(net, d, agent);
+  if (noGas) return fail(noGas, 503);
   if (overDaily("agent-runs", DAILY_RUNS)) return fail("The demo agent reached its daily limit. Try tomorrow.", 503);
 
   const { vault, demo } = d;

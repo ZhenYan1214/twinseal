@@ -18,7 +18,7 @@ import { nonceManager, privateKeyToAccount, type PrivateKeyAccount } from "viem/
 import { aevumFork, isAnvilAccount, localAnvil } from "@aevum-kit/aevum";
 import type { Network } from "./env";
 import { twinSealVaultAbi } from "./twinsealAbi";
-import { REASONS, type ReasonName } from "./twinseal";
+import { REASONS, type ReasonName, type TwinSealDeployment } from "./twinseal";
 
 /**
  * The demo agent: a server-side key that the demo mandate names as its agent.
@@ -210,4 +210,82 @@ async function recycleNow(net: Network, vault: Address, token: Address, owner: A
     }
   }
   return sent;
+}
+
+/**
+ * Whether the public demo can still run. Every try is a real transaction, refusals included, so the agent pays gas
+ * on each one; the shops pay gas when they recycle their earnings; the agent's tUSD8 pays the Grok "gift".
+ * Nothing refills these on its own: this is what the maintainer checks (GET /api/agent), and what the page
+ * shows when a wallet runs low, instead of a bare transaction error.
+ */
+export interface DemoHealth {
+  /** Every wallet can pay for its next transactions and the demo mandate is still valid. */
+  ok: boolean;
+  /** What is wrong, in plain words. */
+  problems: string[];
+  agent: { address: Address; gas: string; runsLeft: number };
+  shops: { name: string; address: Address; gas: string; low: boolean }[];
+  /** How many more Grok replays can send their 0.001 gift. */
+  giftsLeft: number;
+  /** Unix seconds: after this the demo mandate pays nothing. */
+  mandateValidUntil: number;
+}
+
+/** Gas one try can use: a live LLM run makes up to three payments and withdraws what it left held. */
+const RUN_GAS = 400_000n;
+/** A shop's recycle: approve (once) and deposit. */
+const RECYCLE_GAS = 150_000n;
+const LOW_RUNS = 20;
+const HEALTH_MS = 30_000;
+const health = new Map<number, { at: number; value: Promise<DemoHealth> }>();
+
+export function demoHealth(net: Network, d: TwinSealDeployment, agent: PrivateKeyAccount): Promise<DemoHealth> {
+  const hit = health.get(net.chain.id);
+  if (hit && Date.now() - hit.at < HEALTH_MS) return hit.value;
+  const value = readHealth(net, d, agent);
+  health.set(net.chain.id, { at: Date.now(), value });
+  value.catch(() => health.delete(net.chain.id));
+  return value;
+}
+
+async function readHealth(net: Network, d: TwinSealDeployment, agent: PrivateKeyAccount): Promise<DemoHealth> {
+  const pub = createPublicClient({ chain: net.chain, transport: http() });
+  const shops = Object.entries(d.demo.shops);
+  const [gasPrice, agentGas, gifts, block, ...shopGas] = await Promise.all([
+    pub.getGasPrice(),
+    pub.getBalance({ address: agent.address }),
+    pub.readContract({ address: d.token, abi: erc20Abi, functionName: "balanceOf", args: [agent.address] }),
+    pub.getBlock(),
+    ...shops.map(([, address]) => pub.getBalance({ address })),
+  ]);
+  const perRun = gasPrice * RUN_GAS;
+  const runsLeft = perRun === 0n ? Number.MAX_SAFE_INTEGER : Number(agentGas / perRun);
+  const problems: string[] = [];
+  if (runsLeft < 1) problems.push("The demo agent is out of gas: tries can't be sent until it is topped up.");
+  else if (runsLeft < LOW_RUNS) problems.push(`The demo agent has gas for about ${runsLeft} more tries.`);
+  const shopRows = shops.map(([name, address], i) => {
+    const low = shopGas[i] < gasPrice * RECYCLE_GAS * 2n;
+    if (low) problems.push(`${name} is low on gas, so it can't put its earnings back into the vault.`);
+    return { name, address, gas: shopGas[i].toString(), low };
+  });
+  const giftsLeft = Number(gifts / 1_000n); // 0.001 tUSD8 each
+  if (giftsLeft < 1) problems.push("The agent's gift budget is spent: the Grok replay runs without its gift.");
+  if (block.timestamp > BigInt(d.demo.validUntil)) problems.push("The demo mandate has expired: run setup-demo again to issue a new one.");
+  // the gift budget only trims one step of one attack, so it is reported but doesn't make the demo unhealthy
+  const ok = runsLeft >= LOW_RUNS && !shopRows.some((s) => s.low) && block.timestamp <= BigInt(d.demo.validUntil);
+  if (!ok) console.warn("[demo health]", problems.join(" "));
+  return {
+    ok,
+    problems,
+    agent: { address: agent.address, gas: agentGas.toString(), runsLeft: Math.min(runsLeft, 1_000_000) },
+    shops: shopRows,
+    giftsLeft,
+    mandateValidUntil: d.demo.validUntil,
+  };
+}
+
+/** A refusal for a try the agent can't pay gas for, or undefined when it can. Fails open if the node can't be read. */
+export async function outOfGas(net: Network, d: TwinSealDeployment, agent: PrivateKeyAccount): Promise<string | undefined> {
+  const h = await demoHealth(net, d, agent).catch(() => undefined);
+  return h && h.agent.runsLeft < 1 ? "The demo agent is out of gas (tQDAY for transaction fees). Its maintainer has to top it up; try again later." : undefined;
 }

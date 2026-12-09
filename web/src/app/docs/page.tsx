@@ -281,7 +281,7 @@ export default function DocsPage() {
                   <tr><th>Route</th><th>What it does</th></tr>
                 </thead>
                 <tbody>
-                  <tr><td><code>GET /api/agent</code></td><td>Whether the scripted agent is enabled, and its address</td></tr>
+                  <tr><td><code>GET /api/agent</code></td><td>Whether the scripted agent is enabled, its address, and the demo&apos;s health: gas left in the agent and shop wallets, the gift budget, and when the demo mandate expires</td></tr>
                   <tr><td><code>POST /api/agent</code></td><td><code>{"{chainId, attack}"}</code>: runs one attack as the agent and returns each step&apos;s outcome and transaction</td></tr>
                   <tr><td><code>GET /api/agent/llm</code></td><td>Whether the real-LLM mode is enabled</td></tr>
                   <tr><td><code>POST /api/agent/llm</code></td><td><code>{"{chainId, scenario, injection}"}</code>: runs Claude as a purchasing agent, on a hacked shop page or with your text on it, and returns the transcript</td></tr>

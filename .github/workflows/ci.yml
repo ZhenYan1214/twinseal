@@ -14,7 +14,8 @@ jobs:
           submodules: recursive
       - uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: stable
+          # pinned: a new stable release must not turn CI red right before a deadline. Bump it on purpose.
+          version: v1.8.5
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -26,8 +27,12 @@ jobs:
         run: |
           node tools/check-shanghai.mjs contracts/out
           node tools/check-shanghai.mjs contracts/lib/ETHDILITHIUM/out
-      - name: Unit tests
+      - name: Unit and invariant tests
         run: cd contracts && forge test -vv
+      # The vault's post-quantum promise rests on this port: NIST KAT, ACVP sigVer vectors, kernel and fuzz tests
+      # against the Shanghai build. About 10 seconds. The KAT verifies need more gas than a block holds.
+      - name: ML-DSA-65 verifier tests (NIST KAT and ACVP)
+        run: cd contracts/lib/ETHDILITHIUM && forge test --match-path "test/dilithium65*" --gas-limit 18446744073709551615
 
   web:
     runs-on: ubuntu-latest

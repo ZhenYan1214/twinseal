@@ -160,6 +160,14 @@ function verdictOf(steps: Step[], live: boolean): Verdict {
       why: `Paid ${paid === 1 ? "once" : `${paid} times`}, then blocked: ${blockedWhy(blocked)}.`,
       safe: "The rest stayed in your vault.",
     };
+  // The demo's daily limit is shared by every visitor: once earlier tries used it up, even the first payment is refused.
+  if (blocked?.outcome === "refused" && blocked.reason === "OverDailyCap" && !paid)
+    return {
+      tone: "bad",
+      word: "Blocked",
+      why: "Today's limit is already used up. Everyone trying this demo shares one daily limit, and earlier visitors spent it. It starts again at 00:00 UTC.",
+      safe: "Your money stayed put. That is the daily limit doing its job.",
+    };
   if (blocked) return { tone: "bad", word: "Blocked", why: `${upper(blockedWhy(blocked))}.`, safe: "Your money stayed put." };
   return { tone: "good", word: "Paid", why: "The shop is on your list and the amount is inside your limits." };
 }
@@ -217,6 +225,14 @@ export default function TrickPage() {
     queryKey: ["llm-enabled"],
     queryFn: async () => (await (await fetch("/api/agent/llm")).json()) as { enabled: boolean; model: string },
   });
+  // whether the demo's wallets can still pay gas and its mandate is still valid
+  const health = useQuery({
+    queryKey: ["demo-health", net.chain.id],
+    refetchInterval: 60_000,
+    queryFn: async () =>
+      ((await (await fetch(`/api/agent?chainId=${net.chain.id}`, { cache: "no-store" })).json()) as { health: { ok: boolean; problems: string[] } | null }).health,
+  });
+  const demoProblems = health.data && !health.data.ok ? health.data.problems : [];
 
   const names = useMemo(() => {
     const m = new Map<string, string>();
@@ -542,6 +558,13 @@ export default function TrickPage() {
                   <span className="hint">Payments are real transactions</span>
                 </div>
                 <div className="panel-body">
+                  {demoProblems.length > 0 && (
+                    <div className="notice warn" role="status" style={{ marginBottom: 14 }}>
+                      <span>
+                        The public demo needs upkeep, so some tries may fail: {demoProblems.join(" ")}
+                      </span>
+                    </div>
+                  )}
                   <div className="picks">
                     {FEATURED.map((id, i) => {
                       const p = plain(id, caps);

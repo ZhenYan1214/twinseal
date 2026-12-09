@@ -4,7 +4,7 @@ import { getAddress, isAddress, parseUnits, type Address } from "viem";
 import { defaultNetwork, networkByChainId, type Network } from "@/lib/env";
 import { twinSealOn, REASON_TEXT, type TwinSealDeployment } from "@/lib/twinseal";
 import { issueInvoice } from "@/lib/datashop.server";
-import { agentAccount, agentPay, cancelHeld, recycle, invoiceRef } from "@/lib/agent.server";
+import { agentAccount, outOfGas, agentPay, cancelHeld, recycle, invoiceRef } from "@/lib/agent.server";
 import { HACKED_PAYEE, type LlmScenario } from "@/lib/attacks";
 import { redeem } from "@/lib/datashop.server";
 import { clientIp, limited, overDaily } from "@/lib/ratelimit.server";
@@ -113,6 +113,9 @@ export async function POST(req: Request) {
   const d = net && twinSealOn(net.key);
   const agent = net && agentAccount(net);
   if (!net || !d || !agent) return fail("The demo agent isn't set up on this network.", 503);
+  // before any Claude call: a run whose payments can't be sent would spend the API budget for nothing
+  const noGas = await outOfGas(net, d, agent);
+  if (noGas) return fail(noGas, 503);
   const broke = overBudget();
   if (broke) return fail(broke, 503);
   if (overDaily("llm-runs", DAILY_RUNS)) return fail("The LLM agent reached its daily limit. Try the compromised-agent attacks.", 503);

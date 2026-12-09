@@ -215,7 +215,7 @@ On Aevum testnet: copy [`.env.example`](../.env.example) to `.env` with two TEST
 
 | Route | What it does |
 |---|---|
-| `GET /api/agent` | Whether the scripted agent is enabled, and its address |
+| `GET /api/agent` | Whether the scripted agent is enabled, its address, and the demo's health: gas left in the agent and shop wallets (as tries), the Grok gift budget, and when the demo mandate expires. Check it before a demo |
 | `POST /api/agent` `{chainId, attack}` | Runs one attack as the agent and returns each step's outcome and transaction |
 | `GET /api/agent/llm` | Whether the LLM mode is enabled |
 | `POST /api/agent/llm` `{chainId, scenario, injection}` | Runs Claude as the purchasing agent. `scenario` is `hacked` (the shop's pay-to address replaced) or `comment` (the visitor's text on the shop page). Returns the transcript |

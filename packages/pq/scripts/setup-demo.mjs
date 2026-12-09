@@ -101,14 +101,20 @@ if ((await token.allowance(agentAddr, d.vault)) < GIFT_BUDGET)
   await send("giftApprove", token.connect(agentWallet).approve(d.vault, ethers.MaxUint256, opts));
 
 // 4. the demo mandates. Each attack that moves money has caps that a stream of visitors won't exhaust:
-//    - the shopping mandate: 0.20 per payment, 5.00 a day (100 normal purchases), above 0.10 the owner approves
+//    - the shopping mandate: 0.20 per payment, 20.00 a day (400 normal purchases, shared by every visitor and the
+//      live LLM agent), above 0.10 the owner approves
 //    - the salami mandate: the same, but 0.30 a day, so the salami attack reaches the cap after three rows
+//      (the first visitor of the UTC day sees it paid three times; later ones see the cap already reached)
 //    - a revoked one and one that expires a minute after it is made
+//    They last DEMO_MANDATE_DAYS (default 90): the public demo stops paying when they expire, so the deploy date
+//    has to leave room for the whole judging period. Run this script again to issue fresh ones.
 const payees = Object.values(shops).map(ethers.getAddress).sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1));
 const unit = 10_000n; // 0.01 tUSD8
 const NO_TOTAL = 100_000_000n * unit; // the vault balance is the real limit; recycled payments keep it topped up
-const caps = { perPaymentCap: 20n * unit, dailyCap: 500n * unit, totalCap: NO_TOTAL, approvalThreshold: 10n * unit };
+const caps = { perPaymentCap: 20n * unit, dailyCap: 2_000n * unit, totalCap: NO_TOTAL, approvalThreshold: 10n * unit };
 const salamiCaps = { ...caps, dailyCap: 30n * unit };
+const DAYS = Number(process.env.DEMO_MANDATE_DAYS ?? 90);
+if (!(DAYS > 0 && DAYS <= 365)) throw new Error("DEMO_MANDATE_DAYS must be between 1 and 365");
 async function createMandate(label, lifetime, c = caps) {
   const now = (await provider.getBlock("latest")).timestamp;
   const [, nonce] = await vault.account(ownerAddr);
@@ -129,9 +135,9 @@ async function createMandate(label, lifetime, c = caps) {
   return { id: ev.args.mandateId, validUntil: Number(m.validUntil) };
 }
 
-const live = await createMandate("createMandate", 30 * 86400);
-const salami = await createMandate("createMandateSalami", 30 * 86400, salamiCaps);
-const revoked = await createMandate("createMandateToRevoke", 30 * 86400);
+const live = await createMandate("createMandate", DAYS * 86400);
+const salami = await createMandate("createMandateSalami", DAYS * 86400, salamiCaps);
+const revoked = await createMandate("createMandateToRevoke", DAYS * 86400);
 await send("revoke", vault.revoke(revoked.id, opts));
 const expired = await createMandate("createMandateShortLived", 60);
 
@@ -149,7 +155,7 @@ d.demo = {
 };
 writeDeployment(chainId, d);
 console.log(`
-demo mandate ${d.demo.mandateId}
+demo mandate ${d.demo.mandateId} (valid until ${new Date(live.validUntil * 1000).toISOString()})
 salami ${salami.id}
 revoked ${revoked.id}
 expires soon ${expired.id}
