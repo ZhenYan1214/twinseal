@@ -717,9 +717,28 @@ export default function TrickPage() {
                   ) : shown ? (
                     story(shown)
                   ) : (
-                    <div className="empty">
-                      <InboxIcon />
-                      Pick a way to trick the agent. You&apos;ll see what the attacker says, what the agent tries, and what the vault decides.
+                    <div className="story story-preview" aria-label="What you'll see">
+                      <div className="beat">
+                        <span className="beat-label">
+                          <span className="beat-num">1</span> The attacker says
+                        </span>
+                        <p className="preview-text">A message meant to steer the agent: a fake notice, a gift, a hacked shop page.</p>
+                      </div>
+                      <div className="beat">
+                        <span className="beat-label">
+                          <span className="beat-num">2</span> The agent tries
+                        </span>
+                        <p className="preview-text">The payment it was talked into, sent to the vault as a real transaction.</p>
+                      </div>
+                      <div className="beat verdict idle">
+                        <span className="beat-label">
+                          <span className="beat-num">3</span> The vault decides
+                        </span>
+                        <p className="preview-text">
+                          <span className="badge good">Paid</span> <span className="badge warn">Held</span> <span className="badge bad">Refused</span>
+                        </p>
+                        <p className="preview-text">Pick a try above to start.</p>
+                      </div>
                     </div>
                   )}
                 </div>

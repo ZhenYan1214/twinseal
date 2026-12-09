@@ -1,6 +1,7 @@
 "use client";
 
 import { txUrl } from "@aevum-kit/aevum";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { Hex } from "viem";
 import { useAccount, useConfig } from "wagmi";
@@ -15,6 +16,9 @@ import { short } from "@/lib/format";
 
 type Filter = "all" | "payments" | "refused" | "admin";
 
+/** Events shown at first; "Show more" adds two pages at a time. */
+const PAGE = 15;
+
 export default function AuditPage() {
   const { net } = useNetwork();
   const d = twinSealOn(net.key);
@@ -23,6 +27,7 @@ export default function AuditPage() {
   const log = useVaultLog();
   const [onlyMine, setOnlyMine] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
+  const [limit, setLimit] = useState(PAGE);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
 
@@ -224,9 +229,15 @@ export default function AuditPage() {
             {view.pending.length > 0 && <span className="badge warn">{view.pending.length}</span>}
           </div>
           {view.pending.length === 0 ? (
-            <div className="empty">
+            <div className="empty grow">
               <InboxIcon />
-              Nothing waiting for approval.
+              <span>
+                <b className="empty-title">Nothing waiting for approval</b>
+                Payments above a mandate&apos;s approval line stop here until the owner approves or rejects them.
+              </span>
+              <Link href="/" className="btn sm ghost">
+                Try one in the Playground
+              </Link>
             </div>
           ) : (
             view.pending.map((p) => (
@@ -333,7 +344,16 @@ export default function AuditPage() {
           <h2>Events</h2>
           <div className="seg" role="radiogroup" aria-label="Filter events">
             {(["all", "payments", "refused", "admin"] as const).map((f) => (
-              <button key={f} type="button" role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>
+              <button
+                key={f}
+                type="button"
+                role="radio"
+                aria-checked={filter === f}
+                onClick={() => {
+                  setFilter(f);
+                  setLimit(PAGE);
+                }}
+              >
                 {f === "all" ? "All" : f === "payments" ? "Payments" : f === "refused" ? "Refused" : "Owner actions"}
               </button>
             ))}
@@ -361,7 +381,7 @@ export default function AuditPage() {
                 </tr>
               </thead>
               <tbody>
-                {view.feed.map((l) => {
+                {view.feed.slice(0, limit).map((l) => {
                   const a = l.args as Record<string, unknown>;
                   let tone = "idle", name: string = l.eventName, detail = "", amount = "";
                   if (l.eventName === "Paid") (tone = "good"), (name = "Paid"), (detail = `to ${who(a.payee as string)}`), (amount = usd(a.amount as bigint));
@@ -398,8 +418,15 @@ export default function AuditPage() {
             </table>
           </div>
         )}
+        {view.feed.length > limit && (
+          <div className="more-row">
+            <button type="button" className="btn sm ghost" onClick={() => setLimit((n) => n + PAGE * 2)}>
+              Show more · {view.feed.length - limit} older
+            </button>
+          </div>
+        )}
         <div className="panel-foot">
-          Newest first{log.data ? ` · up to block ${log.data.head}` : ""}
+          Newest first · {Math.min(limit, view.feed.length)} of {view.feed.length}{log.data ? ` · up to block ${log.data.head}` : ""}
           {log.isFetching ? " · refreshing…" : ""}
         </div>
       </section>

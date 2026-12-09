@@ -1,5 +1,6 @@
 "use client";
 
+import { links } from "@aevum-kit/aevum";
 import { bytesToHex, hexToBytes, keygen, publicKeyToBlob65, sign } from "@twinseal/pq";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
@@ -449,7 +450,7 @@ export default function MandatePage() {
           <span className={`step-num ${stepCls(i)}`}>{done[i] ? <CheckIcon size={11} /> : i + 1}</span>
           <div className="wz-title">
             <h2>{title}</h2>
-            {open ? <p>{sub}</p> : done[i] && summary ? <p className="wz-summary">{summary}</p> : null}
+            {open ? <p>{sub}</p> : done[i] && summary ? <p className="wz-summary">{summary}</p> : <p className="wz-peek">{sub}</p>}
           </div>
           {!open && (
             <button type="button" className="wz-edit" onClick={() => setOpenStep(i)}>
@@ -476,7 +477,19 @@ export default function MandatePage() {
 
       {!onChain && (
         <div className="notice" style={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
-          <span>Connect a wallet on {net.chain.name} to set up your own mandate. The Playground needs no wallet.</span>
+          <span style={{ flex: "1 1 320px" }}>
+            Connect a wallet on {net.chain.name} to set up your own mandate. The Playground needs no wallet.
+            {net.key === "aevum" && (
+              <>
+                {" "}
+                Gas is paid in tQDAY, free from the{" "}
+                <a href={links.faucetWeb} target="_blank" rel="noreferrer">
+                  QDay faucet
+                </a>
+                ; the tUSD8 to deposit is minted for you.
+              </>
+            )}
+          </span>
           <ConnectButton label="Connect wallet" showBalance={false} chainStatus="none" />
         </div>
       )}

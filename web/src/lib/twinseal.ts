@@ -79,5 +79,7 @@ export const REASON_TEXT: Record<ReasonName, string> = {
 /** tUSD8 (6 decimals) for display: two decimals, or as many as it takes to show a small amount isn't zero. */
 export const usd = (units: bigint | string | number) => {
   const n = Number(units) / 1e6;
-  return n !== 0 && Math.abs(n) < 0.01 ? n.toFixed(6).replace(/0+$/, "") : n.toFixed(2);
+  if (n !== 0 && Math.abs(n) < 0.01) return n.toFixed(6).replace(/0+$/, "");
+  // for display only: thousands get separators (1,000,000.00)
+  return Math.abs(n) >= 1000 ? n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : n.toFixed(2);
 };
