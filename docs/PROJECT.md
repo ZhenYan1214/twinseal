@@ -263,6 +263,8 @@ AI agent（伺服器端 API route）           ──agentPay──▶  ⑤ 超�
 ### 還沒做
 
 - [ ] **部署到 Aevum 測試網**（卡在測試幣；部署後第一件事就是測後量子驗證和公鑰上傳會不會被 zkEVM 計數器擋下）
+  - 已修：Aevum 是 zkEVM（cdk-erigon），`EXTCODEHASH` 不是 keccak256，原本的驗證器部署會失敗（`BadHelper`）。改成建構時檢查 `keccak256(helper.code)`，見 `contracts/lib/ETHDILITHIUM/PORTING.md`
+  - 已用 `eth_call` 在 Aevum 上模擬：驗證器放得下（24,479 / 24,576）、上傳公鑰和驗簽都正確；只剩計數器要靠真的交易確認
 - [ ] 網站上線（Vercel 或常駐主機）
 - [ ] README 和 DETAILS 補上：線上網址、影片、合約地址、成功與被拒的交易 hash
 - [ ] 用 `SITE=<線上網址>` 重拍截圖

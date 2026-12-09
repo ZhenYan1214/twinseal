@@ -15,8 +15,15 @@ Aevum runs the Shanghai EVM, which has no `MCOPY`. Upstream compiles for Osaka.
 2. `src/ZKNOX_dilithium_utils.sol` (`slice`) and `src/ZKNOX_shake_fast.sol` (SHAKE256 last block):
    the two inline `mcopy` calls are replaced by a word-by-word copy loop plus a byte loop for the tail.
    The functions stay `pure`.
+3. `src/ZKNOX_dilithium65.sol`, the helper binding. Upstream compares `helper.codehash` (EXTCODEHASH) with a
+   keccak256 constant, in the constructor and on every `verify`. Aevum is a zkEVM (cdk-erigon, fork ID 12): it
+   hashes contract code with Poseidon, so EXTCODEHASH never equals the keccak256 of the code there, and the
+   verifier could not be deployed (`BadHelper`). Now the constructor checks `keccak256(helper.code)` against the
+   same constant (equal on every chain) and stores the helper's EXTCODEHASH as an immutable; `verify` compares
+   with that. Same binding, same runtime size. `test/dilithium65_helper.t.sol` covers it.
 
 Nothing else changed. The Keccak helper bytecode was scanned and contains no Cancun or Osaka opcodes.
+The other parameter sets (`ZKNOX_dilithium.sol`, ML-DSA-44) still use upstream's check; they aren't deployed.
 
 ## Results after the port (local Shanghai EVM)
 
@@ -24,7 +31,17 @@ Nothing else changed. The Keccak helper bytecode was scanned and contains no Can
 - `test/dilithium65_core_packed.t.sol`: 18/18 kernel, fuzz and boundary tests pass.
 - `test/dilithium65_vectors.t.sol`: the NIST ACVP sigVer vectors and KAT counts pass
   (run with `--gas-limit 18446744073709551615`; the suite's total gas is above forge's default limit).
+- `test/dilithium65_helper.t.sol`: the helper binding (wrong code, no code, code changed after deployment).
 - Verifier runtime size: 24,479 bytes (EIP-170 limit: 24,576).
+
+## Checked on Aevum testnet (simulated with `eth_call`, nothing deployed)
+
+- Aevum enforces the 24,576-byte limit exactly (24,577 bytes is refused); the verifier fits.
+- Deploying the helper and the verifier, `setKey` and `verify` all run on Aevum's EVM: a real signature returns
+  the selector, a tampered one `0xFFFFFFFF`. `setKey` uses 8.47M gas, `verify` 1.55M (the block limit is 30M).
+- Not checked: zkEVM counters (steps, Keccak, Poseidon) also cap a transaction, apart from gas, and the public
+  RPC's `zkevm_estimateCounters` fails. Only a real transaction shows whether `setKey` (two 20 KB SSTORE2
+  contracts) and a mandate with its `verify` fit.
 
 Removed from the copy to keep the repository small: `c-lowram/`, `c-ref/`, `dilizkium/`, `pythonref/`, `js/`
 (the ML-DSA-65 JavaScript signer files now live in `packages/pq/src/zknox/`). Tests that call the Python

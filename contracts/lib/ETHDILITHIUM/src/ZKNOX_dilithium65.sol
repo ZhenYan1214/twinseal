@@ -37,6 +37,12 @@ contract ZKNOX_dilithium65 is ISigVerifier {
     /// @notice the bound Keccak-f[1600] helper
     address public immutable f1600Helper;
 
+    /// @notice the helper's code hash as THIS chain reports it (EXTCODEHASH), read once in the constructor
+    ///         after the helper's code was checked against F1600_CODEHASH. On Ethereum the two are equal.
+    ///         zkEVM chains such as QDay Aevum (cdk-erigon) hash code with Poseidon, so EXTCODEHASH never
+    ///         equals a keccak256 constant there, and comparing them would refuse every helper.
+    bytes32 internal immutable helperCodehash;
+
     /// @notice size of each half of the expanded key blob (fixed shape, see readPubKeyPacked65)
     uint256 internal constant HALF_BYTES = 20160;
 
@@ -46,8 +52,10 @@ contract ZKNOX_dilithium65 is ISigVerifier {
     error BadKeyLength();
 
     constructor(address helper) {
-        if (helper.codehash != F1600_CODEHASH) revert BadHelper();
+        // keccak256 over the code itself: the same on every chain, unlike EXTCODEHASH
+        if (keccak256(helper.code) != F1600_CODEHASH) revert BadHelper();
         f1600Helper = helper;
+        helperCodehash = helper.codehash;
     }
 
     /**
@@ -86,7 +94,7 @@ contract ZKNOX_dilithium65 is ISigVerifier {
         returns (bool)
     {
         if (signature.length != 3309) revert InvalidSignatureLength();
-        if (f1600Helper.codehash != F1600_CODEHASH) revert BadHelper();
+        if (f1600Helper.codehash != helperCodehash) revert BadHelper();
 
         PubKey memory publicKey = _readPubKey(pk);
 
@@ -108,7 +116,7 @@ contract ZKNOX_dilithium65 is ISigVerifier {
         if (signature.length != 3309) {
             return 0xFFFFFFFF;
         }
-        if (f1600Helper.codehash != F1600_CODEHASH) revert BadHelper();
+        if (f1600Helper.codehash != helperCodehash) revert BadHelper();
 
         PubKey memory publicKey = _readPubKey(pk);
 
