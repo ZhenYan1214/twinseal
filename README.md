@@ -75,6 +75,8 @@ Claude ignored every injected comment, but trusted a hacked shop page every time
 | [`@twinseal/pq`](packages/pq) | Browser, Node | ML-DSA-65 signing, shared by the owner's page and the scripts |
 | [`web`](web) | Next.js | Playground, Your mandate, Audit log, the scripted and Claude agents, and DataShop (a paid `402` API) |
 
+**A mandate is a scoped session key.** Aevum has no bundler or paymaster yet, so the agent primitives live in one contract: the agent keeps its own key, and the mandate scopes it to listed payees, **spend caps** per payment, per day and in total, an approval line and an **expiry**, with instant revoke. Granting one follows QDay's hybrid rule, ECDSA **and** ML-DSA-65. Each Aevum technology we use, and what we left out (ERC-4337 accounts, ERC-8004 identity) and why: [platform integration](docs/DETAILS.md#platform-integration).
+
 ## Security model
 
 | Action | Who | Signatures |
@@ -112,6 +114,15 @@ make dev            # http://localhost:3000
 
 `make e2e` runs the whole owner flow with real ML-DSA-65 signatures and prints the gas of each step. To deploy to Aevum, fill in [`.env.example`](.env.example) with two **test** wallets and run `make deploy-aevum`.
 
+| Variable | File | For |
+|---|---|---|
+| `DEPLOYER_PRIVATE_KEY`, `AGENT_PRIVATE_KEY` | `.env` | Deploying to Aevum. **Test wallets only**; local chains use anvil's keys |
+| `NEXT_PUBLIC_NETWORKS`, `NEXT_PUBLIC_TWINSEAL_AEVUM` | `web/.env.local` | Which network the site offers, and its contract addresses. Public; written by `web-env` |
+| `AGENT_PRIVATE_KEY`, `TWINSEAL_SHOP_KEYS_AEVUM` | `web/.env.local` | The demo agent and the demo shops' recycling. Server only; written by `web-env` |
+| `ANTHROPIC_API_KEY` | `web/.env.local` | Live Claude (optional). Set a spend limit on its workspace too |
+
+Every variable, with defaults: [configuration](docs/DETAILS.md#configuration).
+
 ## Limits
 
 - **It checks where money goes and how much, not whether a purchase is wise.** A wrong order from a listed shop, inside the caps, goes through. Keep caps small and the approval line low.
@@ -123,6 +134,12 @@ The rest, with gas figures and the API, is in the [full write-up](docs/DETAILS.m
 ## How it compares
 
 Caps, allowlists, expiry and revoke already exist in [Base Spend Permissions](https://docs.base.org/base-account/reference/onchain-contracts/spend-permissions), the [Safe Allowance Module](https://docs.safe.global/home/ai-agent-quickstarts/agent-with-spending-limit), [MetaMask ERC-7715](https://docs.metamask.io/smart-accounts-kit/concepts/advanced-permissions/), and policy engines such as [Circle](https://developers.circle.com/agent-stack/agent-wallets/wallet-operations/custom-policies) and [Turnkey](https://docs.turnkey.com/features/policies/delegated-access/agentic-wallets). TwinSeal adds two things: ML-DSA-65 checked by a contract on a chain without a post-quantum precompile, and refusals kept on chain instead of reverted.
+
+## Where it goes
+
+- **Who pays:** wallets and agent platforms on QDay that want to tell their users "the agent can't spend more than you allowed". The contract stays open source; they pay for the service around it (approval alerts, the audit dashboard, integration support), priced per active mandate.
+- **How it spreads:** an SDK for agent frameworks (one call to ask for a mandate, one to pay through it), and QDay's x402 facilitator, so any x402 shop takes mandate payments without changes.
+- **To mainnet** (QDay launches in February): measure zkEVM limits on testnet, an independent audit of the vault and the verifier port, alerts for held payments, guardian recovery with a time lock, then deploy through QDay's mainnet builder program. Details: [utility and business model](docs/DETAILS.md#real-world-utility).
 
 ## Credits
 

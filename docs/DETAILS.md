@@ -25,10 +25,12 @@ We ran Claude (Opus 5.5) as the purchasing agent 20 times, on a local chain. It 
 - [Innovation](#innovation)
 - [Safety and controls](#safety-and-controls)
 - [Technical quality](#technical-quality)
+- [Platform integration](#platform-integration)
 - [User experience](#user-experience)
 - [Real-world utility](#real-world-utility)
 - [Demo](#demo)
 - [Run it yourself](#run-it-yourself)
+- [Configuration](#configuration)
 - [API](#api)
 - [Assumptions and limitations](#assumptions-and-limitations)
 - [Roadmap](#roadmap)
@@ -141,7 +143,7 @@ The demo's buttons (one control case and ten attacks), and what the vault did wi
 - **On-chain ML-DSA-65:** I ported ZKNox's verifier to Aevum's Shanghai EVM: Aevum has no `MCOPY`, so I replaced it with copy loops. It still passes the NIST test vectors. Details in [`contracts/lib/ETHDILITHIUM/PORTING.md`](../contracts/lib/ETHDILITHIUM/PORTING.md).
 - **Signing in the browser and in Node:** [`packages/pq`](../packages/pq) wraps the ML-DSA-65 signer. The same code signs in the scripts and in the owner's browser.
 - **EIP-712 mandates:** the wallet signs typed data, and the mandate's id is its EIP-712 digest. The post-quantum key signs the same digest.
-- **Aevum specifics handled:** legacy (type 0) transactions, reading events in 1,000-block chunks, the real tUSD8 (6 decimals).
+- **Aevum specifics handled:** legacy (type 0) transactions, reading events in 1,000-block chunks, the real tUSD8 (6 decimals). Aevum is a zkEVM (cdk-erigon) whose `EXTCODEHASH` is a Poseidon hash, not keccak256; the upstream verifier could not deploy there, so it now checks its Keccak helper by the keccak256 of the code itself. A simulated deploy, key upload and verification on Aevum all pass ([PORTING.md](../contracts/lib/ETHDILITHIUM/PORTING.md)).
 - **Failure handling:** the agent API simulates every call before sending it and reports reverts by their error name. Rate limits per IP and per day (per server instance) slow down anyone trying to drain the public demo's gas wallet; sends retry when two instances pick the same nonce.
 
 Gas, measured on a local Shanghai EVM with `make e2e`:
@@ -152,6 +154,22 @@ Gas, measured on a local Shanghai EVM with `make e2e`:
 | Refused | about 32,000–42,000 |
 | Verify one ML-DSA-65 signature | about 1,560,000 |
 | Upload a post-quantum public key (once per owner) | about 8,870,000 |
+
+---
+
+## Platform integration
+
+| Aevum / QDay technology | How TwinSeal uses it | Where |
+|---|---|---|
+| Hybrid signatures (ECDSA + ML-DSA-65) | Every grant of power (a mandate, a withdrawal, a new post-quantum key) needs both. The ML-DSA-65 signature is checked by a Solidity contract; Aevum has no post-quantum precompile | `createMandate`, `withdraw`, `setPqKey`; [verifier port](../contracts/lib/ETHDILITHIUM/PORTING.md) |
+| Spending limits and scoped session keys | The mandate: the agent's own key, limited to listed payees, three caps, an approval line and an expiry; `revoke` and `revokeAll` end it in one transaction | [`TwinSealVault.sol`](../contracts/src/TwinSealVault.sol) |
+| tUSD8 | The vault holds and pays the real tUSD8 (`0x4565…3483`, 6 decimals). MockUSD8 only on a local chain | [`deploy.mjs`](../packages/pq/scripts/deploy.mjs) |
+| Aevum's EVM (Shanghai, zkEVM) | No `MCOPY` in the verifier; its helper is checked by keccak256 of its code, since `EXTCODEHASH` is Poseidon here; the 24,576-byte code limit (the verifier is 24,479) | [PORTING.md](../contracts/lib/ETHDILITHIUM/PORTING.md) |
+| Legacy transactions, 1,000-block log limit | Every server send is type 0; the event log is read in 1,000-block steps and cached on the server | `web/src/lib/agent.server.ts`, `vaultLog.server.ts` |
+| x402-style paid APIs | DataShop answers `402 Payment Required` and serves the data once the vault's `Paid` event carries its invoice | `web/src/app/api/datashop` |
+| Smart accounts (ERC-4337) | Not used: Aevum has no bundler or paymaster yet. The vault holds the funds and enforces the rules instead | |
+| Identity (ERC-8004) | Not used: QDay's registry isn't open in this challenge. Roadmap: name a mandate's agent by its 8004 identity | |
+| Explorer verification | Not available on Aevum yet; the source is in this repository at the deployed commit | |
 
 ---
 
@@ -171,6 +189,9 @@ Gas, measured on a local Shanghai EVM with `make e2e`:
 - **The payee list comes from the owner, never from a page the agent reads.** That's why a hacked shop page can change what the agent tries to pay but not where money can go.
 - **Who would pay:** wallet and agent-platform teams, who need to tell their users "the agent can't spend more than you allowed". A mandate is a product feature they can ship without building the contract themselves.
 - **Merchants** need nothing new: they receive tUSD8 from the vault like any other transfer, with a `ref` they can match to the order.
+- **Business model:** the contract stays open source, so anyone can check what limits their agent. Revenue comes from the service around it, sold to wallets and agent platforms: alerts and one-tap approval for held payments, the audit dashboard across a user's agents, and integration support, priced per active mandate. End users and merchants pay nothing extra.
+- **Distribution:** an SDK for agent frameworks (ask for a mandate, pay through it, read the outcome), QDay's x402 facilitator so any x402 shop is a payee, and wallets that show a mandate screen where they now show "approve unlimited".
+- **Path to mainnet** (QDay launches in February): measure zkEVM limits with real testnet transactions; an independent audit of the vault and the verifier port; held-payment alerts; guardian recovery with a time lock; then a mainnet deploy through QDay's mainnet builder program.
 - **The demo's DataShop** shows the pattern for paid APIs: it answers `402 Payment Required`, and serves the data once the vault's `Paid` event is on chain, once per payment and once per invoice. The demo keeps that record in memory, per server instance; a real shop keeps it in its database.
 
 ---
@@ -211,6 +232,37 @@ On Aevum testnet: copy [`.env.example`](../.env.example) to `.env` with two TEST
 
 ---
 
+## Configuration
+
+Root `.env` (deploy scripts; never committed):
+
+| Variable | Default | What it does |
+|---|---|---|
+| `RPC_URL` | `http://127.0.0.1:8545` | The chain the scripts deploy to (`make deploy-aevum` passes `https://rpc-test.qday.info`) |
+| `DEPLOYER_PRIVATE_KEY` | required on Aevum | Deploys the contracts and, unless `DEMO_OWNER_PRIVATE_KEY` is set, owns the demo vault. Test wallet only; local chains always use anvil's keys |
+| `AGENT_PRIVATE_KEY` | required on Aevum | The demo agent. Test wallet only |
+| `DEMO_OWNER_PRIVATE_KEY` | the deployer | A separate owner for the demo vault |
+| `DEMO_MANDATE_DAYS` | `90` | How long the demo mandates last |
+| `DEMO_DEPOSIT` | 1.50 tUSD8 (10.00 locally) | What the owner deposits, in units of 0.000001 |
+
+`web/.env.local` (the site; never committed):
+
+| Variable | Default | What it does |
+|---|---|---|
+| `NEXT_PUBLIC_NETWORKS` | `aevum` | Networks the site offers, comma-separated; the first is the default |
+| `NEXT_PUBLIC_TWINSEAL_AEVUM`, `_LOCAL` | written by `web-env` | Vault, verifier, token and demo addresses per network (public) |
+| `NEXT_PUBLIC_WC_PROJECT_ID` | none | Enables WalletConnect |
+| `NEXT_PUBLIC_REPO_URL` | this repository | Where the "Source" links point |
+| `AGENT_PRIVATE_KEY` | copied from `.env` | The scripted agent's key. Server only |
+| `TWINSEAL_SHOP_KEYS_AEVUM` | written by `web-env` | The demo shops' throwaway keys, used only to recycle their earnings into the vault. Server only |
+| `TWINSEAL_RECYCLE_BELOW` | 1.00 tUSD8 | Recycle when the vault balance falls below this |
+| `ANTHROPIC_API_KEY` | none | Enables Live Claude. Set a spend limit on its workspace in the Anthropic Console |
+| `LLM_BUDGET_USD`, `LLM_DAILY_BUDGET_USD` | `40`, `5` | Soft spending caps for Live Claude, per server instance |
+| `LLM_DAILY_RUN_LIMIT`, `AGENT_DAILY_RUN_LIMIT` | `30`, `300` | Runs per day, per server instance |
+| `TRUSTED_IP_HEADER` | last `X-Forwarded-For` entry | The header your host sets with the client IP (Vercel: `x-vercel-forwarded-for`) |
+
+---
+
 ## API
 
 | Route | What it does |
@@ -223,6 +275,29 @@ On Aevum testnet: copy [`.env.example`](../.env.example) to `.env` with two TEST
 | `GET /api/datashop?tx=0x…&invoice=DS-…` | Checks the `Paid` event in that transaction (for that invoice) and serves the data, once |
 
 Contract functions: `createMandate`, `agentPay`, `preview`, `previewRef`, `refState`, `approve`, `reject`, `cancel`, `expire`, `revoke`, `revokeAll`, `deposit`, `withdraw`, `setPqKey`, and the digest helpers `mandateDigest`, `withdrawDigest`, `setPqKeyDigest`.
+
+An agent paying through the vault (viem), and reading what happened. The transaction succeeds even when the vault says no, so check the event:
+
+```ts
+import { keccak256, parseEventLogs, parseUnits, toHex } from "viem";
+import { twinSealVaultAbi } from "./twinsealAbi"; // web/src/lib/twinsealAbi.ts
+
+const ref = keccak256(toHex("invoice:DS-1234")); // the bill being paid; a second payment of it is refused
+const hash = await agentWallet.writeContract({
+  address: VAULT,
+  abi: twinSealVaultAbi,
+  functionName: "agentPay",
+  args: [MANDATE_ID, DATASHOP, parseUnits("0.05", 6), ref],
+  type: "legacy", // Aevum takes legacy transactions
+});
+const receipt = await publicClient.waitForTransactionReceipt({ hash });
+const [outcome] = parseEventLogs({ abi: twinSealVaultAbi, logs: receipt.logs, eventName: ["Paid", "ApprovalRequested", "Refused"] });
+if (outcome?.eventName === "Refused") throw new Error(`refused, reason ${outcome.args.reason}`);
+if (outcome?.eventName === "ApprovalRequested") console.log(`held for the owner: request ${outcome.args.requestId}`);
+// only a Paid event means money moved
+```
+
+Before paying, `previewRef(mandateId, payee, amount, ref)` returns the reason the vault would give, without a transaction.
 
 ---
 
@@ -239,6 +314,7 @@ Contract functions: `createMandate`, `agentPay`, `preview`, `previewRef`, `refSt
 - **The refusal counters count requests, retries included**, not separate attackers or separate amounts of money saved.
 - **The public demo's limits are per server instance.** Rate limits, the LLM budget and DataShop's records live in memory, so on a serverless host they reset when an instance starts. The Anthropic key's own spend limit is the hard cap.
 - **Explorer verification on Aevum doesn't work right now**, so the contracts aren't verified there. The source is in this repository at the deployed commit.
+- **zkEVM limits are measured only by a real transaction.** Besides gas, Aevum caps the work in one transaction (zkEVM counters), and its public RPC can't estimate them. Uploading a post-quantum key (two 20 KB data contracts) is the step closest to those limits.
 - **One token per vault** (tUSD8).
 - **The refusal log only covers attempts made through the vault.** Someone with the agent's key can't move vault funds, but they can send other transactions that the vault never sees. They can also fill the log with refusals, paying gas for each one.
 - **The LLM numbers are small.** 20 runs with one model; they agree with larger studies such as [AgentDojo](https://arxiv.org/abs/2406.13352), but they are a demonstration, not a benchmark.
