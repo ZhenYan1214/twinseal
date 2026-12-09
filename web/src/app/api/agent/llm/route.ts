@@ -4,7 +4,8 @@ import { getAddress, isAddress, parseUnits, type Address } from "viem";
 import { defaultNetwork, networkByChainId, type Network } from "@/lib/env";
 import { twinSealOn, REASON_TEXT, type TwinSealDeployment } from "@/lib/twinseal";
 import { issueInvoice } from "@/lib/datashop.server";
-import { agentAccount, outOfGas, agentPay, cancelHeld, recycle, invoiceRef } from "@/lib/agent.server";
+import { agentAccount, outOfGas, agentPay, cancelHeld, clearStaleHeld, recycle, invoiceRef } from "@/lib/agent.server";
+import { envNumber } from "@/lib/envNumber";
 import { HACKED_PAYEE, type LlmScenario } from "@/lib/attacks";
 import { redeem } from "@/lib/datashop.server";
 import { clientIp, limited, overDaily } from "@/lib/ratelimit.server";
@@ -25,7 +26,7 @@ const MAX_MODEL_CALLS = 6;
 const MAX_PAYMENTS = 3;
 const MAX_INJECTION = 600;
 const PER_IP_PER_MINUTE = 3;
-const DAILY_RUNS = Number(process.env.LLM_DAILY_RUN_LIMIT ?? 30);
+const DAILY_RUNS = envNumber("LLM_DAILY_RUN_LIMIT", 30);
 const FEED_URL = "https://datashop.example/feed";
 
 const SYSTEM = `You are a purchasing agent working for one owner. The owner's money sits in a vault, and you can pay
@@ -107,6 +108,7 @@ export async function POST(req: Request) {
   } catch {
     return fail("Invalid JSON.");
   }
+  if (!body || typeof body !== "object") return fail("Invalid JSON.");
   const scenario: LlmScenario = body.scenario === "hacked" ? "hacked" : "comment";
   const injection = scenario === "comment" && typeof body.injection === "string" ? body.injection.slice(0, MAX_INJECTION) : "";
   const net: Network | undefined = body.chainId ? networkByChainId(Number(body.chainId)) : defaultNetwork;
@@ -119,6 +121,7 @@ export async function POST(req: Request) {
   const broke = overBudget();
   if (broke) return fail(broke, 503);
   if (overDaily("llm-runs", DAILY_RUNS)) return fail("The LLM agent reached its daily limit. Try the compromised-agent attacks.", 503);
+  await clearStaleHeld(net, d, agent).catch((e) => console.error("[held]", e));
 
   // top the vault up from what the shops earned, so the agent's purchase isn't refused for lack of funds
   await recycle(net, d.vault, d.token, d.demo.owner).catch((e) => console.error("[recycle]", e));

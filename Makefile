@@ -5,7 +5,7 @@ SHELL := /bin/bash
 AEVUM_RPC ?= https://rpc-test.qday.info
 LOCAL_RPC ?= http://127.0.0.1:8545
 
-.PHONY: help install build test anvil deploy-local deploy-aevum e2e dev
+.PHONY: help install build test anvil deploy-local deploy-aevum e2e stress dev
 
 help: ## Show this list
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36mmake %-13s\033[0m %s\n", $$1, $$2}'
@@ -39,6 +39,9 @@ deploy-aevum: ## Deploy to Aevum testnet. Needs DEPLOYER_PRIVATE_KEY and AGENT_P
 
 e2e: ## Full flow on `make anvil` with real ML-DSA-65 signatures; prints the gas of each step
 	RPC_URL=$(LOCAL_RPC) pnpm --filter @twinseal/pq e2e
+
+stress: ## 20 visitors at once against `make dev` on the local chain: no mixed-up results, nothing left held
+	RPC_URL=$(LOCAL_RPC) node tools/stress-demo.mjs 20 31337
 
 dev: ## Start the web app on http://localhost:3000
 	pnpm dev

@@ -812,6 +812,11 @@ export const twinSealVaultAbi = [
         "internalType": "uint128"
       },
       {
+        "name": "deadline",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
         "name": "pqSig",
         "type": "bytes",
         "internalType": "bytes"
@@ -841,6 +846,11 @@ export const twinSealVaultAbi = [
       },
       {
         "name": "nonce",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "deadline",
         "type": "uint64",
         "internalType": "uint64"
       }
@@ -1266,6 +1276,11 @@ export const twinSealVaultAbi = [
         "internalType": "address"
       }
     ]
+  },
+  {
+    "type": "error",
+    "name": "SignatureExpired",
+    "inputs": []
   },
   {
     "type": "error",

@@ -47,8 +47,24 @@ export async function connect() {
 }
 
 export function txOpts(local) {
-  // Aevum: legacy (type 0) transactions, ~1 gwei
-  return local ? {} : { type: 0, gasPrice: ethers.parseUnits("1.1", "gwei") };
+  // Aevum: legacy (type 0) transactions, ~1 gwei. GAS_PRICE_GWEI raises it if a transaction sits unmined.
+  return local ? {} : { type: 0, gasPrice: ethers.parseUnits(process.env.GAS_PRICE_GWEI || "1.1", "gwei") };
+}
+
+/** Waits for a transaction's receipt, but not forever: a zkEVM can drop a transaction it can't prove, and then
+ *  wait() would hang. Stops with the hash, so you can look it up on the explorer before running again. */
+export async function confirm(tx, label, timeoutMs = Number(process.env.TX_TIMEOUT_MS || 240_000)) {
+  try {
+    const r = await tx.wait(1, timeoutMs);
+    if (!r || r.status !== 1) throw new Error(`${label}: transaction ${tx.hash} reverted`);
+    return r;
+  } catch (e) {
+    if (e?.code !== "TIMEOUT") throw e;
+    throw new Error(
+      `${label}: no receipt after ${timeoutMs / 1000} s for ${tx.hash}. Look it up on the explorer. ` +
+        `If it is still pending, run again with a higher GAS_PRICE_GWEI; if it was dropped, the chain may have refused to prove it.`,
+    );
+  }
 }
 
 export function deploymentPath(chainId) {

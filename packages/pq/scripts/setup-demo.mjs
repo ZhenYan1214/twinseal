@@ -11,7 +11,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ethers } from "ethers";
 import { keygen, sign, verify, publicKeyToBlob65, bytesToHex, hexToBytes } from "../src/index.js";
-import { ANVIL_KEYS, artifact, connect, txOpts, readDeployment, writeDeployment, deploymentsDir, explorerTx } from "./lib.mjs";
+import { ANVIL_KEYS, artifact, connect, txOpts, confirm, readDeployment, writeDeployment, deploymentsDir, explorerTx } from "./lib.mjs";
 
 const { provider, chainId, local, deployerKey, wallet, key } = await connect();
 const opts = txOpts(local);
@@ -54,7 +54,7 @@ const token = new ethers.Contract(d.token, ERC20, owner);
 const agentKey = key("AGENT_PRIVATE_KEY", ANVIL_KEYS[2]);
 d.txs = d.txs ?? {};
 async function send(label, p) {
-  const r = await (await p).wait();
+  const r = await confirm(await p, label);
   d.txs[label] = r.hash;
   console.log(`${label}: gas ${r.gasUsed}  ${explorerTx(chainId, r.hash)}`);
   return r;
@@ -93,8 +93,8 @@ await send("deposit", vault.deposit(ownerAddr, DEPOSIT, opts));
 const gasTo = async (label, to, want) => {
   if ((await provider.getBalance(to)) < want / 2n) await send(label, owner.sendTransaction({ to, value: want, ...opts }));
 };
-for (const [name, addr] of Object.entries(shops)) await gasTo(`gas${name}`, addr, ethers.parseEther(local ? "1" : "0.003"));
-await gasTo("gasAgent", agentAddr, ethers.parseEther(local ? "1" : "0.03"));
+for (const [name, addr] of Object.entries(shops)) await gasTo(`gas${name}`, addr, ethers.parseEther(local ? "1" : "0.02"));
+await gasTo("gasAgent", agentAddr, ethers.parseEther(local ? "1" : "0.2"));
 const agentWallet = wallet(agentKey);
 if ((await token.balanceOf(agentAddr)) < GIFT_BUDGET) await send("giftBudget", token.transfer(agentAddr, GIFT_BUDGET, opts));
 if ((await token.allowance(agentAddr, d.vault)) < GIFT_BUDGET)

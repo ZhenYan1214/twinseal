@@ -3,7 +3,7 @@
 import { bytesToHex, hexToBytes, keygen, publicKeyToBlob65, sign } from "@twinseal/pq";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
-import { encodePacked, erc20Abi, getAddress, isAddress, keccak256, parseEventLogs, parseUnits, toBytes, toFunctionSelector, type Address, type Hex } from "viem";
+import { encodePacked, erc20Abi, getAddress, hashTypedData, isAddress, keccak256, parseEventLogs, parseUnits, toBytes, toFunctionSelector, type Address, type Hex } from "viem";
 import { useAccount, useConfig } from "wagmi";
 import { readContract, signTypedData, simulateContract, waitForTransactionReceipt, writeContract } from "wagmi/actions";
 import { explain } from "@/lib/errors";
@@ -47,7 +47,7 @@ const MANDATE_TYPES = {
   Mandate: [
     { name: "owner", type: "address" },
     { name: "agent", type: "address" },
-    { name: "payeesHash", type: "bytes32" },
+    { name: "payees", type: "address[]" },
     { name: "perPaymentCap", type: "uint128" },
     { name: "dailyCap", type: "uint128" },
     { name: "totalCap", type: "uint128" },
@@ -56,11 +56,38 @@ const MANDATE_TYPES = {
     { name: "nonce", type: "uint64" },
   ],
 } as const;
+const WITHDRAW_TYPES = {
+  Withdraw: [
+    { name: "owner", type: "address" },
+    { name: "to", type: "address" },
+    { name: "amount", type: "uint128" },
+    { name: "nonce", type: "uint64" },
+    { name: "deadline", type: "uint64" },
+  ],
+} as const;
+const SET_PQ_KEY_TYPES = {
+  SetPqKey: [
+    { name: "owner", type: "address" },
+    { name: "keyHash", type: "bytes32" },
+    { name: "nonce", type: "uint64" },
+  ],
+} as const;
+
+/**
+ * The post-quantum key signs a digest this page computes itself. The vault's own digest is read too and must match:
+ * a node that answered with a different digest (say, a withdrawal to someone else) would otherwise get it signed.
+ */
+async function checkedDigest(local: Hex, fromVault: Promise<Hex>): Promise<Hex> {
+  if ((await fromVault).toLowerCase() !== local.toLowerCase())
+    throw new Error("The vault's digest doesn't match the one computed in this browser, so nothing was signed. The network node may be faulty or tampered with.");
+  return local;
+}
 
 export default function MandatePage() {
   const { net } = useNetwork();
   const d = twinSealOn(net.key);
   const config = useConfig();
+  const domainOf = () => ({ name: "TwinSealVault", version: "1", chainId: net.chain.id, verifyingContract: d!.vault }) as const;
   const { address, isConnected, chainId } = useAccount();
   const onChain = isConnected && chainId === net.chain.id;
   const [busy, setBusy] = useState<string | null>(null);
@@ -195,13 +222,10 @@ export default function MandatePage() {
       localStorage.setItem(`${name}:pending`, JSON.stringify(key));
       setBusy("Registering it with a proof of possession");
       const [, nonce] = await readContract(config, { address: d.vault, abi: twinSealVaultAbi, functionName: "account", args: [address!], chainId: net.chain.id });
-      const digest = await readContract(config, {
-        address: d.vault,
-        abi: twinSealVaultAbi,
-        functionName: "setPqKeyDigest",
-        args: [address!, keccak256(pointers), nonce],
-        chainId: net.chain.id,
-      });
+      const digest = await checkedDigest(
+        hashTypedData({ domain: domainOf(), types: SET_PQ_KEY_TYPES, primaryType: "SetPqKey", message: { owner: address!, keyHash: keccak256(pointers), nonce } }),
+        readContract(config, { address: d.vault, abi: twinSealVaultAbi, functionName: "setPqKeyDigest", args: [address!, keccak256(pointers), nonce], chainId: net.chain.id }),
+      );
       const sig = bytesToHex(sign(toBytes(digest), hexToBytes(key.secretKey)));
       await tx(await writeContract(config, { address: d.vault, abi: twinSealVaultAbi, functionName: "setPqKey", args: [pointers, sig, "0x"], chainId: net.chain.id, type: "legacy" }));
       localStorage.setItem(name, JSON.stringify(key));
@@ -316,14 +340,14 @@ export default function MandatePage() {
         nonce,
       };
       setBusy("Sign the mandate in your wallet (ECDSA)");
-      const ecdsaSig = await signTypedData(config, {
-        domain: { name: "TwinSealVault", version: "1", chainId: net.chain.id, verifyingContract: d.vault },
-        types: MANDATE_TYPES,
-        primaryType: "Mandate",
-        message: m,
-      });
+      const { payeesHash: _, ...fields } = m;
+      const typed = { domain: domainOf(), types: MANDATE_TYPES, primaryType: "Mandate", message: { ...fields, payees } } as const;
+      const ecdsaSig = await signTypedData(config, typed);
       setBusy("Signing with ML-DSA-65 in this browser");
-      const digest = await readContract(config, { address: d.vault, abi: twinSealVaultAbi, functionName: "mandateDigest", args: [m], chainId: net.chain.id });
+      const digest = await checkedDigest(
+        hashTypedData(typed),
+        readContract(config, { address: d.vault, abi: twinSealVaultAbi, functionName: "mandateDigest", args: [m], chainId: net.chain.id }),
+      );
       const pqSig = bytesToHex(sign(toBytes(digest), hexToBytes(pq.secretKey)));
       setBusy("Submitting the mandate (the vault checks both signatures)");
       const r = await tx(
@@ -339,9 +363,14 @@ export default function MandatePage() {
     step("Withdraw", async () => {
       if (!pq) throw new Error("This browser doesn't hold your post-quantum key.");
       const [balance, , withdrawNonce] = await readContract(config, { address: d.vault, abi: twinSealVaultAbi, functionName: "account", args: [address!], chainId: net.chain.id });
-      const digest = await readContract(config, { address: d.vault, abi: twinSealVaultAbi, functionName: "withdrawDigest", args: [address!, address!, balance, withdrawNonce], chainId: net.chain.id });
+      // the signature stops working after 30 minutes if it is never used
+      const deadline = BigInt(Math.floor(Date.now() / 1000) + 30 * 60);
+      const digest = await checkedDigest(
+        hashTypedData({ domain: domainOf(), types: WITHDRAW_TYPES, primaryType: "Withdraw", message: { owner: address!, to: address!, amount: balance, nonce: withdrawNonce, deadline } }),
+        readContract(config, { address: d.vault, abi: twinSealVaultAbi, functionName: "withdrawDigest", args: [address!, address!, balance, withdrawNonce, deadline], chainId: net.chain.id }),
+      );
       const sig = bytesToHex(sign(toBytes(digest), hexToBytes(pq.secretKey)));
-      await tx(await writeContract(config, { address: d.vault, abi: twinSealVaultAbi, functionName: "withdraw", args: [address!, balance, sig], chainId: net.chain.id, type: "legacy" }));
+      await tx(await writeContract(config, { address: d.vault, abi: twinSealVaultAbi, functionName: "withdraw", args: [address!, balance, deadline, sig], chainId: net.chain.id, type: "legacy" }));
       return `Withdrew ${usd(balance)} tUSD8 to your wallet.`;
     });
 

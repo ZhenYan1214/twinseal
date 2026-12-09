@@ -81,6 +81,45 @@ export default function DocsPage() {
               <li>And nobody but the owner can give the agent more power, not even by sending it something.</li>
             </ul>
             <p>TwinSeal assumes the worst case: the agent&apos;s key is stolen, or the agent itself turns hostile. The rules still hold.</p>
+            <p>Mistakes cost as much as attacks. What a mandate would have done in the cases so far:</p>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Incident</th>
+                    <th>What happened</th>
+                    <th>With a mandate</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Grok and Bankr, May 2026</td>
+                    <td>A gifted NFT raised the agent&apos;s limits; a post sent about $150–200k to the attacker</td>
+                    <td>Refused: not a listed payee. Gifts grant nothing</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      Lobstar Wilde, Feb 2026 (
+                      <a href="https://cointelegraph.com/news/openai-employee-s-ai-agent-accidentally-sent-442k-to-beggar" target="_blank" rel="noreferrer">
+                        Cointelegraph
+                      </a>
+                      )
+                    </td>
+                    <td>An agent sent a stranger 1,000× what it meant to, about $250–442k</td>
+                    <td>Refused: not a listed payee. The per-payment cap stops a 1,000× slip</td>
+                  </tr>
+                  <tr>
+                    <td>A stolen agent key</td>
+                    <td>Whoever has it spends like the agent</td>
+                    <td>Listed payees only, inside the caps, until revoked</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              What a mandate wouldn&apos;t change: a bad purchase from a listed payee inside the caps. That&apos;s why it suits agents that pay known
+              vendors, with small caps.
+            </p>
             <div className="callout">
               <p>
                 We ran Claude (Opus 5.5) as the purchasing agent 20 times, on a local chain. It ignored every injected comment (0 of 10), but when the shop&apos;s own page was
@@ -144,7 +183,7 @@ export default function DocsPage() {
               </li>
             </ol>
             <p>
-              Refused payments don&apos;t revert on purpose. A reverted transaction keeps no record of what was refused and why, while a
+              Refused payments don&apos;t revert on purpose. A reverted transaction keeps no event saying what was refused and why, while a
               refusal here is an event with its reason, evidence of every blocked attempt. The <a href="/audit">Audit log</a> reads them back.
             </p>
             <div className="callout">
@@ -186,8 +225,8 @@ export default function DocsPage() {
           <section id="reasons">
             <h2>Refusal reasons</h2>
             <p>
-              Each <code>Refused</code> event carries one of these. <code>preview(mandateId, payee, amount)</code> returns the same reason
-              without sending anything.
+              Each <code>Refused</code> event carries one of these. <code>previewRef(mandateId, payee, amount, ref)</code> returns the same reason
+              without sending anything, except <code>TooManyHeld</code>, which is only known when paying.
             </p>
             <div className="table-wrap">
               <table className="table">
@@ -216,8 +255,19 @@ export default function DocsPage() {
             </p>
             <ul>
               <li>
-                <strong>Why it matters here:</strong> on the day ECDSA is broken, an attacker could take what&apos;s in the owner&apos;s wallet,
-                but not what&apos;s in the vault, and couldn&apos;t give the agent more power.
+                <strong>Why a vault needs it:</strong> a quantum computer could derive an ECDSA key from its public key, which a wallet reveals
+                with its first transaction. The keys worth that are long-lived ones guarding a lot, like the owner&apos;s wallet key, which
+                creates mandates and withdraws the whole balance. NIST plans to deprecate ECDSA after 2030 and disallow it after 2035 (
+                <a href="https://labs.cloudsecurityalliance.org/research/csa-research-note-nist-ir8547-pqc-transition-20261030-csa-st/" target="_blank" rel="noreferrer">
+                  IR 8547
+                </a>
+                ), and a vault deployed now holds funds into that window. So adding power needs an ML-DSA-65 signature too; payments, bounded by
+                the caps, don&apos;t.
+              </li>
+              <li>
+                <strong>Why it matters here:</strong> on the day ECDSA is broken, an attacker with the owner&apos;s wallet key still couldn&apos;t
+                withdraw from the vault or give the agent more power. (The agent&apos;s key and approvals stay ECDSA, so payments to listed
+                payees inside the caps would still be possible.)
               </li>
               <li>
                 <strong>Where the key lives:</strong> the owner&apos;s ML-DSA-65 key is derived from a 32-byte seed generated in the browser on
@@ -333,7 +383,7 @@ make dev
               <li>The daily cap resets on UTC days, by block time, so a burst around midnight can spend up to two days&apos; caps.</li>
               <li>The home page counts refused requests, retries included. It is a record of attempts, not of separate attackers.</li>
               <li>A ref is used up by any payment that carried it, whatever the amount. If an agent pays the wrong amount against an invoice, the shop issues a new one.</li>
-              <li>The public demo&apos;s rate limits, LLM budget and DataShop records live in memory, per server instance. The Anthropic key&apos;s own spend limit is the hard cap.</li>
+              <li>The public demo&apos;s rate limits and DataShop records live in memory, and the LLM budget in a temp file, per server instance. The Anthropic key&apos;s own spend limit is the hard cap.</li>
               <li>One token per vault (tUSD8).</li>
             </ul>
           </section>

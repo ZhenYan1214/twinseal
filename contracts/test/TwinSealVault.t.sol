@@ -265,19 +265,24 @@ contract TwinSealVaultTest is Test {
 
     function test_withdraw_needsPqSignature() public {
         (,, uint64 wn,,) = vault.account(owner);
-        bytes32 d = vault.withdrawDigest(owner, owner, 5e6, wn);
+        uint64 dl = uint64(block.timestamp + 1 hours);
+        bytes32 d = vault.withdrawDigest(owner, owner, 5e6, wn, dl);
         bytes memory wrongKeySig = pq.fakeSign(otherPqKey, d);
         bytes memory goodSig = pq.fakeSign(pqKey, d);
         // stolen wallet without the post-quantum key
         vm.prank(owner);
         vm.expectRevert(TwinSealVault.BadPqSignature.selector);
-        vault.withdraw(owner, 5e6, wrongKeySig);
+        vault.withdraw(owner, 5e6, dl, wrongKeySig);
         // the owner's post-quantum signature, sent from another wallet
         vm.prank(attacker);
         vm.expectRevert(TwinSealVault.NoPqKey.selector);
-        vault.withdraw(attacker, 5e6, goodSig);
+        vault.withdraw(attacker, 5e6, dl, goodSig);
+        // a later deadline than the one signed
         vm.prank(owner);
-        vault.withdraw(owner, 5e6, goodSig);
+        vm.expectRevert(TwinSealVault.BadPqSignature.selector);
+        vault.withdraw(owner, 5e6, dl + 1, goodSig);
+        vm.prank(owner);
+        vault.withdraw(owner, 5e6, dl, goodSig);
         assertEq(token.balanceOf(owner), 85e6);
     }
 
@@ -524,4 +529,134 @@ contract TwinSealVaultTest is Test {
         (uint8 st3,) = _pay(id, shopA, 15e5);
         assertEq(st3, 1);
     }
+
+    // ---------------------------------------------------------------- signatures can't be replayed
+
+    function test_withdraw_signatureIsSingleUse() public {
+        (,, uint64 wn,,) = vault.account(owner);
+        uint64 dl = uint64(block.timestamp + 1 hours);
+        bytes memory sig = pq.fakeSign(pqKey, vault.withdrawDigest(owner, owner, 1e6, wn, dl));
+        vm.startPrank(owner);
+        vault.withdraw(owner, 1e6, dl, sig);
+        vm.expectRevert(TwinSealVault.BadPqSignature.selector);
+        vault.withdraw(owner, 1e6, dl, sig);
+        vm.stopPrank();
+        (,, uint64 after_,,) = vault.account(owner);
+        assertEq(after_, wn + 1);
+    }
+
+    function test_setPqKey_signatureIsSingleUse_andVoidsSignedMandates() public {
+        TwinSealVault.Mandate memory m = _mandate();
+        (bytes memory e, bytes memory p) = _sign(m);
+        (, uint64 nonce,,,) = vault.account(owner);
+        bytes32 d = vault.setPqKeyDigest(owner, keccak256(otherPqKey), nonce);
+        bytes memory newSig = pq.fakeSign(otherPqKey, d);
+        bytes memory curSig = pq.fakeSign(pqKey, d);
+        vm.startPrank(owner);
+        vault.setPqKey(otherPqKey, newSig, curSig);
+        // back to the first key, then replay the first rotation: its nonce is used up
+        bytes32 d2 = vault.setPqKeyDigest(owner, keccak256(pqKey), nonce + 1);
+        bytes memory back = pq.fakeSign(pqKey, d2);
+        bytes memory backCur = pq.fakeSign(otherPqKey, d2);
+        vault.setPqKey(pqKey, back, backCur);
+        bytes memory curAgain = pq.fakeSign(pqKey, d);
+        vm.expectRevert(TwinSealVault.BadPqSignature.selector);
+        vault.setPqKey(otherPqKey, newSig, curAgain);
+        vm.stopPrank();
+        // a mandate signed before the key change no longer goes through
+        vm.expectRevert(TwinSealVault.BadNonce.selector);
+        vault.createMandate(m, _payees(), e, p);
+    }
+
+    // ---------------------------------------------------------------- mandate shape
+
+    function _withPayees(address[] memory list) internal view returns (TwinSealVault.Mandate memory m) {
+        m = _mandate();
+        m.payeesHash = keccak256(abi.encodePacked(list));
+    }
+
+    function test_create_rejectsBadPayeeLists() public {
+        address[] memory unsorted = new address[](2);
+        (unsorted[0], unsorted[1]) = shopA < shopB ? (shopB, shopA) : (shopA, shopB);
+        address[] memory dup = new address[](2);
+        (dup[0], dup[1]) = (shopA, shopA);
+        address[] memory toVault = new address[](1);
+        toVault[0] = address(vault);
+        address[] memory tooMany = new address[](17);
+        for (uint160 i = 0; i < 17; i++) tooMany[i] = address(0x1000 + i);
+        address[] memory none = new address[](0);
+        address[][5] memory bad = [unsorted, dup, toVault, tooMany, none];
+        for (uint256 i = 0; i < bad.length; i++) {
+            TwinSealVault.Mandate memory m = _withPayees(bad[i]);
+            vm.expectRevert(TwinSealVault.BadPayees.selector);
+            vault.createMandate(m, bad[i], "", "");
+        }
+    }
+
+    function test_create_rejectsZeroAddresses() public {
+        TwinSealVault.Mandate memory m = _mandate();
+        m.agent = address(0);
+        vm.expectRevert(TwinSealVault.ZeroAddress.selector);
+        vault.createMandate(m, _payees(), "", "");
+        address[] memory zero = new address[](1);
+        TwinSealVault.Mandate memory mz = _withPayees(zero);
+        vm.expectRevert(TwinSealVault.ZeroAddress.selector);
+        vault.createMandate(mz, zero, "", "");
+    }
+
+    /// The type string declares `address[] payees`, so wallets show the list. EIP-712 encodes an address[] as the
+    /// keccak256 of each element's 32-byte word, which must equal the `payeesHash` the vault checks.
+    function test_mandateTypehash_matchesEip712AddressArray() public view {
+        address[] memory p = _payees();
+        bytes memory words;
+        for (uint256 i = 0; i < p.length; i++) words = bytes.concat(words, abi.encode(p[i]));
+        assertEq(keccak256(words), keccak256(abi.encodePacked(p)));
+        assertEq(
+            vault.MANDATE_TYPEHASH(),
+            keccak256(
+                "Mandate(address owner,address agent,address[] payees,uint128 perPaymentCap,uint128 dailyCap,uint128 totalCap,uint128 approvalThreshold,uint64 validUntil,uint64 nonce)"
+            )
+        );
+    }
+
+    // ---------------------------------------------------------------- boundaries
+
+    function test_threshold_isInclusive() public {
+        bytes32 id = _create();
+        (uint8 atThreshold,) = _pay(id, shopA, 1e6); // threshold is 1.00: paid now
+        assertEq(atThreshold, 0);
+        (uint8 above,) = _pay(id, shopA, 1e6 + 1);
+        assertEq(above, 1);
+    }
+
+    function test_validUntil_isTheLastSecond() public {
+        bytes32 id = _create();
+        vm.warp(vault.mandate(id).validUntil);
+        (uint8 last,) = _pay(id, shopA, 0.1e6);
+        assertEq(last, 0);
+        vm.warp(block.timestamp + 1);
+        (uint8 st, TwinSealVault.Reason r) = _pay(id, shopA, 0.1e6);
+        assertEq(st, 2);
+        assertEq(uint8(r), uint8(TwinSealVault.Reason.Expired));
+    }
+
+    function test_withdraw_signatureExpires() public {
+        (,, uint64 wn,,) = vault.account(owner);
+        uint64 dl = uint64(block.timestamp + 1 hours);
+        bytes memory sig = pq.fakeSign(pqKey, vault.withdrawDigest(owner, owner, 1e6, wn, dl));
+        // more than the balance: it reverts and the signature is left unused in public calldata
+        bytes memory big = pq.fakeSign(pqKey, vault.withdrawDigest(owner, owner, 1_000e6, wn, dl));
+        vm.prank(owner);
+        vm.expectRevert(TwinSealVault.InsufficientBalanceForWithdraw.selector);
+        vault.withdraw(owner, 1_000e6, dl, big);
+        // after the deadline neither signature works, even with the wallet
+        vm.warp(dl + 1);
+        vm.startPrank(owner);
+        vm.expectRevert(TwinSealVault.SignatureExpired.selector);
+        vault.withdraw(owner, 1e6, dl, sig);
+        vm.expectRevert(TwinSealVault.SignatureExpired.selector);
+        vault.withdraw(owner, 1_000e6, dl, big);
+        vm.stopPrank();
+    }
 }
+

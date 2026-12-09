@@ -1,0 +1,26 @@
+{
+  "name": "@twinseal/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Pay from a TwinSeal mandate and check payments the way the vault means them (events, not receipt status). Includes a pay tool for Claude agents.",
+  "main": "src/index.js",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "scripts": {
+    "test": "node test/local.mjs",
+    "example": "node examples/claude-pay-agent.mjs"
+  },
+  "peerDependencies": {
+    "viem": "^2.57.0"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "viem": "2.57.12"
+  }
+}

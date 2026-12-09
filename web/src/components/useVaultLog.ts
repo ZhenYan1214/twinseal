@@ -11,7 +11,7 @@ import type { RawLog } from "@/lib/vaultLog.server";
 
 type VaultLog = ReturnType<typeof parseEventLogs<typeof twinSealVaultAbi>>;
 /** What each page load has read so far, per chain and vault: later refreshes only fetch the new blocks. */
-const seen = new Map<string, { head: bigint; logs: VaultLog }>();
+const seen = new Map<string, { head: bigint; logs: VaultLog; partial?: boolean }>();
 
 /**
  * Every TwinSealVault event since the vault was deployed, oldest first.
@@ -26,7 +26,8 @@ export function useVaultLog() {
   return useQuery({
     queryKey: ["vault-log", net.chain.id, d?.vault],
     enabled: Boolean(client && d),
-    refetchInterval: 20_000,
+    // while the server is still catching up with the chain, ask again soon for the rest
+    refetchInterval: (q) => ((q.state.data as { partial?: boolean } | undefined)?.partial ? 1_500 : 20_000),
     queryFn: async () => {
       const key = `${net.chain.id}:${d!.vault.toLowerCase()}`;
       const prev = seen.get(key);
@@ -41,10 +42,10 @@ async function fromServer(chainId: number, prev: { head: bigint; logs: VaultLog 
   try {
     const res = await fetch(`/api/log?chainId=${chainId}${prev ? `&after=${prev.head}` : ""}`, { cache: "no-store" });
     if (!res.ok || !(res.headers.get("content-type") ?? "").includes("json")) return undefined;
-    const j = (await res.json()) as { head: string; full: boolean; logs: RawLog[] };
+    const j = (await res.json()) as { head: string; full: boolean; partial?: boolean; logs: RawLog[] };
     const raw = j.logs.map((l) => ({ ...l, blockNumber: BigInt(l.blockNumber) })) as unknown as Log[];
     const logs = raw.length ? parseEventLogs({ abi: twinSealVaultAbi, logs: raw }) : [];
-    return { head: BigInt(j.head), logs: j.full || !prev ? logs : [...prev.logs, ...logs] };
+    return { head: BigInt(j.head), logs: j.full || !prev ? logs : [...prev.logs, ...logs], partial: Boolean(j.partial) };
   } catch {
     return undefined;
   }
@@ -55,9 +56,16 @@ async function fromChain(client: PublicClient, vault: `0x${string}`, deployBlock
   // a restarted local chain goes back to a lower block: start over
   const resume = prev && prev.head < head + 1n;
   const raw = [];
-  for (let start = resume ? prev.head + 1n : deployBlock; start <= head; start += MAX_LOG_RANGE) {
-    const stop = start + MAX_LOG_RANGE - 1n > head ? head : start + MAX_LOG_RANGE - 1n;
-    raw.push(...(await client.getLogs({ address: vault, fromBlock: start, toBlock: stop })));
+  // a few ranges at a time, in order
+  let start = resume ? prev.head + 1n : deployBlock;
+  while (start <= head) {
+    const ranges: [bigint, bigint][] = [];
+    for (let i = 0; i < 6 && start <= head; i++) {
+      const stop = start + MAX_LOG_RANGE - 1n > head ? head : start + MAX_LOG_RANGE - 1n;
+      ranges.push([start, stop]);
+      start = stop + 1n;
+    }
+    for (const part of await Promise.all(ranges.map(([f, t]) => client.getLogs({ address: vault, fromBlock: f, toBlock: t })))) raw.push(...part);
   }
   const base = resume ? prev.logs : [];
   const logs = raw.length ? [...base, ...parseEventLogs({ abi: twinSealVaultAbi, logs: raw })] : base;

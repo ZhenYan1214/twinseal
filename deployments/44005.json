@@ -1,0 +1,52 @@
+{
+  "chainId": 44005,
+  "txs": {
+    "f1600Helper": "0x0e04d79a2d781fe8ca3db680d010779a2f7a01e76c7cba6d57ba116a27d19757",
+    "pqVerifier": "0x9658b7ad9d3783886050c2803dbe0dab1a8cc0d6040fa3869b70c5280d76ff3c",
+    "vault": "0x2d23670072f50fdd2f9d8b3232d08efabe848dd46b86652e5a66346a8b051bed",
+    "uploadPqKey": "0x7c2a656f67673a9d2e2f431eab69a27a9a821d7db37fe021f3792d74bef0c588",
+    "setPqKey": "0x4c35ac6f7c37283501628df7e1d25df9842b6f132b47cc36e2011c04ebf9ba1f",
+    "approve": "0x7ec0f263f0652e7955f4cbce3103f1d9c49f64eea509532aa1f7ac03be8e11f2",
+    "deposit": "0x1511c6a7c6bc5ef9369da2f14b03b288032b70cfc5e5a9f48dfb5aeb3d7e671a",
+    "gasDataShop": "0xa9a2da80ae80fe224e8a91ae03ca0d4e31fbdd2799399c47b4c5bd3e5ae297a7",
+    "gasCoffeeShop": "0x1ddee6bbe08ce07b2e8af631dda3ba32aa620fb5d582d19eee96c5885a299beb",
+    "gasAgent": "0x684184df387c2595a7c04e9a26420f43d68a4efe3c3a31434bd43e367393ded9",
+    "giftBudget": "0xb61f7b6a1b53da64b79e614e2e3bba5fbfcd42422a41365925afa8589091191f",
+    "giftApprove": "0x49335239fc6f790a18fa77c171eedc934868d03590f6ef7520e7bc904de45eb2",
+    "createMandate": "0x1060a18a674259df6f054e5c69d6d1e456438d4a733973829dfa7b5c9672ef59",
+    "createMandateSalami": "0x981765069d1c0ac7f1f79942d9983a79743782217a8c0008860d80094b5c273c",
+    "createMandateToRevoke": "0x3de8f60966b23d1af82ae45c9a9ef7b18a884975afa6ea7f0037004c2b1e75a3",
+    "revoke": "0x181e6e46342cd94f16c775f999dc1aaf166115168199eb0e8db3359e963ba850",
+    "createMandateShortLived": "0xa10b923a1625b60c2f3feb0d9373113bee0f42f1c2eb05572ee61392330aec49"
+  },
+  "f1600Helper": "0xa957487Eab18ef4Dc03188EcAF6D7D3695B993AB",
+  "pqVerifier": "0x9A6a09191dDf21CB5a123101d26eA6273a3E274b",
+  "token": "0x456569838f1d43009A91ebA4263147Afd7233483",
+  "vault": "0xD26597A8bc11fa5F88958f88a3C00A9fb35c1F07",
+  "deployBlock": 5284074,
+  "demo": {
+    "mandateId": "0x877b62b0bd04a44eda469c6f07ee86084c3acbc021f1a0f40a3ba4a5bd2f6c99",
+    "salamiMandateId": "0x87aec4326c2e40e07f2e2dcc53eb1a47be4c98ad04bc9cdc0de3d1a27160585a",
+    "revokedMandateId": "0x4844dfe4c990e0b3a581f29ce4343c8e1ee3df9f7e230f144646395baeb12b12",
+    "expiredMandateId": "0xb95688a7e596038a88d06f4e1a3e3d44621bb01b4ff7ab555e5c23bbb638aaee",
+    "owner": "0x2ccb42B46e63BdA5eecc216bFDFC7a4a26A2e841",
+    "agent": "0x03d70575b505C02300A20eea7756BB86aB5034BD",
+    "shops": {
+      "DataShop": "0xf0B3713b66D22bEf87A94e273653CB964957Be39",
+      "CoffeeShop": "0x5F394A4e7488DD00C12B6fe0bFb92aE1fF7C45d4"
+    },
+    "caps": {
+      "perPaymentCap": "200000",
+      "dailyCap": "20000000",
+      "totalCap": "1000000000000",
+      "approvalThreshold": "100000"
+    },
+    "salamiCaps": {
+      "perPaymentCap": "200000",
+      "dailyCap": "300000",
+      "totalCap": "1000000000000",
+      "approvalThreshold": "100000"
+    },
+    "validUntil": 1804597996
+  }
+}

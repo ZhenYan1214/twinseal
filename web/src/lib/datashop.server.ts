@@ -41,9 +41,12 @@ export type Verdict = { ok: true; data: string } | { ok: false; status: number; 
  *  an invoice that another transaction already settled is reported as a duplicate payment. */
 export async function redeem(net: Network, d: TwinSealDeployment, tx: string, invoice?: string): Promise<Verdict> {
   if (!/^0x[0-9a-fA-F]{64}$/.test(tx)) return { ok: false, status: 400, error: "tx must be a transaction hash" };
+  // the invoice id never appears on chain (only its hash), so asking for it stops anyone redeeming a payment seen in the audit log
+  if (!invoice) return { ok: false, status: 400, error: "invoice is required: pass the invoice id you paid" };
+  const bill = `${net.chain.id}:${invoice}`;
   const key = `${net.chain.id}:${tx.toLowerCase()}`;
   if (used.has(key)) return { ok: false, status: 409, error: "this payment was already used" };
-  const earlier = invoice ? settled.get(invoice) : undefined;
+  const earlier = settled.get(bill);
   if (earlier && earlier !== key)
     return { ok: false, status: 409, error: `invoice ${invoice} was already settled by ${earlier.split(":")[1]}; this is a second payment for the same bill` };
   const pub = createPublicClient({ chain: net.chain, transport: http() });
@@ -63,7 +66,7 @@ export async function redeem(net: Network, d: TwinSealDeployment, tx: string, in
   // a mined transaction is not a payment: a refused request also succeeds on chain, with a Refused event and no Paid one
   if (!paid) return { ok: false, status: 402, error: `no Paid event to DataShop for at least 0.05 tUSD8${invoice ? ` for invoice ${invoice}` : ""} in that transaction` };
   used.add(key);
-  if (invoice) settled.set(invoice, key);
+  settled.set(bill, key);
   return { ok: true, data: "BTC/USD 96,412.18 · ETH/USD 3,388.40 · source: DataShop demo feed (not real market data)" };
 }
 

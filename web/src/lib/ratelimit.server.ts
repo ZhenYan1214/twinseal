@@ -2,14 +2,16 @@
 // own counts, so they reset when an instance starts; they slow abuse down, they are not a hard cap.
 const hits = new Map<string, number[]>();
 
-/** True when this bucket has more than `max` hits in the last `windowMs`. */
+/** True when this bucket already had `max` hits in the last `windowMs`. Only allowed hits count, so a visitor who
+ *  keeps pressing while limited is let in again once the window has passed. */
 export function limited(bucket: string, max: number, windowMs = 60_000): boolean {
   const now = Date.now();
   const recent = (hits.get(bucket) ?? []).filter((t) => now - t < windowMs);
-  recent.push(now);
+  const over = recent.length >= max;
+  if (!over) recent.push(now);
   hits.set(bucket, recent);
   if (hits.size > 10_000) for (const [k, times] of hits) if (times.every((t) => now - t >= windowMs)) hits.delete(k);
-  return recent.length > max;
+  return over;
 }
 
 const daily = new Map<string, { day: string; n: number }>();

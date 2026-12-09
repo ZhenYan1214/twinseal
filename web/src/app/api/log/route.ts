@@ -7,7 +7,8 @@ import { clientIp, limited } from "@/lib/ratelimit.server";
 /**
  * GET /api/log?chainId=…&after=… — the vault's events, from a log the server keeps (see vaultLog.server.ts).
  * `after` is the last block the caller already has: only logs in later blocks come back, so a page that
- * refreshes every 20 s downloads only what is new. `head` is the last block the answer covers.
+ * refreshes every 20 s downloads only what is new. `head` is the last block the answer covers; `partial` means
+ * the server is still catching up with the chain, so ask again (with `after=head`) for the rest.
  */
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -25,12 +26,12 @@ export async function GET(req: Request) {
   if (after !== null && !/^\d+$/.test(after)) return fail("`after` must be a block number.", 400);
 
   try {
-    const { head, logs } = await vaultLog(net, d.vault, d.deployBlock);
+    const { head, logs, partial } = await vaultLog(net, d.vault, d.deployBlock);
     const since = after === null ? -1n : BigInt(after);
     // a caller ahead of the server (the chain restarted, or another instance answered before) gets everything
     const fresh = since > head ? logs : logs.filter((l) => BigInt(l.blockNumber) > since);
     return NextResponse.json(
-      { head: head.toString(), full: after === null || since > head, logs: fresh },
+      { head: head.toString(), full: after === null || since > head, partial: Boolean(partial), logs: fresh },
       { headers: { "cache-control": "no-store" } },
     );
   } catch (e) {

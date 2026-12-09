@@ -4,9 +4,10 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { envNumber } from "./envNumber";
 
-const TOTAL_BUDGET = Number(process.env.LLM_BUDGET_USD ?? 40);
-const DAILY_BUDGET = Number(process.env.LLM_DAILY_BUDGET_USD ?? 5);
+const TOTAL_BUDGET = envNumber("LLM_BUDGET_USD", 40);
+const DAILY_BUDGET = envNumber("LLM_DAILY_BUDGET_USD", 5);
 const FILE = join(tmpdir(), "twinseal-llm-spend.json");
 
 // $ per million tokens. claude-opus-5-5: $4 in, $20 out, cache writes $5, cache reads $0.20.

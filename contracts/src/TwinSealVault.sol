@@ -114,11 +114,13 @@ contract TwinSealVault is EIP712 {
 
     // ------------------------------------------------------------------ constants
 
+    /// @dev The payees are typed as `address[] payees`, so a wallet shows the allowlist itself, not a hash. EIP-712
+    ///      encodes an address[] as keccak256 of its 32-byte words, which is `payeesHash` exactly.
     bytes32 public constant MANDATE_TYPEHASH = keccak256(
-        "Mandate(address owner,address agent,bytes32 payeesHash,uint128 perPaymentCap,uint128 dailyCap,uint128 totalCap,uint128 approvalThreshold,uint64 validUntil,uint64 nonce)"
+        "Mandate(address owner,address agent,address[] payees,uint128 perPaymentCap,uint128 dailyCap,uint128 totalCap,uint128 approvalThreshold,uint64 validUntil,uint64 nonce)"
     );
     bytes32 public constant WITHDRAW_TYPEHASH =
-        keccak256("Withdraw(address owner,address to,uint128 amount,uint64 nonce)");
+        keccak256("Withdraw(address owner,address to,uint128 amount,uint64 nonce,uint64 deadline)");
     bytes32 public constant SET_PQ_KEY_TYPEHASH = keccak256("SetPqKey(address owner,bytes32 keyHash,uint64 nonce)");
 
     uint256 public constant MAX_PAYEES = 16;
@@ -173,6 +175,7 @@ contract TwinSealVault is EIP712 {
     error ZeroAddress();
     error BadMandate();
     error StillValid();
+    error SignatureExpired();
 
     constructor(IERC20 token_, IMLDSA65Verifier pqVerifier_) EIP712("TwinSealVault", "1") {
         if (address(token_) == address(0) || address(pqVerifier_) == address(0)) revert ZeroAddress();
@@ -246,11 +249,14 @@ contract TwinSealVault is EIP712 {
 
     /// @notice Withdraw from the vault. Needs the owner's wallet (the transaction) AND a post-quantum
     ///         signature, so a stolen or quantum-broken ECDSA key cannot drain the vault.
-    function withdraw(address to, uint128 amount, bytes calldata pqSig) external {
+    ///         The signature carries a deadline: one that was never used (say, it reverted for lack of balance)
+    ///         stops working at that time instead of staying valid until the next withdrawal.
+    function withdraw(address to, uint128 amount, uint64 deadline, bytes calldata pqSig) external {
         Account storage acct = _accounts[msg.sender];
         if (to == address(0)) revert ZeroAddress();
         if (acct.pqKey.length == 0) revert NoPqKey();
-        bytes32 digest = withdrawDigest(msg.sender, to, amount, acct.withdrawNonce);
+        if (block.timestamp > deadline) revert SignatureExpired();
+        bytes32 digest = withdrawDigest(msg.sender, to, amount, acct.withdrawNonce, deadline);
         if (!_pqValid(acct.pqKey, digest, pqSig)) revert BadPqSignature();
         if (acct.balance < amount) revert InsufficientBalanceForWithdraw();
         acct.withdrawNonce++;
@@ -414,8 +420,12 @@ contract TwinSealVault is EIP712 {
         );
     }
 
-    function withdrawDigest(address owner, address to, uint128 amount, uint64 nonce) public view returns (bytes32) {
-        return _hashTypedDataV4(keccak256(abi.encode(WITHDRAW_TYPEHASH, owner, to, amount, nonce)));
+    function withdrawDigest(address owner, address to, uint128 amount, uint64 nonce, uint64 deadline)
+        public
+        view
+        returns (bytes32)
+    {
+        return _hashTypedDataV4(keccak256(abi.encode(WITHDRAW_TYPEHASH, owner, to, amount, nonce, deadline)));
     }
 
     function setPqKeyDigest(address owner, bytes32 keyHash, uint64 nonce) public view returns (bytes32) {

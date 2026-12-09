@@ -142,11 +142,11 @@ AI agent（伺服器端 API route）           ──agentPay──▶  ⑤ 超�
 | 層 | 內容 | 位置 |
 |---|---|---|
 | 合約 | `TwinSealVault.sol`，約 500 行，Solidity 0.8.24，Shanghai EVM，EIP-712 | `contracts/src/` |
-| 合約測試 | 33 個 Foundry 單元測試，涵蓋每一條規則；7 條 invariant（每次 128 組、各 100 步的隨機操作序列，含攻擊者），故意改壞合約 10 種都會被抓到 | `contracts/test/TwinSealVault.t.sol`、`contracts/test/TwinSealVault.invariant.t.sol` |
+| 合約測試 | 41 個 Foundry 單元測試，涵蓋每一條規則、每種簽章的重放和提款簽章到期；e2e 用真的 ML-DSA-65 跑提款和換金鑰；`make stress` 測 20 人同時操作；SDK 有 13 項檢查；7 條 invariant（每次 128 組、各 100 步的隨機操作序列，含攻擊者） | `contracts/test/TwinSealVault.t.sol`、`contracts/test/TwinSealVault.invariant.t.sol` |
 | 後量子驗證 | ZKNox ETHDILITHIUM 的 ML-DSA-65 verifier，改寫成 Shanghai 版（`MCOPY` 改成迴圈）；Keccak helper 來自 Fireblocks | `contracts/lib/ETHDILITHIUM/`（說明在 `PORTING.md`） |
 | 後量子簽章 | `@noble/post-quantum` 的 `ml_dsa65`，同一份程式在 Node 腳本和瀏覽器簽 | `packages/pq` |
 | 網站 | Next.js 16、React 19、wagmi、RainbowKit | `web/` |
-| Agent 後端 | 腳本攻擊（10 種）和 Claude 模式；送出前先模擬；每 IP 限流；LLM 預算寫死在程式裡 | `web/src/lib/agent.server.ts`、`web/src/app/api/agent/` |
+| Agent 後端 | 腳本攻擊（10 種）和 Claude 模式；送出前先模擬；每 IP 限流；LLM 預算可用 `LLM_BUDGET_USD`、`LLM_DAILY_BUDGET_USD` 設定；每次執行前自動撤回卡住的待核准請求 | `web/src/lib/agent.server.ts`、`web/src/app/api/agent/` |
 | 商店 | DataShop：402 → 付款 → 驗 `Paid` 事件 → 給資料 | `web/src/lib/datashop.server.ts`、`web/src/app/api/datashop/` |
 | 金鑰備份 | 32-byte seed，用密碼加密下載；沒有重新打開備份檔驗證過，頁面不讓你存錢 | `web/src/lib/pqBackup.ts` |
 
@@ -154,7 +154,7 @@ AI agent（伺服器端 API route）           ──agentPay──▶  ⑤ 超�
 
 | 頁面 | 給誰 | 內容 |
 |---|---|---|
-| `/`（Playground） | 評審、訪客 | 不用錢包，一鍵發動攻擊；「Stolen key」10 種腳本攻擊、「Live Claude」真 LLM 模式（商店頁被駭、自己寫注入）；首頁計數器顯示被擋次數和損失 0 |
+| `/`（Playground） | 評審、訪客 | 不用錢包，一鍵發動攻擊；先看「Pay a stranger」，按 Next 依序跑完其他攻擊；「Hack the shop page」是真 Claude（Live Claude 標籤），「more ways to try」裡可以自己寫陷阱；首頁計數器顯示被擋次數和損失 0 |
 | `/audit` | 擁有者 | 付款與拒絕總數、拒絕原因、排隊付款的核准／拒絕、全部撤銷 |
 | `/mandate` | 擁有者 | 四步驟：產生後量子金鑰 → 備份並驗證 → 存款 → 用錢包簽授權書 |
 | `/docs` | 開發者 | 使用說明 |
@@ -211,7 +211,7 @@ AI agent（伺服器端 API route）           ──agentPay──▶  ⑤ 超�
 
 ### 6.4 評審期 demo 的承受量
 
-- 每 IP 每分鐘 6 次、每天 300 次上限。
+- 每 IP 每分鐘 12 次、每天 300 次上限。
 - 一次被拒約 0.00004 tQDAY 的 gas，0.1 tQDAY 夠幾千次。
 - 商店收入自動存回 vault，主授權書每日 20.00、期限 90 天，拆小額攻擊用獨立授權書，避免評審按幾次就把 demo 用壞。
 - LLM 預算寫在程式裡，但在 serverless 主機上是「每個執行個體」的上限；真正的硬上限是 Anthropic Console 的花費上限（要設）。
@@ -239,7 +239,10 @@ AI agent（伺服器端 API route）           ──agentPay──▶  ⑤ 超�
 
 - [x] 合約：授權書、付款檢查、核准排隊（`MAX_HELD = 8`）、撤銷、全部撤銷、`expire`、帳單去重（`refState`，跨授權書）、沒有後量子金鑰不能存款
 - [x] ML-DSA-65 驗證合約移植到 Shanghai EVM，通過 NIST 測試向量，本機端到端跑通
-- [x] 33 個合約單元測試、7 條 invariant 全過
+- [x] 41 個合約單元測試、7 條 invariant 全過
+- [x] 提款簽章加上到期時間；前端自己算 digest 並與鏈上比對；錢包顯示收款人清單
+- [x] `@twinseal/sdk`：付款、預覽、商家驗證、Claude 的 `pay` 工具和範例
+- [x] 文件加上「真實事件對照表」和「為什麼要後量子」
 - [x] 網站四個頁面；10 種腳本攻擊；Live Claude 模式（商店頁被駭、自己寫注入）；首頁即時計數器
 - [x] 後量子金鑰加密備份與驗證流程
 - [x] 20 次真 LLM 測試，結果寫進文件
@@ -279,9 +282,9 @@ AI agent（伺服器端 API route）           ──agentPay──▶  ⑤ 超�
 
 ### 還沒做
 
-- [ ] **部署到 Aevum 測試網**（卡在測試幣；部署後第一件事就是測後量子驗證和公鑰上傳會不會被 zkEVM 計數器擋下）
+- [x] **部署到 Aevum 測試網**（12/09）：vault `0xD26597A8bc11fa5F88958f88a3C00A9fb35c1F07`。上傳公鑰（886 萬 gas）、proof of possession、建立授權書（ECDSA + ML-DSA-65）都通過 zkEVM 計數器；11 種攻擊用真實交易跑過，結果全對
   - 已修：Aevum 是 zkEVM（cdk-erigon），`EXTCODEHASH` 不是 keccak256，原本的驗證器部署會失敗（`BadHelper`）。改成建構時檢查 `keccak256(helper.code)`，見 `contracts/lib/ETHDILITHIUM/PORTING.md`
-  - 已用 `eth_call` 在 Aevum 上模擬：驗證器放得下（24,479 / 24,576）、上傳公鑰和驗簽都正確；只剩計數器要靠真的交易確認
+  - 驗證器放得下（24,479 / 24,576）；計數器已用真實交易確認
 - [ ] 網站上線（Vercel 或常駐主機）
 - [ ] README 和 DETAILS 補上：線上網址、影片、合約地址、成功與被拒的交易 hash
 - [ ] 用 `SITE=<線上網址>` 重拍截圖
@@ -293,7 +296,7 @@ AI agent（伺服器端 API route）           ──agentPay──▶  ⑤ 超�
 
 這些檔案不在 repo 裡，要自己帶過去或重建：
 - `.env`（部署用的 TEST 錢包私鑰）、`web/.env.local`（agent 金鑰、`ANTHROPIC_API_KEY`）：照 `.env.example`、`web/.env.example` 重建。**私鑰不要貼進任何聊天。**
-- 本機開發：`make install` → `make build` → `make anvil`（另一個終端）→ `RPC_URL=http://127.0.0.1:8545 make deploy-local` → `make dev`。本機部署一定要明確設 `RPC_URL=http://127.0.0.1:8545`。
+- 本機開發：`make install` → `make build` → `make anvil`（另一個終端）→ `make deploy-local` → `make dev`（Makefile 已帶入本機 RPC）。沒有 `make` 時，依 Makefile 直接跑 pnpm 指令並設 `RPC_URL=http://127.0.0.1:8545`。
 
 ---
 

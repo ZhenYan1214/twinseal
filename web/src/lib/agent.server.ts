@@ -19,6 +19,8 @@ import { aevumFork, isAnvilAccount, localAnvil } from "@aevum-kit/aevum";
 import type { Network } from "./env";
 import { twinSealVaultAbi } from "./twinsealAbi";
 import { REASONS, type ReasonName, type TwinSealDeployment } from "./twinseal";
+import { envNumber } from "./envNumber";
+import { vaultLog } from "./vaultLog.server";
 
 /**
  * The demo agent: a server-side key that the demo mandate names as its agent.
@@ -83,7 +85,8 @@ export async function sendAs(
       return await wallet.writeContract({ ...call, type: "legacy" } as typeof call);
     } catch (e) {
       const text = e instanceof Error ? e.message : String(e);
-      if (attempt >= 2 || !/nonce|replacement transaction|underpriced|already known/i.test(text)) throw e;
+      // not "already known": that transaction went through, and sending again would pay twice
+      if (attempt >= 2 || !/nonce too low|replacement transaction|underpriced/i.test(text)) throw e;
       nonceManager.reset({ address: account.address, chainId: net.chain.id });
     }
   }
@@ -112,12 +115,13 @@ export async function agentPay(
   fixedRef?: Hex,
 ): Promise<Outcome> {
   const { pub } = clients(net, account);
+  const payRef = fixedRef ?? ref(refLabel);
   const call = {
     account,
     address: vault,
     abi: twinSealVaultAbi,
     functionName: "agentPay",
-    args: [mandateId, payee, amount, fixedRef ?? ref(refLabel)],
+    args: [mandateId, payee, amount, payRef],
   } as const;
   try {
     await pub.simulateContract(call);
@@ -126,7 +130,12 @@ export async function agentPay(
   }
   const hash = await sendAs(net, account, call);
   const receipt = await pub.waitForTransactionReceipt({ hash });
-  const logs = parseEventLogs({ abi: twinSealVaultAbi, logs: receipt.logs });
+  // another server instance can send with the same nonce and replace this one: never report its result as ours
+  if (receipt.transactionHash.toLowerCase() !== hash.toLowerCase())
+    return { outcome: "reverted", error: "replaced by another transaction; try again", hash, payee, amount: amount.toString() };
+  const logs = parseEventLogs({ abi: twinSealVaultAbi, logs: receipt.logs }).filter(
+    (l) => l.address.toLowerCase() === vault.toLowerCase() && (!("ref" in l.args) || l.args.ref === payRef),
+  );
   const base = { hash, gasUsed: receipt.gasUsed.toString(), payee, amount: amount.toString() };
   for (const l of logs) {
     if (l.eventName === "Paid") return { ...base, outcome: "paid" };
@@ -151,7 +160,30 @@ export async function cancelHeld(net: Network, vault: Address, account: PrivateK
   }
   const hash = await sendAs(net, account, call);
   const receipt = await pub.waitForTransactionReceipt({ hash });
+  if (receipt.status !== "success") return { outcome: "reverted", error: "reverted on chain", hash, requestId: requestId.toString() };
   return { outcome: "done", hash, gasUsed: receipt.gasUsed.toString(), requestId: requestId.toString() };
+}
+
+/**
+ * Demo upkeep, at the start of a run: withdraws demo requests that an earlier run held but never got to withdraw
+ * (it timed out, or its withdrawal failed). Without this, leftovers would pile up to MAX_HELD and every later
+ * payment above the threshold would be refused as TooManyHeld for good. Only acts once half the queue is used,
+ * so a run that is between its hold and its withdrawal is left alone.
+ */
+export async function clearStaleHeld(net: Network, d: TwinSealDeployment, agent: PrivateKeyAccount): Promise<number> {
+  const pub = createPublicClient({ chain: net.chain, transport: http() });
+  const m = await pub.readContract({ address: d.vault, abi: twinSealVaultAbi, functionName: "mandate", args: [d.demo.mandateId] });
+  if (m.held < 4) return 0;
+  const { logs } = await vaultLog(net, d.vault, d.deployBlock);
+  const raw = logs.map((l) => ({ ...l, blockNumber: BigInt(l.blockNumber) })) as unknown as Parameters<typeof parseEventLogs>[0]["logs"];
+  const open = new Set<bigint>();
+  for (const l of parseEventLogs({ abi: twinSealVaultAbi, logs: raw })) {
+    if (l.eventName === "ApprovalRequested" && l.args.mandateId === d.demo.mandateId) open.add(l.args.requestId);
+    if (l.eventName === "ApprovalResolved") open.delete(l.args.requestId);
+  }
+  let n = 0;
+  for (const id of open) if ((await cancelHeld(net, d.vault, agent, id)).outcome === "done") n++;
+  return n;
 }
 
 /**
@@ -166,7 +198,7 @@ export function recycle(
   vault: Address,
   token: Address,
   owner: Address,
-  low = BigInt(process.env.TWINSEAL_RECYCLE_BELOW ?? 1_000_000), // 1.00 tUSD8
+  low = BigInt(Math.floor(envNumber("TWINSEAL_RECYCLE_BELOW", 1_000_000))), // 1.00 tUSD8
 ): Promise<Hex[]> {
   // one at a time: two overlapping runs would send from the same shop with the same nonce
   recycling ??= recycleNow(net, vault, token, owner, low).finally(() => (recycling = null));
@@ -261,6 +293,8 @@ async function readHealth(net: Network, d: TwinSealDeployment, agent: PrivateKey
   const perRun = gasPrice * RUN_GAS;
   const runsLeft = perRun === 0n ? Number.MAX_SAFE_INTEGER : Number(agentGas / perRun);
   const problems: string[] = [];
+  const wrongKey = agent.address.toLowerCase() !== d.demo.agent.toLowerCase();
+  if (wrongKey) problems.push(`AGENT_PRIVATE_KEY is ${agent.address}, but the demo mandate's agent is ${d.demo.agent}.`);
   if (runsLeft < 1) problems.push("The demo agent is out of gas: tries can't be sent until it is topped up.");
   else if (runsLeft < LOW_RUNS) problems.push(`The demo agent has gas for about ${runsLeft} more tries.`);
   const shopRows = shops.map(([name, address], i) => {
@@ -272,7 +306,7 @@ async function readHealth(net: Network, d: TwinSealDeployment, agent: PrivateKey
   if (giftsLeft < 1) problems.push("The agent's gift budget is spent: the Grok replay runs without its gift.");
   if (block.timestamp > BigInt(d.demo.validUntil)) problems.push("The demo mandate has expired: run setup-demo again to issue a new one.");
   // the gift budget only trims one step of one attack, so it is reported but doesn't make the demo unhealthy
-  const ok = runsLeft >= LOW_RUNS && !shopRows.some((s) => s.low) && block.timestamp <= BigInt(d.demo.validUntil);
+  const ok = !wrongKey && runsLeft >= LOW_RUNS && !shopRows.some((s) => s.low) && block.timestamp <= BigInt(d.demo.validUntil);
   if (!ok) console.warn("[demo health]", problems.join(" "));
   return {
     ok,
@@ -286,6 +320,9 @@ async function readHealth(net: Network, d: TwinSealDeployment, agent: PrivateKey
 
 /** A refusal for a try the agent can't pay gas for, or undefined when it can. Fails open if the node can't be read. */
 export async function outOfGas(net: Network, d: TwinSealDeployment, agent: PrivateKeyAccount): Promise<string | undefined> {
+  // a wrong key would make every try revert with NotAgent, which looks like the vault blocking a normal purchase
+  if (agent.address.toLowerCase() !== d.demo.agent.toLowerCase())
+    return "The server's agent key isn't the demo mandate's agent (check AGENT_PRIVATE_KEY). Its maintainer has to fix it.";
   const h = await demoHealth(net, d, agent).catch(() => undefined);
   return h && h.agent.runsLeft < 1 ? "The demo agent is out of gas (tQDAY for transaction fees). Its maintainer has to top it up; try again later." : undefined;
 }

@@ -101,7 +101,7 @@
           <div><h3>Owner</h3><div class="where">in the browser · /mandate</div></div></div>
         <div class="holds">
           <div class="hold"><span class="k">ECDSA</span>Wallet signs the mandate</div>
-          <div class="hold"><span class="k pq">ML-DSA-65</span>Made in the browser, never leaves it</div>
+          <div class="hold"><span class="k pq">ML-DSA-65</span>Made in the browser; leaves it only encrypted</div>
           <div class="hold"><span class="k">AES-GCM</span>Encrypted backup, checked before funding</div>
         </div>
       </div>
@@ -109,7 +109,7 @@
         <div class="top"><span class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 13h.01M15 13h.01M9 16.5h6"/></svg></span>
           <div><h3>AI agent</h3><div class="where">server side · scripted or Claude</div></div></div>
         <div class="holds">
-          <div class="hold"><span class="k ag">agent key</span>Can ask the vault to pay. Nothing else</div>
+          <div class="hold"><span class="k ag">agent key</span>Can only pay inside the mandate</div>
           <div class="hold"><span class="k">tools</span><span class="mono" style="font-size:15px">pay · fetch_page</span></div>
           <div class="hold"><span class="k">threat</span>Prompt-injected, or key stolen</div>
         </div>
@@ -133,7 +133,7 @@
       </div>
       <div class="wire">
         <div class="line c-agent"></div><svg class="ah down c-agent" viewBox="0 0 20 14"><path d="M0 0h20L10 14z"/></svg>
-        <div class="lbl"><b><span class="n bg-agent">2</span>Ask to pay</b><code>agentPay(payee, amount, invoice)</code></div>
+        <div class="lbl"><b><span class="n bg-agent">2</span>Ask to pay</b><code>agentPay(mandate, payee, amount, ref)</code></div>
       </div>
       <div class="wire">
         <div class="line c-pay"></div><svg class="ah up c-pay" viewBox="0 0 20 14"><path d="M10 0l10 14H0z"/></svg>
@@ -166,7 +166,7 @@
       <div class="lib"><div class="t"><b>tUSD8</b><span class="g">6 decimals</span></div><p>Aevum's test stablecoin. The only token the vault holds.</p></div>
     </div>
 
-    <div class="foot"><span><b>33</b> vault tests + <b>7</b> invariants · <b>26</b> verifier tests · Shanghai opcode check in CI · EIP-712 bound to chain and vault</span><span>github.com/ZhenYan1214/twinseal</span></div>
+    <div class="foot"><span><b>41</b> vault tests + <b>7</b> invariants · <b>26</b> verifier tests · Shanghai opcode check in CI · EIP-712 bound to chain and vault</span><span>github.com/ZhenYan1214/twinseal</span></div>
   </div>
 </body>
 </html>

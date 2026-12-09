@@ -38,10 +38,12 @@ The other parameter sets (`ZKNOX_dilithium.sol`, ML-DSA-44) still use upstream's
 
 - Aevum enforces the 24,576-byte limit exactly (24,577 bytes is refused); the verifier fits.
 - Deploying the helper and the verifier, `setKey` and `verify` all run on Aevum's EVM: a real signature returns
-  the selector, a tampered one `0xFFFFFFFF`. `setKey` uses 8.47M gas, `verify` 1.55M (the block limit is 30M).
-- Not checked: zkEVM counters (steps, Keccak, Poseidon) also cap a transaction, apart from gas, and the public
-  RPC's `zkevm_estimateCounters` fails. Only a real transaction shows whether `setKey` (two 20 KB SSTORE2
-  contracts) and a mandate with its `verify` fit.
+  the selector, a tampered one `0xFFFFFFFF`. `setKey` uses 8.47M gas of execution (8.87M as a whole transaction, with its ~40 KB of calldata), `verify` 1.55M (the block limit is 30M).
+- zkEVM counters (steps, Keccak, Poseidon) also cap a transaction, apart from gas, and the public RPC's
+  `zkevm_estimateCounters` fails, so only real transactions could tell. They fit: on Aevum testnet, `setKey`
+  ([8.87M gas](https://explorer-test.qday.info/tx/0x7c2a656f67673a9d2e2f431eab69a27a9a821d7db37fe021f3792d74bef0c588)), a proof of possession
+  with one `verify` ([1.72M](https://explorer-test.qday.info/tx/0x4c35ac6f7c37283501628df7e1d25df9842b6f132b47cc36e2011c04ebf9ba1f)) and a mandate
+  with ECDSA + `verify` ([1.88M](https://explorer-test.qday.info/tx/0x1060a18a674259df6f054e5c69d6d1e456438d4a733973829dfa7b5c9672ef59)) all went through.
 
 Removed from the copy to keep the repository small: `c-lowram/`, `c-ref/`, `dilizkium/`, `pythonref/`, `js/`
 (the ML-DSA-65 JavaScript signer files now live in `packages/pq/src/zknox/`). Tests that call the Python

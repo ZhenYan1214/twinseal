@@ -175,9 +175,10 @@ contract VaultHandler is Test {
         (uint128 balance,, uint64 wNonce,,) = vault.account(owners[o]);
         amount = uint128(bound(amount, 0, balance));
         // signed before the prank: an external call in the arguments would use the prank up
-        bytes memory sig = pq.fakeSign(pqKeys[o], vault.withdrawDigest(owners[o], owners[o], amount, wNonce));
+        uint64 deadline = uint64(block.timestamp + 1 hours);
+        bytes memory sig = pq.fakeSign(pqKeys[o], vault.withdrawDigest(owners[o], owners[o], amount, wNonce, deadline));
         vm.prank(owners[o]);
-        vault.withdraw(owners[o], amount, sig);
+        vault.withdraw(owners[o], amount, deadline, sig);
         withdrawals++;
     }
 
@@ -336,10 +337,11 @@ contract VaultHandler is Test {
             // withdraw the owner's balance: the stranger has no post-quantum key, and the owner's signature names the owner
             uint256 o = sel % 2;
             (uint128 balance,, uint64 wNonce,,) = vault.account(owners[o]);
-            bytes32 d = vault.withdrawDigest(owners[o], stranger, balance, wNonce);
+            uint64 deadline = uint64(block.timestamp + 1 hours);
+            bytes32 d = vault.withdrawDigest(owners[o], stranger, balance, wNonce, deadline);
             bytes memory ownerSig = pq.fakeSign(pqKeys[o], d);
             vm.prank(stranger);
-            try vault.withdraw(stranger, balance, ownerSig) {
+            try vault.withdraw(stranger, balance, deadline, ownerSig) {
                 _flag("a stranger withdrew");
             } catch {}
         } else if (what == 5) {

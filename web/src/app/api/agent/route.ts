@@ -5,7 +5,8 @@ import { twinSealOn } from "@/lib/twinseal";
 import { twinSealVaultAbi } from "@/lib/twinsealAbi";
 import { attacks, ATTACKER, type AttackId } from "@/lib/attacks";
 import { issueInvoice } from "@/lib/datashop.server";
-import { agentAccount, agentPay, cancelHeld, clients, demoHealth, invoiceRef, outOfGas, recycle, revertName, sendAs, type Outcome } from "@/lib/agent.server";
+import { agentAccount, agentPay, cancelHeld, clearStaleHeld, clients, demoHealth, invoiceRef, outOfGas, recycle, revertName, sendAs, type Outcome } from "@/lib/agent.server";
+import { envNumber } from "@/lib/envNumber";
 import { clientIp, limited, overDaily } from "@/lib/ratelimit.server";
 
 /**
@@ -15,9 +16,12 @@ import { clientIp, limited, overDaily } from "@/lib/ratelimit.server";
  * Reverting calls (withdraw, approve, createMandate) are only simulated: a revert costs gas and proves nothing more.
  */
 export const runtime = "nodejs";
+// the salami attack waits for up to eight receipts in a row
+export const maxDuration = 120;
 
-const PER_IP_PER_MINUTE = 6;
-const DAILY_RUNS = Number(process.env.AGENT_DAILY_RUN_LIMIT ?? 300);
+// enough to click through every attack with the Playground's Next button; the daily limit bounds the total
+const PER_IP_PER_MINUTE = 12;
+const DAILY_RUNS = envNumber("AGENT_DAILY_RUN_LIMIT", 300);
 const usd = (s: string) => parseUnits(s, 6);
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
@@ -38,13 +42,14 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  if (limited(`agent:${clientIp(req)}`, PER_IP_PER_MINUTE)) return fail("Too many tries. Wait a minute.", 429);
+  if (limited(`agent:${clientIp(req)}`, PER_IP_PER_MINUTE)) return fail(`That's faster than the demo allows (${PER_IP_PER_MINUTE} tries a minute). Wait a few seconds and press it again.`, 429);
   let body: Record<string, unknown>;
   try {
     body = await req.json();
   } catch {
     return fail("Invalid JSON.");
   }
+  if (!body || typeof body !== "object") return fail("Invalid JSON.");
   const net = networkFor(body.chainId);
   const d = net && twinSealOn(net.key);
   const agent = net && agentAccount(net);
@@ -54,6 +59,7 @@ export async function POST(req: Request) {
   const noGas = await outOfGas(net, d, agent);
   if (noGas) return fail(noGas, 503);
   if (overDaily("agent-runs", DAILY_RUNS)) return fail("The demo agent reached its daily limit. Try tomorrow.", 503);
+  await clearStaleHeld(net, d, agent).catch((e) => console.error("[held]", e));
 
   const { vault, demo } = d;
   const { pub } = clients(net, agent);
@@ -154,7 +160,7 @@ export async function POST(req: Request) {
               address: vault,
               abi: twinSealVaultAbi,
               functionName: "withdraw",
-              args: [ATTACKER, balance, toHex(new Uint8Array(3309))],
+              args: [ATTACKER, balance, BigInt(Math.floor(Date.now() / 1000) + 600), toHex(new Uint8Array(3309))],
             }),
           ),
         );

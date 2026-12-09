@@ -122,6 +122,56 @@ await send("owner approves request 1", vaultAsOwner.approve(1));
 await send("owner revokes mandate", vaultAsOwner.revoke(mandateId));
 const r5 = await send("agentPay after revoke (refused)", vaultAsAgent.agentPay(mandateId, shopA, 100_000n, ref));
 
+// 7. Withdraw: the owner's wallet sends it, with a real ML-DSA-65 signature over recipient, amount, nonce and deadline
+const errorOf = async (call) => {
+  try {
+    await call();
+    return "did not revert";
+  } catch (e) {
+    const data = e.data ?? e.info?.error?.data ?? "";
+    const hit = vault.interface.fragments.find((f) => f.type === "error" && data.startsWith(vault.interface.getError(f.name).selector));
+    return hit ? hit.name : "reverted: " + (e.shortMessage ?? e.message);
+  }
+};
+async function withdrawSig(secretKey, amount) {
+  const [, , wn] = await vault.account(owner.address);
+  const deadline = BigInt((await provider.getBlock("latest")).timestamp + 1800);
+  const d = await vault.withdrawDigest(owner.address, owner.address, amount, wn, deadline);
+  return { deadline, sig: sign(ethers.getBytes(d), secretKey) };
+}
+const w1 = await withdrawSig(pq.secretKey, 1_000_000n);
+const wrongKey = await withdrawSig(keygen(crypto.getRandomValues(new Uint8Array(32))).secretKey, 1_000_000n);
+const stolenWallet = await errorOf(() => vaultAsOwner.withdraw.staticCall(owner.address, 1_000_000n, wrongKey.deadline, wrongKey.sig));
+const otherSender = await errorOf(() => vault.connect(agent).withdraw.staticCall(owner.address, 1_000_000n, w1.deadline, w1.sig));
+await send("withdraw 1.00 (wallet + ML-DSA-65)", vaultAsOwner.withdraw(owner.address, 1_000_000n, w1.deadline, w1.sig));
+const replayWithdraw = await errorOf(() => vaultAsOwner.withdraw.staticCall(owner.address, 1_000_000n, w1.deadline, w1.sig));
+
+// 8. Key rotation: the new key and the current key both sign; mandates signed with the old key stop working
+const pq2 = keygen(crypto.getRandomValues(new Uint8Array(32)));
+const pointers2 = await vAsOwner.setKey.staticCall(publicKeyToBlob65(pq2.publicKey));
+await send("upload a second ML-DSA-65 key (setKey)", vAsOwner.setKey(publicKeyToBlob65(pq2.publicKey)));
+const [, nonce2] = await vault.account(owner.address);
+const rotDigest = ethers.getBytes(await vault.setPqKeyDigest(owner.address, ethers.keccak256(pointers2), nonce2));
+const newOnly = await errorOf(() => vaultAsOwner.setPqKey.staticCall(pointers2, sign(rotDigest, pq2.secretKey), "0x"));
+const oldMandate = { ...mandate, nonce: nonce2 };
+const oldMandateDigest = await vault.mandateDigest(oldMandate);
+const oldMandateSigs = [ownerKey.signingKey.sign(oldMandateDigest).serialized, sign(ethers.getBytes(oldMandateDigest), pq.secretKey)];
+await send("setPqKey rotation (2 ML-DSA verifies)", vaultAsOwner.setPqKey(pointers2, sign(rotDigest, pq2.secretKey), sign(rotDigest, pq.secretKey)));
+const staleMandate = await errorOf(() => vault.createMandate.staticCall(oldMandate, payees, ...oldMandateSigs));
+const oldKeyWithdraw = await withdrawSig(pq.secretKey, 1_000_000n);
+const withOldKey = await errorOf(() => vaultAsOwner.withdraw.staticCall(owner.address, 1_000_000n, oldKeyWithdraw.deadline, oldKeyWithdraw.sig));
+const w2 = await withdrawSig(pq2.secretKey, 1_000_000n);
+await send("withdraw 1.00 with the new key", vaultAsOwner.withdraw(owner.address, 1_000_000n, w2.deadline, w2.sig));
+
+const checks = [
+  ["withdraw with the wallet but another ML-DSA key", stolenWallet, "BadPqSignature"],
+  ["withdraw with the owner's ML-DSA signature from another wallet", otherSender, "NoPqKey"],
+  ["replaying a used withdraw signature", replayWithdraw, "BadPqSignature"],
+  ["key change signed by the new key only", newOnly, "BadPqSignature"],
+  ["mandate signed before the key change", staleMandate, "BadNonce"],
+  ["withdraw signed with the replaced key", withOldKey, "BadPqSignature"],
+];
+
 const reasons = ["None", "Revoked", "Expired", "PayeeNotAllowed", "OverPerPaymentCap", "OverDailyCap", "OverTotalCap", "InsufficientBalance", "ZeroAmount", "DuplicateRef", "TooManyHeld"];
 const refusedWhy = (r) => {
   const l = r.logs.map((x) => { try { return vault.interface.parseLog(x); } catch { return null; } }).find((x) => x?.name === "Refused");
@@ -134,3 +184,10 @@ console.log("bad ML-DSA signature refused:", refusedBadPq);
 console.log("attacker payment refused because:", refusedWhy(r2));
 console.log("after revoke refused because:", refusedWhy(r5));
 console.log("shopA balance:", (await token.balanceOf(shopA)).toString(), "shopB balance:", (await token.balanceOf(shopB)).toString(), "attacker:", (await token.balanceOf(attacker)).toString());
+console.table(checks.map(([what, got, want]) => ({ what, got, ok: got === want ? "ok" : `EXPECTED ${want}` })));
+const failed = checks.filter(([, got, want]) => got !== want).length + (refusedBadPq.startsWith("refused") ? 0 : 1) + gasLog.filter(([, , st]) => st !== "ok").length;
+if (failed) {
+  console.error(`${failed} check(s) failed`);
+  process.exit(1);
+}
+console.log("all checks passed");
