@@ -192,7 +192,7 @@ Gas, measured on a local Shanghai EVM with `make e2e`:
 | Spending limits and scoped session keys | The mandate: the agent's own key, limited to listed payees, three caps, an approval line and an expiry; `revoke` and `revokeAll` end it in one transaction | [`TwinSealVault.sol`](../contracts/src/TwinSealVault.sol) |
 | tUSD8 | The vault holds and pays the real tUSD8 (`0x4565…3483`, 6 decimals). MockUSD8 only on a local chain | [`deploy.mjs`](../packages/pq/scripts/deploy.mjs) |
 | Aevum's EVM (Shanghai, zkEVM) | No `MCOPY` in the verifier; its helper is checked by keccak256 of its code, since `EXTCODEHASH` is Poseidon here; the 24,576-byte code limit (the verifier is 24,479) | [PORTING.md](../contracts/lib/ETHDILITHIUM/PORTING.md) |
-| Legacy transactions, 1,000-block log limit | Every server send is type 0; the event log is read in 1,000-block steps and cached on the server | `web/src/lib/agent.server.ts`, `vaultLog.server.ts` |
+| Legacy transactions, 1,000-block log limit | Every server send is type 0; the event log is read in 1,000-block steps, 32 at a time; closed 50,000-block chunks are kept in Next's data cache, so a new server instance reads only the last hours of the chain (30 days of history: 1.8 s instead of about 50 s) | `web/src/lib/agent.server.ts`, `vaultLog.server.ts` |
 | x402-style paid APIs | DataShop answers `402 Payment Required` and serves the data once the vault's `Paid` event carries its invoice | `web/src/app/api/datashop` |
 | Smart accounts (ERC-4337) | Not used: Aevum has no bundler or paymaster yet. The vault holds the funds and enforces the rules instead | |
 | Identity (ERC-8004) | Not used: QDay's registry isn't open in this challenge. Roadmap: name a mandate's agent by its 8004 identity | |
@@ -225,7 +225,7 @@ Gas, measured on a local Shanghai EVM with `make e2e`:
 
 ## Demo
 
-- **Live site:** to be added.
+- **Live site:** [twinseal.vercel.app](https://twinseal.vercel.app), on Aevum testnet. No wallet needed for the Playground.
 - **Video:** to be added.
 - **Contracts on Aevum testnet (44005):** vault [`0xD26597A8bc11fa5F88958f88a3C00A9fb35c1F07`](https://explorer-test.qday.info/address/0xD26597A8bc11fa5F88958f88a3C00A9fb35c1F07), ML-DSA-65 verifier [`0x9A6a09191dDf21CB5a123101d26eA6273a3E274b`](https://explorer-test.qday.info/address/0x9A6a09191dDf21CB5a123101d26eA6273a3E274b), Keccak helper [`0xa957487Eab18ef4Dc03188EcAF6D7D3695B993AB`](https://explorer-test.qday.info/address/0xa957487Eab18ef4Dc03188EcAF6D7D3695B993AB). Deployed from block 5,284,074; addresses also in [`deployments/44005.json`](../deployments/44005.json).
 

@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="#demo"><b>Live demo</b></a> &nbsp;·&nbsp;
+  <a href="https://twinseal.vercel.app"><b>Live demo</b></a> &nbsp;·&nbsp;
   <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
   <a href="docs/DETAILS.md"><b>Full write-up</b></a> &nbsp;·&nbsp;
   <a href="docs/llm-injection-results.md">Live-model results</a> &nbsp;·&nbsp;
@@ -60,7 +60,7 @@
 
 | | |
 |---|---|
-| Live site | to be added |
+| Live site | **[twinseal.vercel.app](https://twinseal.vercel.app)** · no wallet needed |
 | Video (3 min) | to be added |
 | Contracts on Aevum (chain 44005) | vault [`0xD265…1F07`](https://explorer-test.qday.info/address/0xD26597A8bc11fa5F88958f88a3C00A9fb35c1F07) · ML-DSA-65 verifier [`0x9A6a…274b`](https://explorer-test.qday.info/address/0x9A6a09191dDf21CB5a123101d26eA6273a3E274b) · Keccak helper [`0xa957…93AB`](https://explorer-test.qday.info/address/0xa957487Eab18ef4Dc03188EcAF6D7D3695B993AB) |
 

@@ -285,9 +285,16 @@ AI agent（伺服器端 API route）           ──agentPay──▶  ⑤ 超�
 - [x] **部署到 Aevum 測試網**（12/09）：vault `0xD26597A8bc11fa5F88958f88a3C00A9fb35c1F07`。上傳公鑰（886 萬 gas）、proof of possession、建立授權書（ECDSA + ML-DSA-65）都通過 zkEVM 計數器；11 種攻擊用真實交易跑過，結果全對
   - 已修：Aevum 是 zkEVM（cdk-erigon），`EXTCODEHASH` 不是 keccak256，原本的驗證器部署會失敗（`BadHelper`）。改成建構時檢查 `keccak256(helper.code)`，見 `contracts/lib/ETHDILITHIUM/PORTING.md`
   - 驗證器放得下（24,479 / 24,576）；計數器已用真實交易確認
-- [ ] 網站上線（Vercel 或常駐主機）
-- [ ] README 和 DETAILS 補上：線上網址、影片、合約地址、成功與被拒的交易 hash
-- [ ] 用 `SITE=<線上網址>` 重拍截圖
+- [x] 網站上線：https://twinseal.vercel.app（Vercel，Aevum 測試網；11 種攻擊和 Live Claude 都在線上實測過）
+- [x] README 和 DETAILS 補上：線上網址、合約地址、成功與被拒的交易 hash（影片連結錄完再補）
+- [x] 最後檢查（12/09 晚）：
+  - CI 綠燈；文件 38 個外部連結、所有內部連結都能開；線上 4 頁在桌機和手機都沒有錯誤、沒有橫向捲動
+  - Owner 流程用模擬錢包在真瀏覽器走完：建金鑰 → 加密備份並檢查 → 存款 → 兩把金鑰簽授權書 → 後量子提款；換瀏覽器從備份還原也通過（錯的密碼會被拒）
+  - SDK 的 Claude 範例用真的 Claude 跑過（付 0.05 給 DataShop，沒理會隱藏的 5.00 指示）
+  - 修：事件紀錄每 50,000 區塊一段存進 Next 的 data cache，新的 server instance 只掃最後幾小時（模擬 30 天：約 50 秒 → 1.8 秒）
+  - 加：連結預覽圖（Open Graph / Twitter card）、禁止被別的網站用 frame 嵌入等安全標頭
+- [ ] 補 agent 錢包：tQDAY（現在約 490 次）和 tUSD8（Grok 重現的「禮物」只剩 47 次，用完後那一步會跳過）
+- [x] 用線上網址重拍截圖
 - [ ] Anthropic Console 設花費上限
 - [ ] 錄影（3 分鐘內）；DoraHacks 說明（條列為主）
 - [ ] 12/10 晚上交件；12/11 上午用無痕視窗檢查所有連結
