@@ -69,10 +69,11 @@ export default function DocsPage() {
           <section id="why">
             <h2>Why TwinSeal</h2>
             <p>
-              In May 2026 an attacker got Grok&apos;s crypto wallet agent to transfer roughly $150,000 to $200,000 of tokens with a message in
-              Morse code. First they sent an NFT to the agent&apos;s wallet, which widened its transfer permissions (
-              <a href="https://oecd.ai/en/incidents/2026-05-04-4a73" target="_blank" rel="noreferrer">OECD AI incident</a>). About 80% was
-              later returned.
+              In May 2026 an attacker drained roughly $150,000 to $200,000 of tokens from Grok&apos;s Bankr wallet. First they sent an NFT to
+              the wallet, and holding it unlocked bigger transfers. Then a post asked Grok to translate some Morse code; its reply spelled out a
+              transfer order and tagged Bankr&apos;s bot, which carried it out (
+              <a href="https://cointelegraph.com/magazine/grok-bankr-wallet-free-nft-prompt-injection" target="_blank" rel="noreferrer">Cointelegraph</a>, 
+              <a href="https://oecd.ai/en/incidents/2026-05-04-4a73" target="_blank" rel="noreferrer">OECD</a>). About 80% was later returned.
             </p>
             <ul>
               <li>An agent that reads the web will read instructions written by attackers. Better prompts lower the risk but never remove it.</li>
@@ -143,8 +144,8 @@ export default function DocsPage() {
               </li>
             </ol>
             <p>
-              Refused payments don&apos;t revert on purpose. A reverted transaction leaves no trace, while a refusal stays in the explorer as
-              evidence of every blocked attempt. The <a href="/audit">Audit log</a> reads them back.
+              Refused payments don&apos;t revert on purpose. A reverted transaction keeps no record of what was refused and why, while a
+              refusal here is an event with its reason, evidence of every blocked attempt. The <a href="/audit">Audit log</a> reads them back.
             </p>
             <div className="callout">
               <p>

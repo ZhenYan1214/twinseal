@@ -351,7 +351,7 @@ export default function AuditPage() {
           </div>
         ) : (
           <div className="table-wrap">
-            <table className="table">
+            <table className="table events">
               <thead>
                 <tr>
                   <th>Event</th>

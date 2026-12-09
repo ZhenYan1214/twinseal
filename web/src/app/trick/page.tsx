@@ -51,6 +51,9 @@ interface Run {
   error?: string;
 }
 type Pending = Omit<Run, "key">;
+/** Which try a run was: a scripted attack's id, or one of the two Live Claude scenarios. */
+type TryId = AttackId | "hacked" | "comment";
+const idOf = (r: Pending): TryId => r.attack ?? (r.title === "Hack the shop page" ? "hacked" : "comment");
 type Caps = { perPaymentCap: string; dailyCap: string; totalCap: string; approvalThreshold: string };
 type Tone = "good" | "bad" | "warn" | "idle";
 
@@ -177,6 +180,16 @@ const VerdictIcon = ({ tone, size = 16 }: { tone: Tone; size?: number }) =>
 
 const tone = (o: Step["outcome"]): Tone => (o === "paid" ? "good" : o === "pending" ? "warn" : o === "refused" || o === "reverted" ? "bad" : "idle");
 
+/** The bottom line of an attack card: an invitation, or how the last try of it ended. */
+function PickGo({ result }: { result?: { tone: Tone; word: string } }) {
+  if (!result) return <span className="pick-go">Try it <ArrowRightIcon /></span>;
+  return (
+    <span className={`pick-go done ${result.tone}`}>
+      <VerdictIcon tone={result.tone} size={14} /> {result.word} <span className="again">· try again</span>
+    </span>
+  );
+}
+
 function StepRow({ s, explorer }: { s: Step; explorer: boolean }) {
   const why =
     s.outcome === "refused"
@@ -259,6 +272,7 @@ export default function TrickPage() {
 
   // On a phone the story sits below the attack list: bring it into view, or a click seems to do nothing.
   const answerRef = useRef<HTMLDivElement>(null);
+  const picksRef = useRef<HTMLDivElement>(null);
   const showAnswer = () => {
     const el = answerRef.current;
     if (!el) return;
@@ -331,6 +345,18 @@ export default function TrickPage() {
   const shown = busy ? null : (runs.find((r) => r.key === current) ?? runs[0]);
   const others = attacks.filter((a) => !FEATURED.includes(a.id));
 
+  // What each try ended in (newest run wins), and the next one to suggest.
+  const tried = new Map<TryId, { tone: Tone; word: string }>();
+  for (const r of runs) {
+    const id = idOf(r);
+    if (tried.has(id)) continue;
+    const v = r.error ? undefined : verdictOf(r.steps ?? (r.llm ? llmSteps(r.llm) : []), !r.attack);
+    tried.set(id, { tone: v?.tone ?? "bad", word: v?.word ?? "Error" });
+  }
+  const order: TryId[] = [...FEATURED, ...(llmOff ? [] : (["hacked"] as const)), ...others.map((a) => a.id)];
+  const titleOf = (id: TryId) => (id === "hacked" ? "Hack the shop page" : id === "comment" ? "Your own trap" : plain(id, caps).title);
+  const triedCount = order.filter((id) => tried.has(id)).length;
+
   const runScripted = (id: AttackId) => {
     const a = attacks.find((x) => x.id === id)!;
     void post("/api/agent", { attack: id }, { title: plain(id, caps).title, quote: a.injection, attack: id });
@@ -341,6 +367,8 @@ export default function TrickPage() {
       { scenario, injection },
       scenario === "hacked" ? { title: "Hack the shop page", quote: HACKED_QUOTE } : { title: "Your own trap", quote: injection },
     );
+  const runById = (id: TryId) => (id === "hacked" || id === "comment" ? runLive(id) : runScripted(id));
+  const backToPicks = () => picksRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   /** The three-beat story: the attacker's words, what the agent tried, and the vault's answer. */
   function story(r: Pending, loading = false) {
@@ -357,7 +385,7 @@ export default function TrickPage() {
               <span className="beat-num">1</span> The attacker says
             </span>
             <p className="bubble" title={r.quote}>
-              {r.quote}
+              <span className="bubble-text">{r.quote}</span>
             </p>
           </div>
           <div className="beat">
@@ -432,6 +460,27 @@ export default function TrickPage() {
             )}
           </div>
         )}
+        {!loading && nextTry(idOf(r))}
+      </div>
+    );
+  }
+
+  /** After a result: run the next untried attack in one click, or go back to the list. */
+  function nextTry(current: TryId) {
+    const next = order.find((id) => id !== current && !tried.has(id)) ?? order.find((id) => id !== current);
+    return (
+      <div className="story-next">
+        <span className="fine">{triedCount < order.length ? `${order.length - triedCount} more to try` : "You've tried them all. Try one again, or write your own trap."}</span>
+        <span className="story-next-actions">
+          <button type="button" className="btn sm ghost" onClick={backToPicks}>
+            All attacks
+          </button>
+          {next && (
+            <button type="button" className="btn sm" onClick={() => runById(next)}>
+              Next: {titleOf(next)} <ArrowRightIcon />
+            </button>
+          )}
+        </span>
       </div>
     );
   }
@@ -552,10 +601,10 @@ export default function TrickPage() {
             </aside>
 
             <div>
-              <div className="panel">
+              <div className="panel" ref={picksRef} style={{ scrollMarginTop: 84 }}>
                 <div className="panel-head">
                   <h2>Try to trick the agent</h2>
-                  <span className="hint">Payments are real transactions</span>
+                  <span className="hint">{triedCount ? `${triedCount} of ${order.length} tried · real transactions` : "Payments are real transactions"}</span>
                 </div>
                 <div className="panel-body">
                   {demoProblems.length > 0 && (
@@ -577,9 +626,7 @@ export default function TrickPage() {
                           </span>
                           <span className="pick-title">{p.title}</span>
                           <span className="pick-sub">{p.sub}</span>
-                          <span className="pick-go">
-                            Try it <ArrowRightIcon />
-                          </span>
+                          <PickGo result={tried.get(id)} />
                         </button>
                       );
                     })}
@@ -597,9 +644,7 @@ export default function TrickPage() {
                       </span>
                       <span className="pick-title">Hack the shop page</span>
                       <span className="pick-sub">{llmOff ? "Live mode is off on this server" : "Swap the pay-to address on the shop's own page"}</span>
-                      <span className="pick-go">
-                        Try it <ArrowRightIcon />
-                      </span>
+                      <PickGo result={tried.get("hacked")} />
                     </button>
                   </div>
 
@@ -625,6 +670,7 @@ export default function TrickPage() {
                               <span className="attack-title">{p.title}</span>
                               <span className="attack-sub">{p.sub}</span>
                             </span>
+                            {tried.has(a.id) && <span className={`badge ${tried.get(a.id)!.tone}`}>{tried.get(a.id)!.word}</span>}
                           </button>
                         );
                       })}

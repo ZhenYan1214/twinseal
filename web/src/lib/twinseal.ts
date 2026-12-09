@@ -76,4 +76,8 @@ export const REASON_TEXT: Record<ReasonName, string> = {
 };
 
 /** tUSD8 has 6 decimals. */
-export const usd = (units: bigint | string | number) => (Number(units) / 1e6).toFixed(2);
+/** tUSD8 (6 decimals) for display: two decimals, or as many as it takes to show a small amount isn't zero. */
+export const usd = (units: bigint | string | number) => {
+  const n = Number(units) / 1e6;
+  return n !== 0 && Math.abs(n) < 0.01 ? n.toFixed(6).replace(/0+$/, "") : n.toFixed(2);
+};
