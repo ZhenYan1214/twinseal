@@ -21,7 +21,7 @@ export default function DocsHome() {
 
       <Stats
         items={[
-          { value: "1 flag", label: "from one owner, and every other owner's vault refuses that address" },
+          { value: "1 flag", label: "from one owner, and every vault that relies on vouches refuses that address" },
           { value: "2 seals", label: "to give an agent power: your wallet and an ML-DSA-65 key" },
           { value: "1 click", label: "to take it away: revoke with the wallet alone" },
           { value: "Every refusal", label: "stays on chain as an event, with its reason" },

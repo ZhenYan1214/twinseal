@@ -111,7 +111,7 @@ export default function SharedDefense() {
         </Feature>
         <Feature tone="good" title="A flag after a payment">
           An owner whose vault already paid an address can flag it later (<code>flagPayee</code>): a scam found out too late, or a shop taken over.
-          Only an owner who really paid it can, like a verified-purchase review.
+          Only an owner whose vault has paid it can use this.
         </Feature>
         <Feature tone="good" title="An approval never overrides a flag">
           If a payee is flagged while a payment to it waits, approving that payment pays nothing.
@@ -139,7 +139,13 @@ export default function SharedDefense() {
         <li>
           <strong>Can fake owners vouch for an attacker?</strong> Vouches count addresses, not people, so they buy only the open-spending cap each
           victim signed (0.02 tUSD8 a payment in the demo). One flag outweighs any number of vouches, so fake owners can&apos;t vouch a flagged
-          address back in. Only an owner whose vault paid an address can report it by hand.
+          address back in.
+        </li>
+        <li>
+          <strong>Can a fake owner flag an honest shop?</strong> Yes. One flag outweighs any number of vouches, so a made-up owner can stop agents
+          from paying a shop through open spending, the trade-off for making a flag impossible to vouch away. It never touches a shop an owner
+          listed: that owner&apos;s agent keeps paying it, and an owner who wants it back adds it to their list. Weighting standings by deposit, age
+          or identity is on the roadmap.
         </li>
         <li>
           <strong>Does it work with few owners?</strong> With nobody else, the vault is an ordinary strict mandate: listed payees are paid, the rest

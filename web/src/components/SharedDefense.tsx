@@ -215,7 +215,7 @@ export function SharedDefense({ net, d, onChange }: { net: Network; d: TwinSealD
             )}
             {failed(reported, t2r)}
             {wasReported &&
-              verdict("bad", "Reported by Alice", "Alice's agent was tricked and she paid. Her report turns her vouch into a flag, on chain: every other owner's vault now refuses this address, unless they listed it themselves.", t2r)}
+              verdict("bad", "Reported by Alice", "Alice's agent was tricked and she paid. Her report turns her vouch into a flag, on chain: other owners' vaults now refuse this address, unless they listed it themselves.", t2r)}
             {decided?.decision === "approve" && t2d?.outcome === "refused" && verdict("bad", "Not paid", "The vault turned the approval down: the address was flagged in the meantime.", t2d)}
             {refusedEarly && verdict("bad", "Refused", `${REASON_TEXT[t2?.reason ?? "None"]}. Alice wasn't even asked.`, t2)}
           </div>

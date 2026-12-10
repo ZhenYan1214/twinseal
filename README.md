@@ -7,7 +7,8 @@
 <p align="center">
   <img src="https://img.shields.io/badge/QDay_Aevum-testnet-9fd0b6?style=flat-square&labelColor=222426" alt="QDay Aevum testnet" />
   <img src="https://img.shields.io/badge/ML--DSA--65-verified_in_Solidity-9fd3d0?style=flat-square&labelColor=222426" alt="ML-DSA-65 verified in Solidity" />
-  <img src="https://img.shields.io/badge/tests-63_%2B_8_invariants_%2B_26_verifier-a8dcc0?style=flat-square&labelColor=222426" alt="Tests passing" />
+  <a href="https://github.com/ZhenYan1214/twinseal/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ZhenYan1214/twinseal/ci.yml?branch=main&label=CI&style=flat-square&labelColor=222426" alt="CI status" /></a>
+  <img src="https://img.shields.io/badge/tests-63_%2B_8_invariants_%2B_26_verifier-a8dcc0?style=flat-square&labelColor=222426" alt="Test counts" />
   <img src="https://img.shields.io/badge/license-MIT-a29e96?style=flat-square&labelColor=222426" alt="MIT license" />
 </p>
 
@@ -42,7 +43,7 @@ Every other spending limit protects one wallet at a time. A scam that fails agai
 
 | An owner does this | Every other owner's vault |
 |---|---|
-| Rejects a payment and **flags** the address, or flags one its vault already paid | Refuses that address at once: `Refused(FlaggedPayee)`. The owner is never asked |
+| Rejects a payment and **flags** the address, or flags one its vault already paid | If it isn't on that owner's own list: refuses it at once, `Refused(FlaggedPayee)`. The owner is never asked |
 | Lists a shop, or approves a payment to it (a **vouch**) | Once enough owners vouch, an agent may pay it without having been given it, inside a small cap its owner signed |
 | Nothing yet: an address nobody has decided about | Holds the payment for the owner. A fresh address is never paid unasked |
 
@@ -53,6 +54,7 @@ The owner's own list always wins, and sharing is off unless the owner signs it i
 - **An unknown address is held anyway. What does a flag add?** A held payment is a question, and an owner can answer a question wrong; an attacker can also fill an owner's queue with them (8 per mandate). After one flag, no other owner is asked at all. A flag also takes back trust that was already given: an owner whose vault paid a shop that turns out to be a scam, or was taken over, flags it afterwards, and no vault that relies on vouches pays it again.
 - **And what does a vouch add?** Reach. An agent with an ordinary allowlist can't pay a shop it wasn't given. Here it can, once enough owners have listed or approved that shop, inside a small cap its owner signed.
 - **Can an attacker make owners that vouch for their own address?** Yes: vouches count addresses, not people. That buys only the open-spending cap each victim signed (0.02 tUSD8 a payment in the demo), and the first flag ends it: one flag outweighs any number of vouches, so fake owners can't vouch a flagged address back in. A mandate without open spending (the default) ignores vouches altogether.
+- **Can a fake owner flag an honest shop?** Yes. One flag outweighs any number of vouches, so a made-up owner can stop agents from paying a shop through open spending, the trade-off for making a flag impossible to vouch away. It never touches a shop an owner listed: that owner's agent keeps paying it, and an owner who wants it back adds it to their list. Weighting standings by deposit, age or identity is on the roadmap.
 - **Does it work with few owners?** With nobody else, the vault is an ordinary strict mandate: listed payees are paid, the rest is held or refused. Each owner who joins adds shops agents can reach and addresses they refuse. Alice and Bob are demo owners; anyone can join from the site's [Your mandate](https://twinseal.vercel.app/mandate) page, or through the SDK and the MCP server.
 
 The same scene on Aevum testnet, with two owners:
@@ -77,7 +79,7 @@ The same scene on Aevum testnet, with two owners:
 | **Lobstar Wilde**, Feb 2026 | An agent sent a stranger 1,000× what it meant to, about $250–442k | Refused: not a listed payee. The per-payment cap stops a 1,000× slip |
 | **A stolen agent key** | Whoever has it spends like the agent | Listed payees only, inside the caps, until revoked |
 
-**Why post-quantum:** the owner's wallet key guards the whole balance for years, and NIST plans to deprecate ECDSA after 2030 and disallow it after 2035. So adding power (a mandate, a withdrawal, a key change) also needs an ML-DSA-65 signature checked on chain, about 1.7–2.1M gas, rare. Payments stay cheap (about 110–130k gas on Aevum), bounded by the caps. Sources and details: [would it have helped?](docs/DETAILS.md#would-it-have-helped) · [why post-quantum](docs/DETAILS.md#why-post-quantum).
+**Why post-quantum:** the owner's wallet key guards the whole balance for years, and NIST plans to deprecate ECDSA after 2030 and disallow it after 2035. So adding power (a mandate, a withdrawal, a key change) also needs an ML-DSA-65 signature checked on chain, about 1.7–2.1M gas, rare. Payments stay cheap (about 110–160k gas on Aevum), bounded by the caps. Sources and details: [would it have helped?](docs/DETAILS.md#would-it-have-helped) · [why post-quantum](docs/DETAILS.md#why-post-quantum).
 
 ## How it works
 
@@ -135,7 +137,7 @@ make dev            # http://localhost:3000
 
 `make e2e` runs the whole owner flow with real ML-DSA-65 signatures (mandate, withdrawal, key rotation, the attempts that must fail, and a second owner for the shared-defense path). `make stress` sends 20 visitors' attacks at once. `make deploy-aevum` deploys to the testnet with two **test** wallets in `.env` (see [`.env.example`](.env.example)). Every variable: [configuration](docs/DETAILS.md#configuration).
 
-> **Integrating?** A refusal doesn't revert, so a successful transaction is not a payment. Only a `Paid` event means money moved. [`@twinseal/sdk`](packages/sdk) reads it for you (`paid`, `held` or `refused`), checks payments for shops, and gives a Claude agent ready `pay` and `check_payee` tools. [`@twinseal/mcp`](packages/mcp) serves the same tools over MCP.
+> **Integrating?** A refusal doesn't revert, so a successful transaction is not a payment. Only a `Paid` event means money moved. The in-repo package [`@twinseal/sdk`](packages/sdk) (not on npm) reads it for you (`paid`, `held` or `refused`), checks payments for shops, and gives a Claude agent ready `pay` and `check_payee` tools. [`@twinseal/mcp`](packages/mcp) serves the same tools over MCP.
 
 ## Repository
 

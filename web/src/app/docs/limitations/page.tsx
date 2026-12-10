@@ -33,7 +33,7 @@ export default function Limitations() {
           open spending ignores vouches altogether. Weighting by deposit, age or identity is on the roadmap.
         </Feature>
         <Feature title="A false flag can't touch your list">
-          It refuses open payments to that shop only for owners who didn&apos;t list it themselves. To flag an address by hand, an owner must have paid it first.
+          It refuses open payments to that shop only for owners who didn&apos;t list it themselves. A made-up owner can flag an honest shop: that is the price of a flag that vouches can&apos;t outvote.
         </Feature>
         <Feature title="One Sentinel per vault">
           It records the decisions of this vault&apos;s owners. Other contracts can read it but not write to it.

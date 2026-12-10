@@ -64,7 +64,7 @@ export default function PostQuantum() {
             <tr><td>Register it with a proof of possession</td><td>1.72M</td><td>once per key</td></tr>
             <tr><td>Create a mandate (ECDSA + ML-DSA-65)</td><td>1.8–2.1M</td><td>per mandate; each listed payee adds a vouch</td></tr>
             <tr><td>Withdraw (wallet + ML-DSA-65)</td><td>~1.65M</td><td>per withdrawal</td></tr>
-            <tr><td>Agent payment: paid · refused</td><td>110–130k · 33–45k</td><td>per payment</td></tr>
+            <tr><td>Agent payment: paid · refused</td><td>110–160k · 33–75k</td><td>per payment</td></tr>
           </tbody>
         </table>
       </div>
