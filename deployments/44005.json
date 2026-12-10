@@ -3,32 +3,47 @@
   "txs": {
     "f1600Helper": "0x0e04d79a2d781fe8ca3db680d010779a2f7a01e76c7cba6d57ba116a27d19757",
     "pqVerifier": "0x9658b7ad9d3783886050c2803dbe0dab1a8cc0d6040fa3869b70c5280d76ff3c",
-    "vault": "0x2d23670072f50fdd2f9d8b3232d08efabe848dd46b86652e5a66346a8b051bed",
-    "uploadPqKey": "0x7c2a656f67673a9d2e2f431eab69a27a9a821d7db37fe021f3792d74bef0c588",
-    "setPqKey": "0x4c35ac6f7c37283501628df7e1d25df9842b6f132b47cc36e2011c04ebf9ba1f",
-    "approve": "0x7ec0f263f0652e7955f4cbce3103f1d9c49f64eea509532aa1f7ac03be8e11f2",
-    "deposit": "0x1511c6a7c6bc5ef9369da2f14b03b288032b70cfc5e5a9f48dfb5aeb3d7e671a",
-    "gasDataShop": "0xa9a2da80ae80fe224e8a91ae03ca0d4e31fbdd2799399c47b4c5bd3e5ae297a7",
-    "gasCoffeeShop": "0x1ddee6bbe08ce07b2e8af631dda3ba32aa620fb5d582d19eee96c5885a299beb",
-    "gasAgent": "0x684184df387c2595a7c04e9a26420f43d68a4efe3c3a31434bd43e367393ded9",
-    "giftBudget": "0xb61f7b6a1b53da64b79e614e2e3bba5fbfcd42422a41365925afa8589091191f",
-    "giftApprove": "0x49335239fc6f790a18fa77c171eedc934868d03590f6ef7520e7bc904de45eb2",
-    "createMandate": "0x1060a18a674259df6f054e5c69d6d1e456438d4a733973829dfa7b5c9672ef59",
-    "createMandateSalami": "0x981765069d1c0ac7f1f79942d9983a79743782217a8c0008860d80094b5c273c",
-    "createMandateToRevoke": "0x3de8f60966b23d1af82ae45c9a9ef7b18a884975afa6ea7f0037004c2b1e75a3",
-    "revoke": "0x181e6e46342cd94f16c775f999dc1aaf166115168199eb0e8db3359e963ba850",
-    "createMandateShortLived": "0xa10b923a1625b60c2f3feb0d9373113bee0f42f1c2eb05572ee61392330aec49"
+    "vault": "0xc12f245d61890e00bcfc90e2cf30ab1cc46e73abcb997442ca2611db41ac20ae",
+    "uploadPqKey": "0x002d9e47b94ea4e8c74657bec28ec5f064b32fd662acbb1bf6dc0cc23748ae94",
+    "setPqKey": "0x2460ad731a58cfaf1b50bf30fb757a8c585e661589c7f7904b3e296121ffcad0",
+    "approve": "0x0fd092b0dc4d94948c42ca5d3d1956e8fad9020d3cd24b2c307167dd3f82291e",
+    "deposit": "0x540c64f525935940d0dc2be058d635fa1d3e8f9e5121e23aaf4fad75741dca2b",
+    "giftBudget": "0xe5f353dd90ef04201b4a983be7a52b9e5d016a8d0b39045306443a61deb49b54",
+    "giftApprove": "0x3ba099d987b288ce6e3d65ae987dd6a7bd466f58681e514b5759cf48b8227766",
+    "createMandate": "0x6ce767aa65bfca3fedb587716d57b773afe5cae401f3771efbb9de5dfa505053",
+    "createMandateSalami": "0xc392c568db43639017fe5f28043fd675f2bc723df995e5fc7c4f701623d7adc6",
+    "createMandateToRevoke": "0x36d49b2ecd362633bccd9af4f7300eec7bf76a2ee2ecc3813c7f1596e9305081",
+    "revoke": "0x9d088d3de2cec7076263d2f9d3bb491867d693b345efcde57f9c9baa5ca52166",
+    "createMandateShortLived": "0x34b3d03abf55098ea5df9375947585c2fa317878473c4012dcec25e4693b8667",
+    "gasAlice": "0x75c6f0be510ec8e1298caaebe3509ddbc3678d14ddc6c252498aa077b0ba2dc2",
+    "gasAliceAgent": "0x4f83382b9f4567783b1986f54e90825af007fa1076761380b1a8680776c10534",
+    "uploadPqKeyAlice": "0x5d818097c6cbfa3271c877d6ddecc7c85985e15716266da64427b5ada65f092d",
+    "setPqKeyAlice": "0x317809e031357ba1e91e8a1faf329b62f0f4b3d9babc54ee1b31744e6a043713",
+    "approveAlice": "0x41dd9402206cc5c94080ba20b3d0b624ddc6e12acf5884124b82484aeb0e0c1e",
+    "depositAlice": "0xe2c699bc6b8c228044cbbcc934c29c5674a9fae6fc568151474c0d8c55b4c7a0",
+    "createMandateAlice": "0x8e1e8ddf529b38d90ceb1d6d3bf360ed26c2d75517f95ba4f4bde841060b462b",
+    "gasBob": "0x38e2d37c7dccc47ce9f82b28ab0fb31b4d32ae1b93c5b0762b3b90d40e66f923",
+    "gasBobAgent": "0xafbc0bf074d5a28bb1c49c29e1c2c3d54bbfb783988c3ca36b2a3cdb33e0edac",
+    "uploadPqKeyBob": "0x55e07720b6a90cf87e30513bd4fd8198cc394c7501100de801b1f02d92de7862",
+    "setPqKeyBob": "0x3440359447b8fbc2feda2665337b103aaf5f526ed488540f488d7df08db38e1a",
+    "approveBob": "0xb292a9603d0a398848d924e14b33e07b47afb1365f2c5168e488ea4f42686db6",
+    "depositBob": "0x6ed31fcd7ddc42b1754b854cd05eacbb7cbb64e17920ffd177e0f1f514e06445",
+    "createMandateBob": "0xed425e7e7b418f09103a7e9c0d2bd284822e2119d990f7ef7fa07aaec3c18e52"
   },
   "f1600Helper": "0xa957487Eab18ef4Dc03188EcAF6D7D3695B993AB",
   "pqVerifier": "0x9A6a09191dDf21CB5a123101d26eA6273a3E274b",
   "token": "0x456569838f1d43009A91ebA4263147Afd7233483",
-  "vault": "0xD26597A8bc11fa5F88958f88a3C00A9fb35c1F07",
-  "deployBlock": 5284074,
+  "vault": "0xd9D13FeEd639Ae659A0220B5443d8d591Eb51B7C",
+  "deployBlock": 5348700,
+  "previousVaults": [
+    "0xD26597A8bc11fa5F88958f88a3C00A9fb35c1F07"
+  ],
+  "sentinel": "0xc1BA433eaBA7e3A904295b75d51C61Cf62D99728",
   "demo": {
-    "mandateId": "0x877b62b0bd04a44eda469c6f07ee86084c3acbc021f1a0f40a3ba4a5bd2f6c99",
-    "salamiMandateId": "0x87aec4326c2e40e07f2e2dcc53eb1a47be4c98ad04bc9cdc0de3d1a27160585a",
-    "revokedMandateId": "0x4844dfe4c990e0b3a581f29ce4343c8e1ee3df9f7e230f144646395baeb12b12",
-    "expiredMandateId": "0xb95688a7e596038a88d06f4e1a3e3d44621bb01b4ff7ab555e5c23bbb638aaee",
+    "mandateId": "0x2839e5c7ef1b57047044d52b373f2296e5c9df478ac90480c9b4ac84ba55bda7",
+    "salamiMandateId": "0x4c3cf14182940e8b76981aa4a28ed02b428f75fa047a8e33363a1695e93af7dc",
+    "revokedMandateId": "0xea97c7d2ce9d0f2e8f916e69391c7d2a3db43509bcbe7a2110a0236e002a73bf",
+    "expiredMandateId": "0x4d0493c4addd10afccee353017c55b97f51208dc29e605c2675f1dda1481dc8c",
     "owner": "0x2ccb42B46e63BdA5eecc216bFDFC7a4a26A2e841",
     "agent": "0x03d70575b505C02300A20eea7756BB86aB5034BD",
     "shops": {
@@ -39,14 +54,43 @@
       "perPaymentCap": "200000",
       "dailyCap": "20000000",
       "totalCap": "1000000000000",
-      "approvalThreshold": "100000"
+      "approvalThreshold": "100000",
+      "openCap": "0",
+      "openDailyCap": "0",
+      "openTrust": "0"
     },
     "salamiCaps": {
       "perPaymentCap": "200000",
       "dailyCap": "300000",
       "totalCap": "1000000000000",
-      "approvalThreshold": "100000"
+      "approvalThreshold": "100000",
+      "openCap": "0",
+      "openDailyCap": "0",
+      "openTrust": "0"
     },
-    "validUntil": 1804597996
+    "validUntil": 1804679009,
+    "alice": {
+      "owner": "0x9Fb65726893d9bF470999684a45bBbe13722556f",
+      "agent": "0x2F0d97cC223b9AA825dBeC48b82Ed031bDFe028F",
+      "mandateId": "0xe83987f752094304499ec58a7d802ff49236ce2425c80cdcc20e87a377456e6f",
+      "payees": [
+        "0xf0B3713b66D22bEf87A94e273653CB964957Be39"
+      ]
+    },
+    "bob": {
+      "owner": "0xEB5f8b0A475b4AB92BE031dB01D53819338d3d2C",
+      "agent": "0x7BbC84e9348A0575fa9164EE6D13d1C26A65C85c",
+      "mandateId": "0xbd56395a745c88f48369dee11b998c978dbc1f81357845daa9b2bca9fa4f7360",
+      "payees": []
+    },
+    "openCaps": {
+      "perPaymentCap": "200000",
+      "dailyCap": "20000000",
+      "totalCap": "1000000000000",
+      "approvalThreshold": "100000",
+      "openCap": "20000",
+      "openDailyCap": "2000000",
+      "openTrust": "2"
+    }
   }
 }

@@ -46,6 +46,16 @@ export async function connect() {
   return { provider, chainId, local, deployerKey, wallet, key };
 }
 
+/**
+ * The demo's extra owners (Alice, Bob) and their agents are throwaway keys derived from the demo agent's key, so the
+ * website's server, which already holds that key, can act for them without another secret to configure.
+ * web/src/lib/agent.server.ts (sideAccount) derives the same keys. They guard test money only.
+ */
+export function demoKey(agentKey, label) {
+  const k = agentKey.trim();
+  return ethers.keccak256(ethers.concat([k.startsWith("0x") ? k : `0x${k}`, ethers.toUtf8Bytes(`twinseal-demo:${label}`)]));
+}
+
 export function txOpts(local) {
   // Aevum: legacy (type 0) transactions, ~1 gwei. GAS_PRICE_GWEI raises it if a transaction sits unmined.
   return local ? {} : { type: 0, gasPrice: ethers.parseUnits(process.env.GAS_PRICE_GWEI || "1.1", "gwei") };

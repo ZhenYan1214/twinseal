@@ -32,7 +32,8 @@ export default function HowItWorks() {
         <Step title="The vault checks every rule, on every payment">
           <p>
             Inside the mandate it pays at once. Above the approval threshold it holds the payment for the owner. Anything else is refused: no tokens move,
-            and a <code>Refused</code> event records the attempt and the reason.
+            and a <code>Refused</code> event records the attempt and the reason. For a payee that isn&apos;t on the list, the vault also reads what other
+            owners decided about it: see <a href="/docs/shared-defense">Shared defense</a>.
           </p>
         </Step>
       </Steps>

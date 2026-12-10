@@ -53,6 +53,9 @@ const MANDATE_TYPES = {
     { name: "dailyCap", type: "uint128" },
     { name: "totalCap", type: "uint128" },
     { name: "approvalThreshold", type: "uint128" },
+    { name: "openCap", type: "uint128" },
+    { name: "openDailyCap", type: "uint128" },
+    { name: "openTrust", type: "uint32" },
     { name: "validUntil", type: "uint64" },
     { name: "nonce", type: "uint64" },
   ],
@@ -88,7 +91,7 @@ export default function MandatePage() {
   const { net } = useNetwork();
   const d = twinSealOn(net.key);
   const config = useConfig();
-  const domainOf = () => ({ name: "TwinSealVault", version: "1", chainId: net.chain.id, verifyingContract: d!.vault }) as const;
+  const domainOf = () => ({ name: "TwinSealVault", version: "2", chainId: net.chain.id, verifyingContract: d!.vault }) as const;
   const { address, isConnected, chainId } = useAccount();
   const onChain = isConnected && chainId === net.chain.id;
   const [busy, setBusy] = useState<string | null>(null);
@@ -103,7 +106,12 @@ export default function MandatePage() {
     total: "1.50",
     threshold: "0.10",
     days: "7",
+    openCap: "0.02",
+    openDaily: "0.20",
+    openTrust: "2",
   });
+  // open spending: off means the list only, as before
+  const [open, setOpen] = useState(false);
   const [created, setCreated] = useState<Hex | null>(null);
   // which wizard step is open; null follows the first unfinished one
   const [openStep, setOpenStep] = useState<number | null>(null);
@@ -325,7 +333,7 @@ export default function MandatePage() {
     step("Mandate", async () => {
       if (!pq) throw new Error("This browser doesn't hold your post-quantum key.");
       const list = form.payees.split(/[\s,]+/).filter(Boolean);
-      const problem = checkMandate({ ...form, payees: list }, { owner: address, vault: d.vault }).errors[0];
+      const problem = checkMandate({ ...form, payees: list }, { owner: address, vault: d.vault, open }).errors[0];
       if (problem) throw new Error(problem.text);
       const payees = [...new Set(list.map((a) => getAddress(a)))].sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1)) as Address[];
       const [, nonce] = await readContract(config, { address: d.vault, abi: twinSealVaultAbi, functionName: "account", args: [address!], chainId: net.chain.id });
@@ -337,6 +345,9 @@ export default function MandatePage() {
         dailyCap: parseUnits(form.daily.trim(), 6),
         totalCap: parseUnits(form.total.trim(), 6),
         approvalThreshold: parseUnits(form.threshold.trim(), 6),
+        openCap: open ? parseUnits(form.openCap.trim(), 6) : 0n,
+        openDailyCap: open ? parseUnits(form.openDaily.trim(), 6) : 0n,
+        openTrust: open ? Number(form.openTrust.trim()) : 0,
         validUntil: BigInt(Math.floor(Date.now() / 1000) + Math.round(Number(form.days) * 86400)),
         nonce,
       };
@@ -386,7 +397,7 @@ export default function MandatePage() {
   // payees: known demo shops are shown by name
   const shopName = new Map(Object.entries(d.demo.shops).map(([n, a]) => [a.toLowerCase(), n]));
   const payeeList = form.payees.split(/[\s,]+/).filter(Boolean);
-  const checks = checkMandate({ ...form, payees: payeeList }, { owner: address, vault: d.vault, balance: acct.data?.balance });
+  const checks = checkMandate({ ...form, payees: payeeList }, { owner: address, vault: d.vault, balance: acct.data?.balance, open });
   /** What the checks say about one field: errors in red, then warnings in yellow. */
   const issues = (field: MandateField) => (
     <>
@@ -629,7 +640,7 @@ export default function MandatePage() {
                     </button>
                   </li>
                 ))}
-                {!payeeList.length && <li className="fine">Nobody yet. Add at least one.</li>}
+                {!payeeList.length && <li className="fine">{open ? "Nobody on the list: every payee goes through the rule below." : "Nobody yet. Add at least one."}</li>}
               </ul>
               <div className="inline-form">
                 <input
@@ -658,6 +669,26 @@ export default function MandatePage() {
               {money("daily", "Most per day", "Counted from midnight UTC.")}
               {money("total", "Most in total", "The most it can ever spend.")}
               {money("days", "Valid for", "After that the rules stop working.", "days")}
+            </div>
+
+            <div className="open-box">
+              <label className="check">
+                <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} />
+                <span>
+                  <b>Also let it pay shops that other owners vouch for</b>
+                  <small>
+                    Small payments to addresses that aren&apos;t on your list, when enough other owners have listed or approved them and nobody has flagged
+                    them. A flagged address is refused. Anyone else waits for you.
+                  </small>
+                </span>
+              </label>
+              {open && (
+                <div className="form-grid">
+                  {money("openCap", "Most per payment, off the list", "Keep it small: it is the most one bad shop could take.")}
+                  {money("openDaily", "Most per day, off the list", "Counted inside your daily limit.")}
+                  {money("openTrust", "Owners who must vouch", "Fewer than this, and the payment waits for you.", "owners")}
+                </div>
+              )}
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
               <button className="btn lg" disabled={!onChain || !keyMatches || Boolean(busy) || checks.errors.length > 0} onClick={doMandate}>

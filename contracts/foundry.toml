@@ -16,7 +16,7 @@ remappings = [
 [invariant]
 # test/TwinSealVault.invariant.t.sol: random call sequences against the vault, checked after every call
 runs = 128
-depth = 100
+depth = 150
 fail_on_revert = false
 
 [rpc_endpoints]

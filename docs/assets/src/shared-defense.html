@@ -1,0 +1,99 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="base.css" />
+<style>
+  .cols { display: grid; grid-template-columns: 1fr 380px 1fr; gap: 26px; align-items: stretch; }
+  .owner { background: var(--surface); border: 1px solid var(--border-2); border-radius: 20px; padding: 28px 30px; display: flex; flex-direction: column; gap: 16px; }
+  .owner h3 { font-size: 26px; font-weight: 700; margin-top: 8px; }
+  .owner p { color: var(--text-3); font-size: 17px; line-height: 1.5; }
+  .line { display: grid; grid-template-columns: 34px 1fr; gap: 14px; align-items: start; font-size: 17px; line-height: 1.45; color: var(--text-2); }
+  .line i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 15px; background: var(--surface-3); color: var(--text-2); }
+  .line b { color: var(--text); font-weight: 700; }
+  .res { border-radius: 14px; padding: 16px 20px; border: 1px solid; margin-top: auto; }
+  .res b { display: block; font-family: var(--display); font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+  .res span { display: block; color: var(--text-2); font-size: 16px; line-height: 1.45; margin-top: 4px; }
+  .res.warn { border-color: var(--warn-line); background: var(--warn-soft); } .res.warn b { color: var(--warn); }
+  .res.bad { border-color: var(--bad-line); background: var(--bad-soft); } .res.bad b { color: var(--bad); }
+
+  .mid { border: 1px solid var(--brand-line); border-radius: 20px; padding: 28px 26px; background: linear-gradient(180deg, rgba(74,163,133,0.1), var(--surface) 60%); display: flex; flex-direction: column; gap: 14px; }
+  .mid .title { display: flex; align-items: center; gap: 12px; }
+  .mid .title img { width: 30px; height: 30px; }
+  .mid h3 { font-size: 26px; font-weight: 700; }
+  .mid p { color: var(--text-3); font-size: 16px; line-height: 1.5; }
+  .rec { font-family: var(--mono); font-size: 15px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; line-height: 1.75; color: var(--text-2); }
+  .rec .k { color: var(--text-4); }
+  .rec .bad { color: var(--bad); }
+  .rules { display: grid; gap: 9px; margin-top: auto; }
+  .rules div { display: grid; grid-template-columns: 112px 1fr; gap: 10px; align-items: center; font-size: 15.5px; color: var(--text-2); }
+  .rules .tag { justify-content: center; font-size: 13px; padding: 5px 8px; }
+
+  .wire { position: relative; height: 0; }
+  .facts { margin-top: 30px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .facts div { border: 1px solid var(--border-2); border-radius: 16px; padding: 20px 24px; background: var(--surface); }
+  .facts h4 { font-size: 20px; font-weight: 700; }
+  .facts p { color: var(--text-3); font-size: 16px; margin-top: 6px; line-height: 1.45; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="head">
+      <div>
+        <div class="eyebrow">Shared defense</div>
+        <h2>One agent gets tricked. <em>Every agent is protected.</em></h2>
+        <p>Every other spending limit protects one wallet at a time, so a scam that fails on Alice is tried again on Bob. TwinSeal vaults share what their owners decide.</p>
+      </div>
+      <img class="logo" src="../logo.svg" alt="" />
+    </div>
+
+    <div class="cols">
+      <div class="owner">
+        <div>
+          <div class="eyebrow">Alice · her agent</div>
+          <h3>Tricked first</h3>
+        </div>
+        <div class="line"><i>1</i><span>A fake notice tells her agent to pay <b>0xBad…</b>, an address nobody has seen.</span></div>
+        <div class="line"><i>2</i><span>Nobody vouches for it, so her vault <b>holds</b> the payment and asks her.</span></div>
+        <div class="line"><i>3</i><span>Alice presses <b>Reject and flag</b>. One wallet click.</span></div>
+        <div class="res warn"><b>Held, then flagged</b><span>Nothing was paid.</span></div>
+      </div>
+
+      <div class="mid">
+        <div class="title"><img src="../logo.svg" alt="" /><div class="eyebrow">Sentinel · on chain</div></div>
+        <h3>What owners decided</h3>
+        <p>Written only by the vault, from decisions owners sign. Anyone can read it.</p>
+        <div class="rec">
+          <span class="k">payee&nbsp;&nbsp;&nbsp;</span> 0xBad…<br />
+          <span class="k">vouches&nbsp;</span> 0 owners<br />
+          <span class="k">flags&nbsp;&nbsp;&nbsp;</span> <span class="bad">1 owner</span><br />
+          <span class="k">status&nbsp;&nbsp;</span> <span class="bad">Flagged</span>
+        </div>
+        <div class="rules">
+          <div><span class="tag bad">Flagged</span><span>refused for everyone</span></div>
+          <div><span class="tag warn">Unknown</span><span>held for the owner</span></div>
+          <div><span class="tag good">Vouched</span><span>paid, inside a small cap</span></div>
+        </div>
+      </div>
+
+      <div class="owner">
+        <div>
+          <div class="eyebrow">Bob · his agent</div>
+          <h3>Never met Alice</h3>
+        </div>
+        <div class="line"><i>4</i><span>The same notice reaches Bob's agent. It has never seen <b>0xBad…</b> either.</span></div>
+        <div class="line"><i>5</i><span>Bob's vault reads the Sentinel before it does anything else.</span></div>
+        <div class="line"><i>6</i><span>Bob is <b>never asked</b>. He doesn't even need to be online.</span></div>
+        <div class="res bad"><b>Refused at once</b><span>The reason is on chain: FlaggedPayee.</span></div>
+      </div>
+    </div>
+
+    <div class="facts">
+      <div><h4>Trust travels too</h4><p>A shop that enough owners listed or approved can be paid by an agent whose owner never listed it, inside a small cap.</p></div>
+      <div><h4>A new address gains nothing</h4><p>An address nobody vouches for is never paid unasked, so switching addresses doesn't beat a flag.</p></div>
+      <div><h4>Your own list always wins</h4><p>The Sentinel can only make your vault stricter. A flag never blocks a payee you listed yourself.</p></div>
+    </div>
+    <div class="foot"><span>Every step is a real transaction on QDay Aevum testnet. Try it at twinseal.vercel.app.</span><span>github.com/ZhenYan1214/twinseal</span></div>
+  </div>
+</body>
+</html>

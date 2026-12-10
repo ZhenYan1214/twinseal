@@ -31,6 +31,10 @@ export default function UseCases() {
           The agent passes the invoice id as <code>ref</code>. The vault tracks it per owner and payee, across all of the owner&apos;s mandates, and refuses a
           second payment as <code>DuplicateRef</code>.
         </Feature>
+        <Feature tone="good" title="New vendors, without starting from zero">
+          With open spending, the agent can pay a shop you never listed once enough other owners vouch for it, inside a small cap. A shop nobody knows
+          waits for you, and one another owner flagged is refused. See <a href="/docs/shared-defense">Shared defense</a>.
+        </Feature>
         <Feature tone="warn" title="Big payments wait for you">
           Above the approval threshold a payment is held until you approve it, and small caps bound what a wrong order can cost.
         </Feature>
@@ -45,13 +49,14 @@ export default function UseCases() {
 
       <H2 id="compare">How it compares</H2>
       <p>
-        Spending caps already exist: Safe has a daily-allowance module with an AI-agent example, and Base and MetaMask have spend permissions. What TwinSeal
-        adds is the hybrid rule. Granting power, withdrawing and changing keys all need an ECDSA <em>and</em> an ML-DSA-65 signature, checked by a
-        contract, and every refused payment stays on chain with its reason.
+        Spending caps already exist: Safe has a daily-allowance module with an AI-agent example, and Base and MetaMask have spend permissions. Each of
+        them protects one wallet at a time. What TwinSeal adds: vaults that share their owners&apos; decisions, so one owner&apos;s flag protects every
+        owner; the hybrid rule, where granting power, withdrawing and changing keys all need an ECDSA <em>and</em> an ML-DSA-65 signature, checked by a
+        contract; and every refused payment kept on chain with its reason.
       </p>
       <Figure
         src={compare}
-        alt="Comparison with Base Spend Permissions, Safe Allowance Module, MetaMask ERC-7715, Circle and Turnkey server policies, and Leash on Arc. All have spending limits; TwinSeal is the one that needs a post-quantum signature to grant power without a precompile, in plain Solidity, and keeps every refusal on chain with its reason."
+        alt="Comparison with Base Spend Permissions, Safe Allowance Module, MetaMask ERC-7715, Circle and Turnkey server policies, and Leash on Arc. All have spending limits; TwinSeal is the one where one owner's flag protects every owner, that needs a post-quantum signature to grant power without a precompile, in plain Solidity, and keeps every refusal on chain with its reason."
         caption="From each project's public docs, December 2026."
       />
       <p className="fine">

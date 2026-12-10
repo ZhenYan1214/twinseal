@@ -59,6 +59,9 @@ contract TwinSealVaultTest is Test {
             dailyCap: 5e6,
             totalCap: 10e6,
             approvalThreshold: 1e6,
+            openCap: 0,
+            openDailyCap: 0,
+            openTrust: 0,
             validUntil: uint64(block.timestamp + 7 days),
             nonce: nonce
         });
@@ -614,7 +617,7 @@ contract TwinSealVaultTest is Test {
         assertEq(
             vault.MANDATE_TYPEHASH(),
             keccak256(
-                "Mandate(address owner,address agent,address[] payees,uint128 perPaymentCap,uint128 dailyCap,uint128 totalCap,uint128 approvalThreshold,uint64 validUntil,uint64 nonce)"
+                "Mandate(address owner,address agent,address[] payees,uint128 perPaymentCap,uint128 dailyCap,uint128 totalCap,uint128 approvalThreshold,uint128 openCap,uint128 openDailyCap,uint32 openTrust,uint64 validUntil,uint64 nonce)"
             )
         );
     }

@@ -2,15 +2,16 @@
 
 import { txUrl } from "@aevum-kit/aevum";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import type { Hex } from "viem";
-import { useAccount, useConfig } from "wagmi";
+import type { Hex, PublicClient } from "viem";
+import { useAccount, useConfig, usePublicClient } from "wagmi";
 import { waitForTransactionReceipt, writeContract } from "wagmi/actions";
 import { useVaultLog } from "@/components/useVaultLog";
 import { CheckIcon, CrossIcon, ExternalIcon, PowerIcon } from "@/components/Icons";
 import { explain } from "@/lib/errors";
-import { twinSealOn, REASONS, REASON_TEXT, usd } from "@/lib/twinseal";
-import { twinSealVaultAbi } from "@/lib/twinsealAbi";
+import { twinSealOn, PAYEE_STATUS, REASONS, REASON_TEXT, usd } from "@/lib/twinseal";
+import { sentinelAbi, twinSealVaultAbi } from "@/lib/twinsealAbi";
 import { useNetwork } from "@/lib/network";
 import { short } from "@/lib/format";
 
@@ -30,13 +31,26 @@ export default function AuditPage() {
   const [limit, setLimit] = useState(PAGE);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
+  // the Sentinel: what owners decided about payees, newest first
+  const client = usePublicClient({ chainId: net.chain.id }) as PublicClient | undefined;
+  const sentinel = useQuery({
+    queryKey: ["sentinel", net.chain.id, d?.sentinel],
+    enabled: Boolean(client && d?.sentinel),
+    refetchInterval: 20_000,
+    queryFn: async () => {
+      const count = await client!.readContract({ address: d!.sentinel!, abi: sentinelAbi, functionName: "count" });
+      const start = count > 40n ? count - 40n : 0n;
+      const [payees, records, statuses] = await client!.readContract({ address: d!.sentinel!, abi: sentinelAbi, functionName: "list", args: [start, 40n] });
+      return { count: Number(count), rows: payees.map((payee, i) => ({ payee, ...records[i], status: PAYEE_STATUS[statuses[i]] })).reverse() };
+    },
+  });
 
   const view = useMemo(() => {
     const logs = log.data?.logs ?? [];
     const ownerOf = new Map<Hex, string>();
     const names = new Map<string, string>();
     if (d) for (const [n, a] of Object.entries(d.demo.shops)) names.set(a.toLowerCase(), n);
-    const mandates = new Map<Hex, { id: Hex; owner: string; agent: string; payees: Set<string>; validUntil: bigint; revoked: boolean; block: bigint }>();
+    const mandates = new Map<Hex, { id: Hex; owner: string; agent: string; payees: Set<string>; validUntil: bigint; revoked: boolean; block: bigint; open: boolean }>();
     const pending = new Map<bigint, { id: bigint; mandateId: Hex; payee: string; amount: bigint; open: boolean }>();
     const revokedAllAt = new Map<string, bigint>();
     let paid = 0, refused = 0, paidSum = 0n, refusedSum = 0n, lost = 0n;
@@ -52,6 +66,8 @@ export default function AuditPage() {
           validUntil: l.args.mandate.validUntil,
           revoked: false,
           block: l.blockNumber,
+          // open spending: this mandate may pay vouched-for payees that aren't on its list
+          open: l.args.mandate.openCap > 0n,
         });
       }
       if (l.eventName === "MandateRevoked") {
@@ -68,8 +84,10 @@ export default function AuditPage() {
       if (l.eventName === "Paid") {
         paid++;
         paidSum += l.args.amount;
-        // off the list = not a payee of the mandate that paid (the vault makes this impossible; the page checks anyway)
-        if (!mandates.get(l.args.mandateId)?.payees.has(l.args.payee.toLowerCase())) lost += l.args.amount;
+        // outside the rules = not a payee of the mandate that paid, when that mandate allows its list only
+        // (the vault makes this impossible; the page checks anyway)
+        const m = mandates.get(l.args.mandateId);
+        if (!m?.open && !m?.payees.has(l.args.payee.toLowerCase())) lost += l.args.amount;
       }
       if (l.eventName === "Refused") {
         refused++;
@@ -108,7 +126,7 @@ export default function AuditPage() {
         .filter((p) => p.open && mine(ownerOf.get(p.mandateId)))
         .map((p) => {
           const m = mandates.get(p.mandateId);
-          return { ...p, void: Boolean(m && (m.revoked || m.validUntil < now)) };
+          return { ...p, void: Boolean(m && (m.revoked || m.validUntil < now)), unlisted: Boolean(m && !m.payees.has(p.payee.toLowerCase())) };
         }),
       stats: { paid, refused, paidSum, refusedSum, lost, reasons: [...reasons.entries()].sort((a, b) => b[1] - a[1]) },
     };
@@ -116,7 +134,7 @@ export default function AuditPage() {
 
   const who = (a: string) => view.names.get(a.toLowerCase()) ?? short(a);
 
-  async function send(label: string, fn: "approve" | "reject" | "revoke" | "revokeAll", args: readonly unknown[]) {
+  async function send(label: string, fn: "approve" | "reject" | "rejectAndFlag" | "revoke" | "revokeAll", args: readonly unknown[]) {
     if (!d) return;
     setBusy(label);
     setMsg(null);
@@ -127,6 +145,7 @@ export default function AuditPage() {
       if (r.status !== "success") throw new Error("The transaction reverted.");
       setMsg({ tone: "good", text: `${label}: done.` });
       void log.refetch();
+      void sentinel.refetch();
     } catch (e) {
       setMsg({ tone: "bad", text: `${label}: ${explain(e)}` });
     } finally {
@@ -144,7 +163,7 @@ export default function AuditPage() {
   const isOwner = (owner?: string) => Boolean(address && owner && owner.toLowerCase() === address.toLowerCase());
   const s = view.stats;
   const role = (id: Hex) =>
-    id === d.demo.mandateId ? "Demo agent" : id === d.demo.salamiMandateId ? "Salami demo" : id === d.demo.revokedMandateId ? "Revoke demo" : id === d.demo.expiredMandateId ? "Expiry demo" : "";
+    id === d.demo.alice?.mandateId ? "Alice · open" : id === d.demo.bob?.mandateId ? "Bob · open" : id === d.demo.mandateId ? "Demo agent" : id === d.demo.salamiMandateId ? "Salami demo" : id === d.demo.revokedMandateId ? "Revoke demo" : id === d.demo.expiredMandateId ? "Expiry demo" : "";
   const maxReason = Math.max(1, ...s.reasons.map(([, n]) => n));
   const txLink = (hash: string, text: string) =>
     net.hasExplorer ? (
@@ -188,12 +207,12 @@ export default function AuditPage() {
           <span className="kpi-sub">the sum of refused requests; nothing moved</span>
         </div>
         <div className="panel kpi">
-          <span className="label">Paid off the list</span>
+          <span className="label">Paid outside the rules</span>
           <span className="kpi-value good">
             {usd(s.lost)}
             <small>tUSD8</small>
           </span>
-          <span className="kpi-sub">paid to anyone not on that mandate&apos;s list</span>
+          <span className="kpi-sub">off the list of a mandate that allows its list only</span>
         </div>
       </section>
 
@@ -232,7 +251,7 @@ export default function AuditPage() {
             <div className="empty grow">
               <span>
                 <b className="empty-title">Nothing waiting for approval</b>
-                Payments above a mandate&apos;s approval line stop here until the owner approves or rejects them.
+                Payments above a mandate&apos;s approval line, or to an address too few owners vouch for, stop here until the owner answers.
               </span>
               <Link href="/" className="btn sm ghost">
                 Try one in the Playground
@@ -247,6 +266,7 @@ export default function AuditPage() {
                   </div>
                   <div className="fine">
                     Request #{p.id.toString()} · owner {short(view.ownerOf.get(p.mandateId) ?? "")}
+                    {p.unlisted && " · not on the mandate's list"}
                     {p.void && " · the mandate was revoked or has expired, so this can't be paid"}
                   </div>
                 </div>
@@ -266,6 +286,16 @@ export default function AuditPage() {
                     <button className="btn sm ghost" disabled={Boolean(busy)} onClick={() => send(`Reject #${p.id}`, "reject", [p.id])}>
                       <CrossIcon size={12} /> Reject
                     </button>
+                    {p.unlisted && (
+                      <button
+                        className="btn sm danger"
+                        disabled={Boolean(busy)}
+                        title="Rejects the payment and records your flag in the Sentinel: other owners' vaults refuse this address unless they listed it themselves."
+                        onClick={() => send(`Reject and flag #${p.id}`, "rejectAndFlag", [p.id])}
+                      >
+                        Reject and flag
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <span className="badge warn">Held</span>
@@ -275,6 +305,63 @@ export default function AuditPage() {
           )}
         </section>
       </div>
+
+      {d.sentinel && (
+        <section className="panel" id="sentinel" style={{ scrollMarginTop: 84 }}>
+          <div className="panel-head">
+            <div className="panel-title">
+              <div>
+                <h2>Sentinel: what owners decided about payees</h2>
+                <p>
+                  Listing or approving a payee vouches for it; rejecting and flagging it warns everyone. One standing per owner, the latest decision counts.
+                </p>
+              </div>
+            </div>
+            {sentinel.data && <span className="badge">{sentinel.data.count} payees</span>}
+          </div>
+          {!sentinel.data?.rows.length ? (
+            <div className="empty">{sentinel.isLoading ? "Reading the Sentinel…" : "No payee has a record yet."}</div>
+          ) : (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Payee</th>
+                    <th>Standing</th>
+                    <th className="right">Owners vouching</th>
+                    <th className="right">Owners flagging</th>
+                    <th className="right">Refused for</th>
+                    <th className="right">First seen</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sentinel.data.rows.map((r) => (
+                    <tr key={r.payee}>
+                      <td>
+                        {view.names.has(r.payee.toLowerCase()) ? <b style={{ fontWeight: 550 }}>{who(r.payee)} </b> : null}
+                        <span className="addr">{short(r.payee)}</span>
+                      </td>
+                      <td>
+                        <span className={`badge ${r.status === "Trusted" ? "good" : r.status === "Flagged" ? "bad" : r.status === "Disputed" ? "warn" : ""}`}>
+                          <span className="dot" /> {r.status === "Unknown" ? "No decision yet" : r.status === "Trusted" ? "Vouched for" : r.status}
+                        </span>
+                      </td>
+                      <td className="right num">{r.vouches}</td>
+                      <td className="right num">{r.flags}</td>
+                      <td className="right num">{r.attempts === 0 ? "–" : `${r.attempts} ${r.attempts === 1 ? "owner" : "owners"}`}</td>
+                      <td className="right num">{new Date(Number(r.firstSeen) * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div className="panel-foot">
+            Flagged: refused for every owner who didn&apos;t list it. Disputed or too few vouches: the owner is asked. Your own list always wins.
+            {sentinel.data && sentinel.data.count > sentinel.data.rows.length ? ` Showing the newest ${sentinel.data.rows.length}.` : ""}
+          </div>
+        </section>
+      )}
 
       <section className="panel">
         <div className="panel-head">

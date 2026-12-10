@@ -9,7 +9,7 @@ const jetbrains = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], v
 
 const TITLE = "TwinSeal · spending limits an AI agent can't talk its way out of";
 const DESCRIPTION =
-  "Lock an AI agent's spending in an on-chain vault on QDay Aevum: it pays only the payees and limits the owner sealed with a wallet and a post-quantum key, whatever the agent is told.";
+  "Lock an AI agent's spending in an on-chain vault on QDay Aevum: it pays only inside the limits the owner sealed with a wallet and a post-quantum key, and when one owner flags a scam, every owner's agent is protected.";
 // Where the site is served, for absolute links in previews: set NEXT_PUBLIC_SITE_URL, or on Vercel it is the production domain.
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");

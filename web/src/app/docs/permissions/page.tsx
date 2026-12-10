@@ -26,11 +26,12 @@ export default function Permissions() {
             </tr>
           </thead>
           <tbody>
-            <tr><td>Create a mandate</td><td>owner</td><td>ECDSA <strong>and</strong> ML-DSA-65 signatures over the same EIP-712 digest</td></tr>
+            <tr><td>Create a mandate, with or without open spending</td><td>owner</td><td>ECDSA <strong>and</strong> ML-DSA-65 signatures over the same EIP-712 digest</td></tr>
             <tr><td>Withdraw from the vault</td><td>owner</td><td>the owner&apos;s wallet <strong>and</strong> an ML-DSA-65 signature, with a deadline</td></tr>
             <tr><td>Replace the post-quantum key</td><td>owner</td><td>signatures by the current <strong>and</strong> the new ML-DSA-65 key</td></tr>
             <tr><td>Revoke one mandate, or all</td><td>owner</td><td>the wallet only. <code>revokeAll</code> also cancels mandates you signed but haven&apos;t submitted; held payments can then no longer be approved, and anyone can close them with <code>expire</code></td></tr>
             <tr><td>Approve or reject a held payment</td><td>owner</td><td>the wallet only. Approval releases that one request (same payee, amount and invoice), once, and only if every rule still holds at that moment</td></tr>
+            <tr><td>Reject a held payment and flag its payee</td><td>owner</td><td>the wallet only (<code>rejectAndFlag</code>). It only removes power: nothing is paid, and every other owner&apos;s vault now refuses that payee. See <a href="/docs/shared-defense">Shared defense</a></td></tr>
             <tr><td>Pay inside the mandate</td><td>agent</td><td>the agent&apos;s key</td></tr>
             <tr><td>Withdraw its own held payment</td><td>agent</td><td>the agent&apos;s key (<code>cancel</code>). It only removes power: nothing moves, and the invoice ref is freed</td></tr>
             <tr><td>Fund the vault, send tokens or NFTs</td><td>anyone</td><td>grants no power</td></tr>

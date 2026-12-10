@@ -1,11 +1,23 @@
 import { isAddress, type Address, type Hex } from "viem";
 import type { NetworkKey } from "./env";
+import { aevumDeployment } from "./deployment.aevum";
 
 type Caps = { perPaymentCap: string; dailyCap: string; totalCap: string; approvalThreshold: string };
+/** Open spending: what the agent may pay to payees that aren't on the owner's list. */
+type OpenCaps = Caps & { openCap: string; openDailyCap: string; openTrust: number };
+/** One more owner of the shared-defense scene, with their agent and their mandate. */
+export interface SideOwner {
+  owner: Address;
+  agent: Address;
+  mandateId: Hex;
+  payees: readonly Address[];
+}
 
 /** What `pnpm --filter @twinseal/pq web-env` copies from deployments/<chainId>.json. Public data only. */
 export interface TwinSealDeployment {
   vault: Address;
+  /** The vault's Sentinel: what owners decided about payees. */
+  sentinel?: Address;
   verifier: Address;
   token: Address;
   deployBlock?: number;
@@ -21,6 +33,10 @@ export interface TwinSealDeployment {
     caps: Caps;
     salamiCaps?: Caps;
     validUntil: number;
+    /** The shared-defense scene: Alice lists DataShop, Bob lists nobody; both allow open spending. */
+    alice?: SideOwner;
+    bob?: SideOwner;
+    openCaps?: OpenCaps;
   };
 }
 
@@ -34,9 +50,11 @@ function parse(raw: string | undefined): TwinSealDeployment | undefined {
   }
 }
 
+// The testnet deployment is a committed file (public data), so the site needs no environment variable for it.
 // NEXT_PUBLIC_* values must be written out in full so Next.js can inline them into the browser bundle.
+const committed = aevumDeployment as unknown as TwinSealDeployment;
 const byNetwork: Record<NetworkKey, TwinSealDeployment | undefined> = {
-  aevum: parse(process.env.NEXT_PUBLIC_TWINSEAL_AEVUM),
+  aevum: isAddress(committed.vault) && committed.demo?.mandateId ? committed : parse(process.env.NEXT_PUBLIC_TWINSEAL_AEVUM),
   fork: parse(process.env.NEXT_PUBLIC_TWINSEAL_FORK),
   local: parse(process.env.NEXT_PUBLIC_TWINSEAL_LOCAL),
 };
@@ -58,6 +76,9 @@ export const REASONS = [
   "ZeroAmount",
   "DuplicateRef",
   "TooManyHeld",
+  "FlaggedPayee",
+  "OverOpenCap",
+  "OverOpenDailyCap",
 ] as const;
 export type ReasonName = (typeof REASONS)[number];
 
@@ -73,7 +94,14 @@ export const REASON_TEXT: Record<ReasonName, string> = {
   ZeroAmount: "zero amount",
   DuplicateRef: "this invoice was already paid, or is waiting for the owner",
   TooManyHeld: "too many payments already waiting for the owner",
+  FlaggedPayee: "other owners flagged this payee, and it is not on this mandate's list",
+  OverOpenCap: "more than the cap for payees that aren't on the list",
+  OverOpenDailyCap: "would go over today's cap for payees that aren't on the list",
 };
+
+/** A payee's standing in the Sentinel, in the order of Sentinel.Status. */
+export const PAYEE_STATUS = ["Unknown", "Trusted", "Disputed", "Flagged"] as const;
+export type PayeeStatus = (typeof PAYEE_STATUS)[number];
 
 /** tUSD8 has 6 decimals. */
 /** tUSD8 (6 decimals) for display: two decimals, or as many as it takes to show a small amount isn't zero. */

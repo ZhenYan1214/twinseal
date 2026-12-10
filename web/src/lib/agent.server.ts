@@ -1,6 +1,7 @@
 // Server only: imported by API routes, never by a page. It reads AGENT_PRIVATE_KEY.
 import {
   BaseError,
+  concat,
   ContractFunctionRevertedError,
   createPublicClient,
   createWalletClient,
@@ -43,6 +44,26 @@ export function agentAccount(net: Network): PrivateKeyAccount | undefined {
   }
   return configured && !isAnvilAccount(configured.address) ? configured : undefined;
 }
+
+/**
+ * The shared-defense scene's other keys: Alice and Bob (owners) and their agents. They are derived from the demo
+ * agent's key, the way packages/pq/scripts/lib.mjs `demoKey` does, so the server needs no other secret. They hold
+ * test money only, and the scene lets any visitor drive them.
+ */
+export type SideRole = "alice" | "alice-agent" | "bob" | "bob-agent";
+const side = new Map<string, PrivateKeyAccount>();
+export function sideAccount(net: Network, role: SideRole): PrivateKeyAccount | undefined {
+  const base = LOCAL_CHAINS.has(net.chain.id) ? (ANVIL_AGENT_KEY as Hex) : agentAccount(net) ? normalKey(process.env.AGENT_PRIVATE_KEY) : undefined;
+  if (!base) return undefined;
+  const slot = `${LOCAL_CHAINS.has(net.chain.id) ? "local" : "live"}:${role}`;
+  let a = side.get(slot);
+  if (!a) side.set(slot, (a = privateKeyToAccount(keccak256(concat([base, toHex(`twinseal-demo:${role}`)])), { nonceManager })));
+  return a;
+}
+const normalKey = (raw: string | undefined) => {
+  const t = raw?.trim() ?? "";
+  return (t.startsWith("0x") ? t : `0x${t}`) as Hex;
+};
 
 export const ref = (label: string) => keccak256(toHex(`twinseal:${label}:${Date.now()}:${Math.random()}`));
 /** The ref for an invoice or order id. The vault pays each ref once per owner and payee, across all of the
@@ -199,13 +220,15 @@ export function recycle(
   token: Address,
   owner: Address,
   low = BigInt(Math.floor(envNumber("TWINSEAL_RECYCLE_BELOW", 1_000_000))), // 1.00 tUSD8
+  /** The most one shop deposits in one go: the scene's owners need little, and the rest stays for the main demo. */
+  most?: bigint,
 ): Promise<Hex[]> {
   // one at a time: two overlapping runs would send from the same shop with the same nonce
-  recycling ??= recycleNow(net, vault, token, owner, low).finally(() => (recycling = null));
+  recycling ??= recycleNow(net, vault, token, owner, low, most).finally(() => (recycling = null));
   return recycling;
 }
 
-async function recycleNow(net: Network, vault: Address, token: Address, owner: Address, low: bigint): Promise<Hex[]> {
+async function recycleNow(net: Network, vault: Address, token: Address, owner: Address, low: bigint, most?: bigint): Promise<Hex[]> {
   let keys: Record<string, string>;
   try {
     keys = JSON.parse(process.env[`TWINSEAL_SHOP_KEYS_${net.key.toUpperCase()}`] ?? "{}");
@@ -219,7 +242,8 @@ async function recycleNow(net: Network, vault: Address, token: Address, owner: A
   for (const raw of Object.values(keys)) {
     const shop = privateKeyToAccount(raw as Hex);
     const wallet = createWalletClient({ account: shop, chain: net.chain, transport: http() });
-    const earned = await pub.readContract({ address: token, abi: erc20Abi, functionName: "balanceOf", args: [shop.address] });
+    const has = await pub.readContract({ address: token, abi: erc20Abi, functionName: "balanceOf", args: [shop.address] });
+    const earned = most !== undefined && has > most ? most : has;
     if (earned === 0n) continue;
     try {
       const allowance = await pub.readContract({ address: token, abi: erc20Abi, functionName: "allowance", args: [shop.address, vault] });
@@ -325,4 +349,60 @@ export async function outOfGas(net: Network, d: TwinSealDeployment, agent: Priva
     return "The server's agent key isn't the demo mandate's agent (check AGENT_PRIVATE_KEY). Its maintainer has to fix it.";
   const h = await demoHealth(net, d, agent).catch(() => undefined);
   return h && h.agent.runsLeft < 1 ? "The demo agent is out of gas (tQDAY for transaction fees). Its maintainer has to top it up; try again later." : undefined;
+}
+
+/** Sends a vault call from a server-held key and waits for it. For the scene's owner decisions (approve, rejectAndFlag). */
+export async function vaultSend(
+  net: Network,
+  vault: Address,
+  account: PrivateKeyAccount,
+  functionName: "approve" | "rejectAndFlag" | "reject" | "cancel",
+  requestId: bigint,
+): Promise<Outcome & { logs?: ReturnType<typeof parseEventLogs<typeof twinSealVaultAbi>> }> {
+  const { pub } = clients(net, account);
+  const call = { account, address: vault, abi: twinSealVaultAbi, functionName, args: [requestId] } as const;
+  try {
+    await pub.simulateContract(call);
+  } catch (e) {
+    return { outcome: "reverted", error: revertName(e), requestId: requestId.toString() };
+  }
+  const hash = await sendAs(net, account, call);
+  const receipt = await pub.waitForTransactionReceipt({ hash });
+  if (receipt.status !== "success" || receipt.transactionHash.toLowerCase() !== hash.toLowerCase())
+    return { outcome: "reverted", error: "reverted on chain", hash, requestId: requestId.toString() };
+  const logs = parseEventLogs({ abi: twinSealVaultAbi, logs: receipt.logs }).filter((l) => l.address.toLowerCase() === vault.toLowerCase());
+  return { outcome: "done", hash, gasUsed: receipt.gasUsed.toString(), requestId: requestId.toString(), logs };
+}
+
+/**
+ * Scene upkeep: a visitor who leaves before deciding leaves a request waiting on Alice's mandate. The vault keeps at
+ * most MAX_HELD per mandate, so the agents withdraw their own requests once they are a few minutes old, or sooner
+ * when a queue is nearly full. Looks at the newest requests only.
+ */
+export async function clearSideHeld(
+  net: Network,
+  vault: Address,
+  owners: { mandateId: Hex; agent: PrivateKeyAccount }[],
+  olderThanSeconds = 240,
+  look = 24n,
+): Promise<number> {
+  const pub = createPublicClient({ chain: net.chain, transport: http() });
+  const [count, block] = await Promise.all([pub.readContract({ address: vault, abi: twinSealVaultAbi, functionName: "pendingCount" }), pub.getBlock()]);
+  const ids: bigint[] = [];
+  for (let id = count; id > 0n && id > count - look; id--) ids.push(id);
+  const rows = await Promise.all(ids.map((id) => pub.readContract({ address: vault, abi: twinSealVaultAbi, functionName: "pending", args: [id] })));
+  let n = 0;
+  for (const o of owners) {
+    const waiting = ids
+      .map((id, i) => ({ id, p: rows[i] }))
+      .filter(({ p }) => p.status === 1 && p.mandateId === o.mandateId)
+      .sort((a, b) => Number(a.id - b.id)); // oldest first
+    const crowded = waiting.length >= 5;
+    for (const [i, { id, p }] of waiting.entries()) {
+      const stale = block.timestamp - BigInt(p.at) > BigInt(olderThanSeconds);
+      if (!stale && !(crowded && i < waiting.length - 3)) continue;
+      if ((await cancelHeld(net, vault, o.agent, id)).outcome === "done") n++;
+    }
+  }
+  return n;
 }

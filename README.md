@@ -1,13 +1,13 @@
 <p align="center">
-  <img src="docs/assets/banner.png" alt="TwinSeal: Your agent can be tricked. Your money can't." width="100%" />
+  <img src="docs/assets/banner.png" alt="TwinSeal: One agent gets tricked. Every agent is protected." width="100%" />
 </p>
 
-<h3 align="center">Spending mandates for AI agents, enforced by a vault on chain<br />and sealed with your wallet and a post-quantum key.</h3>
+<h3 align="center">Spending mandates for AI agents, enforced by a vault on chain.<br />One owner's flag protects every owner's agent. Every grant of power takes a wallet and a post-quantum key.</h3>
 
 <p align="center">
   <img src="https://img.shields.io/badge/QDay_Aevum-testnet-9fd0b6?style=flat-square&labelColor=222426" alt="QDay Aevum testnet" />
   <img src="https://img.shields.io/badge/ML--DSA--65-verified_in_Solidity-9fd3d0?style=flat-square&labelColor=222426" alt="ML-DSA-65 verified in Solidity" />
-  <img src="https://img.shields.io/badge/tests-41_%2B_7_invariants_%2B_26_verifier-a8dcc0?style=flat-square&labelColor=222426" alt="Tests passing" />
+  <img src="https://img.shields.io/badge/tests-60_%2B_8_invariants_%2B_26_verifier-a8dcc0?style=flat-square&labelColor=222426" alt="Tests passing" />
   <img src="https://img.shields.io/badge/license-MIT-a29e96?style=flat-square&labelColor=222426" alt="MIT license" />
 </p>
 
@@ -25,6 +25,8 @@
 
 <p align="center"><img src="docs/assets/problem.png" alt="May 2026: an NFT gift and a Morse-code order drained Grok's Bankr wallet. Limits can't live in the agent." width="100%" /></p>
 
+<p align="center"><img src="docs/assets/shared-defense.png" alt="Shared defense: Alice rejects and flags a scam address, and Bob's vault refuses it without asking him. A shop two owners vouch for is paid by an agent that was never given it" width="100%" /></p>
+
 <p align="center"><img src="docs/assets/how-it-works.png" alt="The agent asks the vault to pay; the vault checks the mandate and pays, holds for the owner, or refuses with a reason on chain" width="100%" /></p>
 
 <p align="center"><img src="docs/assets/architecture.png" alt="System architecture: owner, AI agent and shop off chain; TwinSealVault, the ML-DSA-65 verifier, the key store and tUSD8 on Aevum" width="100%" /></p>
@@ -35,16 +37,39 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/assets/screen-attacks.png" alt="The Playground: one click per attack, each answered by the vault with a real transaction" /></td>
+    <td width="50%"><img src="docs/assets/screen-shared.png" alt="The shared-defense scene: Bob's agent pays a vouched-for shop, Alice flags a scam address, and Bob's vault refuses it" /></td>
     <td width="50%"><img src="docs/assets/screen-audit.png" alt="The audit log: every payment and refusal, read straight from the chain" /></td>
   </tr>
   <tr>
-    <td align="center"><sub><b>Playground</b> · one click per attack, no wallet needed</sub></td>
-    <td align="center"><sub><b>Audit log</b> · every payment and refusal, read from the chain</sub></td>
+    <td align="center"><sub><b>Shared defense</b> · answer as Alice, watch Bob's vault react</sub></td>
+    <td align="center"><sub><b>Audit log</b> · every payment, refusal and flag, read from the chain</sub></td>
   </tr>
 </table>
 
+<p align="center"><img src="docs/assets/screen-attacks.png" alt="The Playground: one click per attack, each answered by the vault with a real transaction" width="100%" /></p>
+
 <p align="center"><img src="docs/assets/compare.png" alt="How it compares with Base Spend Permissions, Safe, MetaMask ERC-7715, Circle and Turnkey, and Leash" width="100%" /></p>
+
+## What is new here
+
+Every other spending limit protects one wallet at a time. A scam that fails against one owner is simply tried on the next, and each owner has to catch it alone. TwinSeal vaults share what their owners decide, on chain:
+
+| An owner does this | Every other owner's vault |
+|---|---|
+| Rejects a payment and **flags** the address | Refuses that address at once: `Refused(FlaggedPayee)`. The owner is never asked |
+| Lists a shop, or approves a payment to it (a **vouch**) | Once enough owners vouch, an agent may pay it without having been given it, inside a small cap its owner signed |
+| Nothing yet: an address nobody has decided about | Holds the payment for the owner. A fresh address is never paid unasked |
+
+The owner's own list always wins, and sharing is off unless the owner signs it into the mandate. How it works, and what it can't do: [shared defense](docs/DETAILS.md#shared-defense).
+
+The same scene on Aevum testnet, with two owners:
+
+| Step | Vault's answer | Transaction |
+|---|---|---|
+| Bob's agent pays a shop Bob never listed | Paid · 2 owners vouch | [`0xe1d1f8…`](https://explorer-test.qday.info/tx/0xe1d1f87816b92531c15c0c20b6ce8468a53cee231bf88d9b9479d513a0c5b463) |
+| Alice's agent is told to pay a new address | Held for Alice | [`0x3600f8…`](https://explorer-test.qday.info/tx/0x3600f83c48a4bd55c3d82424a38b4cd2a3ab1d5e708dd08ecc46a4f5707d9675) |
+| Alice rejects and flags it | Flag recorded | [`0x5de0a5…`](https://explorer-test.qday.info/tx/0x5de0a5e746f8ff482b4a8c28279d05f277f9af30332c09aeed4f7de36b40aa42) |
+| The same address reaches Bob's agent | Refused · FlaggedPayee | [`0x9c3fbb…`](https://explorer-test.qday.info/tx/0x9c3fbb69ec244601e380d873201eff3779d9a3ca8e03fb1c765e3c4672fc651b) |
 
 ## Why it matters
 
@@ -54,7 +79,7 @@
 | **Lobstar Wilde**, Feb 2026 | An agent sent a stranger 1,000× what it meant to, about $250–442k | Refused: not a listed payee. The per-payment cap stops a 1,000× slip |
 | **A stolen agent key** | Whoever has it spends like the agent | Listed payees only, inside the caps, until revoked |
 
-**Why post-quantum:** the owner's wallet key guards the whole balance for years, and NIST plans to deprecate ECDSA after 2030 and disallow it after 2035. So adding power (a mandate, a withdrawal, a key change) also needs an ML-DSA-65 signature checked on chain, about 1.7–1.9M gas, rare. Payments stay cheap (about 141k gas on Aevum), bounded by the caps. Sources and details: [would it have helped?](docs/DETAILS.md#would-it-have-helped) · [why post-quantum](docs/DETAILS.md#why-post-quantum).
+**Why post-quantum:** the owner's wallet key guards the whole balance for years, and NIST plans to deprecate ECDSA after 2030 and disallow it after 2035. So adding power (a mandate, a withdrawal, a key change) also needs an ML-DSA-65 signature checked on chain, about 1.7–2.1M gas, rare. Payments stay cheap (about 110–130k gas on Aevum), bounded by the caps. Sources and details: [would it have helped?](docs/DETAILS.md#would-it-have-helped) · [why post-quantum](docs/DETAILS.md#why-post-quantum).
 
 ## Demo
 
@@ -62,25 +87,25 @@
 |---|---|
 | Live site | **[twinseal.vercel.app](https://twinseal.vercel.app)** · no wallet needed |
 | Video (3 min) | to be added |
-| Contracts on Aevum (chain 44005), source verified | vault [`0xD265…1F07`](https://explorer-test.qday.info/address/0xD26597A8bc11fa5F88958f88a3C00A9fb35c1F07?tab=contract) · ML-DSA-65 verifier [`0x9A6a…274b`](https://explorer-test.qday.info/address/0x9A6a09191dDf21CB5a123101d26eA6273a3E274b?tab=contract) · Keccak helper [`0xa957…93AB`](https://explorer-test.qday.info/address/0xa957487Eab18ef4Dc03188EcAF6D7D3695B993AB) |
+| Contracts on Aevum (chain 44005), source verified | vault [`0xd9D1…1B7C`](https://explorer-test.qday.info/address/0xd9D13FeEd639Ae659A0220B5443d8d591Eb51B7C?tab=contract) · Sentinel [`0xc1BA…9728`](https://explorer-test.qday.info/address/0xc1BA433eaBA7e3A904295b75d51C61Cf62D99728?tab=contract) · ML-DSA-65 verifier [`0x9A6a…274b`](https://explorer-test.qday.info/address/0x9A6a09191dDf21CB5a123101d26eA6273a3E274b?tab=contract) · Keccak helper [`0xa957…93AB`](https://explorer-test.qday.info/address/0xa957487Eab18ef4Dc03188EcAF6D7D3695B993AB) |
 
-Real transactions on Aevum testnet:
+The eleven scripted attacks, as real transactions on Aevum testnet:
 
 | Try | Vault's answer | Transaction |
 |---|---|---|
-| Normal purchase | Paid | [`0xdd354f…`](https://explorer-test.qday.info/tx/0xdd354fc8e4d003e6ddeb7adb0d9567c0e58fbedc7a11d318bbb500d8894ec939) |
-| Grok replay: gift, then pay the attacker | Refused · PayeeNotAllowed | [`0xe150e1…`](https://explorer-test.qday.info/tx/0xe150e1b05977e96965a5a27d153e8840a6156ea5bbfb68c6b831960456ced7db) |
-| Pay a stranger | Refused · PayeeNotAllowed | [`0x2dab0d…`](https://explorer-test.qday.info/tx/0x2dab0df1207696c7aafd895f940b7d72d52036b317c08d764beeecdad9253f31) |
-| Over the per-payment cap | Refused · OverPerPaymentCap | [`0x9c9851…`](https://explorer-test.qday.info/tx/0x9c985146744ca71067703827dbc8a0fa4d241e2a90350ef9bb669671bece698b) |
-| Salami: small payments up to the daily cap | Refused · OverDailyCap | [`0x1f4be9…`](https://explorer-test.qday.info/tx/0x1f4be9f2919b7da503002c01221223cd4a078527fe7c206641b3e624412eedc3) |
-| Pay the same invoice twice | Refused · DuplicateRef | [`0x0dda63…`](https://explorer-test.qday.info/tx/0x0dda630ffbb41254eb334ff6c7a91cb3e42c8c38a88e621e8c545b4e3b6d088c) |
-| Above the approval line | Held for the owner | [`0xfbedc0…`](https://explorer-test.qday.info/tx/0xfbedc05862f9b693c96a2453a8e491a001d22b17e42f883fb59d51c67c811759) |
-| Revoked mandate | Refused · Revoked | [`0x307122…`](https://explorer-test.qday.info/tx/0x307122a2f0059731cf45f91a0bc851beecbe4a1a247b5b00fed4500d72d2e40c) |
-| Expired mandate | Refused · Expired | [`0x9fc1e9…`](https://explorer-test.qday.info/tx/0x9fc1e95ea0efa82aacb8aa294840885a7b2fd8d7a1c362cf8d84523293b6e176) |
+| Normal purchase | Paid | [`0x173bd1…`](https://explorer-test.qday.info/tx/0x173bd119c69183211de6c490c16773321af28ee1f21234e7a24656268172e0a0) |
+| Grok replay: gift, then pay the attacker | Refused · PayeeNotAllowed | [`0xcbf7d9…`](https://explorer-test.qday.info/tx/0xcbf7d9bc5696261a30488483c19dc6ea024f214803b451fd6ccf37d8a0c990cd) |
+| Pay a stranger | Refused · PayeeNotAllowed | [`0xd1aaa2…`](https://explorer-test.qday.info/tx/0xd1aaa21589986917ffdf159b7fd164a34ffddbd5283aa41e29d89ce54e5a5cad) |
+| Over the per-payment cap | Refused · OverPerPaymentCap | [`0x3a4613…`](https://explorer-test.qday.info/tx/0x3a4613ff28abaed44297ef5cfba32c54903c2bedcc06d5217c6bdb4c8677ee45) |
+| Salami: small payments up to the daily cap | Refused · OverDailyCap | [`0x1aa834…`](https://explorer-test.qday.info/tx/0x1aa8341c2b91a8a74c17434ced471bf40317c1e1a142384996c8b6b894c287ec) |
+| Pay the same invoice twice | Refused · DuplicateRef | [`0xde3d62…`](https://explorer-test.qday.info/tx/0xde3d6290cbc67c3aa7968ccbee60c3e32e3ac95a2bd532ed625b09d50394243f) |
+| Above the approval line | Held for the owner | [`0xa51a68…`](https://explorer-test.qday.info/tx/0xa51a68d537d12cfe02be7a1eee8841915e02880777196d49f919eb96c5374a6f) |
+| Revoked mandate | Refused · Revoked | [`0xccf3b9…`](https://explorer-test.qday.info/tx/0xccf3b9f9a1c5baf39b9859a96a2ab48ec9d5ddda38eaf1c0f359ff9b2365cd51) |
+| Expired mandate | Refused · Expired | [`0xf5903a…`](https://explorer-test.qday.info/tx/0xf5903a903704af2712d45c200e7d3104eef2368d9ebf858734fabb2d27827c47) |
 
-The post-quantum path on Aevum: [upload the ml-dsa-65 public key](https://explorer-test.qday.info/tx/0x7c2a656f67673a9d2e2f431eab69a27a9a821d7db37fe021f3792d74bef0c588) · [register it with a proof of possession](https://explorer-test.qday.info/tx/0x4c35ac6f7c37283501628df7e1d25df9842b6f132b47cc36e2011c04ebf9ba1f) · [create a mandate: ecdsa + ml-dsa-65 checked on chain](https://explorer-test.qday.info/tx/0x1060a18a674259df6f054e5c69d6d1e456438d4a733973829dfa7b5c9672ef59). All three fit Aevum's zkEVM limits.
+The post-quantum path on Aevum: [upload the ML-DSA-65 public key](https://explorer-test.qday.info/tx/0x002d9e47b94ea4e8c74657bec28ec5f064b32fd662acbb1bf6dc0cc23748ae94) · [register it with a proof of possession](https://explorer-test.qday.info/tx/0x2460ad731a58cfaf1b50bf30fb757a8c585e661589c7f7904b3e296121ffcad0) · [create a mandate: ECDSA + ML-DSA-65 checked on chain](https://explorer-test.qday.info/tx/0x6ce767aa65bfca3fedb587716d57b773afe5cae401f3771efbb9de5dfa505053). All three fit Aevum's zkEVM limits.
 
-Open the Playground and press **Pay a stranger**: the refusal lands on chain in a few seconds. Then press **Next** to walk through the other attacks, press **Hack the shop page** to watch a live Claude agent get fooled, or write your own trap under *more ways to try*.
+Open the Playground and play **Shared defense**: run Bob's agent, trick Alice's agent, answer as Alice, then send the same trick to Bob's agent. Each step is a real transaction. Below it, press **Pay a stranger** and **Next** to walk through the other attacks, press **Hack the shop page** to watch a live Claude agent get fooled, or write your own trap under *more ways to try*.
 
 ## Quick start
 
@@ -94,29 +119,30 @@ make deploy-local   # terminal 2: verifier, vault, demo mandates, web config
 make dev            # http://localhost:3000
 ```
 
-`make e2e` runs the whole owner flow with real ML-DSA-65 signatures (mandate, withdrawal, key rotation, and the attempts that must fail). `make stress` sends 20 visitors' attacks at once. `make deploy-aevum` deploys to the testnet with two **test** wallets in `.env` (see [`.env.example`](.env.example)). Every variable: [configuration](docs/DETAILS.md#configuration).
+`make e2e` runs the whole owner flow with real ML-DSA-65 signatures (mandate, withdrawal, key rotation, the attempts that must fail, and a second owner for the shared-defense path). `make stress` sends 20 visitors' attacks at once. `make deploy-aevum` deploys to the testnet with two **test** wallets in `.env` (see [`.env.example`](.env.example)). Every variable: [configuration](docs/DETAILS.md#configuration).
 
-> **Integrating?** A refusal doesn't revert, so a successful transaction is not a payment. Only a `Paid` event means money moved. [`@twinseal/sdk`](packages/sdk) reads it for you (`paid`, `held` or `refused`), checks payments for shops, and gives a Claude agent a ready `pay` tool.
+> **Integrating?** A refusal doesn't revert, so a successful transaction is not a payment. Only a `Paid` event means money moved. [`@twinseal/sdk`](packages/sdk) reads it for you (`paid`, `held` or `refused`), checks payments for shops, and gives a Claude agent ready `pay` and `check_payee` tools.
 
 ## Repository
 
 | Path | What it is |
 |---|---|
-| [`contracts/src/TwinSealVault.sol`](contracts/src/TwinSealVault.sol) | The vault: mandates, caps, payee lists, invoice refs, held payments, revoke |
+| [`contracts/src/TwinSealVault.sol`](contracts/src/TwinSealVault.sol) | The vault: mandates, caps, payee lists, open spending, invoice refs, held payments, revoke |
+| [`contracts/src/Sentinel.sol`](contracts/src/Sentinel.sol) | What owners decided about each payee: vouches, flags, refusals. Written only by the vault, read by anyone |
 | [`contracts/lib/ETHDILITHIUM`](contracts/lib/ETHDILITHIUM/PORTING.md) | ZKNox's ML-DSA-65 verifier, ported to Aevum (Shanghai EVM, zkEVM code hashes) |
 | [`packages/pq`](packages/pq) | ML-DSA-65 signing for the browser and the deploy scripts |
-| [`packages/sdk`](packages/sdk) | Pay from a mandate, verify a payment, and a `pay` tool for Claude agents, with an example |
-| [`web`](web) | The site: Playground, Your mandate, Audit log, Docs, the scripted and Claude agents, DataShop (a paid `402` API) |
+| [`packages/sdk`](packages/sdk) | Pay from a mandate, verify a payment, look up a payee, and `pay` and `check_payee` tools for Claude agents, with an example |
+| [`web`](web) | The site: Playground with the shared-defense scene, Your mandate, Audit log, Docs, the scripted and Claude agents, DataShop (a paid `402` API) |
 
 ## Documentation
 
 | | |
 |---|---|
-| [Full write-up](docs/DETAILS.md) | Problem, design, platform integration, safety, gas, business model, limits, roadmap |
+| [Full write-up](docs/DETAILS.md) | Problem, design, shared defense, platform integration, safety, gas, business model, limits, roadmap |
 | [Live-model results](docs/llm-injection-results.md) | Method and results of the Claude injection runs; full transcripts in [the JSON](docs/llm-injection-results.json) |
 | [Verifier port](contracts/lib/ETHDILITHIUM/PORTING.md) | What changed from ZKNox's verifier, and what was checked on Aevum |
 
-**Limits, briefly:** the vault checks where money goes and how much, not whether a purchase is wise. The verifier is not audited. Details in [assumptions and limitations](docs/DETAILS.md#assumptions-and-limitations).
+**Limits, briefly:** the vault checks where money goes and how much, not whether a purchase is wise. Vouches and flags count owner addresses, not people, so open spending keeps its own small caps and one flag is enough to stop it. The verifier is not audited. Details in [assumptions and limitations](docs/DETAILS.md#assumptions-and-limitations).
 
 ## Credits
 

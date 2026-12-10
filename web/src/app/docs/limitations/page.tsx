@@ -25,6 +25,21 @@ export default function Limitations() {
         </Feature>
       </Features>
 
+      <H2 id="shared">Shared defense</H2>
+      <Features>
+        <Feature tone="warn" title="Vouches and flags count addresses, not people">
+          Anyone can become an owner, so an attacker can make owners that vouch for their own address, or that flag an honest shop. A vouched-for address
+          is paid only inside the open-spending caps the owner signed, one flag from any owner stops automatic payment everywhere, and a mandate without
+          open spending ignores vouches altogether. Weighting by deposit, age or identity is on the roadmap.
+        </Feature>
+        <Feature title="A false flag can't touch your list">
+          It sends payments back to the owner&apos;s approval, or refuses them, only for owners who didn&apos;t list that shop themselves.
+        </Feature>
+        <Feature title="One Sentinel per vault">
+          It records the decisions of this vault&apos;s owners. Other contracts can read it but not write to it.
+        </Feature>
+      </Features>
+
       <H2 id="keys">Keys and recovery</H2>
       <Features>
         <Feature tone="bad" title="The verifier isn't audited">

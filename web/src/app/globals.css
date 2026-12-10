@@ -760,3 +760,42 @@ details.more[open] > summary::before { transform: rotate(90deg); }
   .wz-progress > span:not(.wz-progress-label) { width: 32px; }
   .wz-progress-label { margin-left: 0; flex-basis: 100%; }
 }
+
+/* ---------- shared defense: two owners, two agents, one Sentinel ---------- */
+.sd { margin-bottom: 16px; border-color: var(--accent-line); }
+.sd .panel-head { align-items: flex-start; }
+.sd .panel-head h2 { font-size: 17px; white-space: normal; }
+.sd-sub { margin-top: 6px; font-size: 14px; color: var(--text-3); line-height: 1.5; max-width: 74ch; }
+.sd-sub b { color: var(--text); font-weight: 600; }
+.sd-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 900px) { .sd-grid { grid-template-columns: 1fr; } }
+.sd-card { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; border-radius: var(--r); border: 1px solid var(--border); background: var(--surface-2); min-width: 0; }
+.sd-say { font-size: 15px; line-height: 1.5; color: var(--text-2); }
+.sd-say b { color: var(--text); font-weight: 650; }
+.sd-verdict { align-self: stretch; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: var(--r-sm); border: 1px solid var(--border-2); animation: rise 0.3s ease both; }
+.sd-verdict.good { background: var(--good-soft); border-color: var(--good-line); }
+.sd-verdict.bad { background: var(--bad-soft); border-color: var(--bad-line); }
+.sd-verdict.warn { background: var(--warn-soft); border-color: var(--warn-line); }
+.sd-word { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: 20px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+.sd-verdict.good .sd-word { color: var(--good); }
+.sd-verdict.bad .sd-word { color: var(--bad); }
+.sd-verdict.warn .sd-word { color: var(--warn); }
+.sd-verdict p { font-size: 14px; line-height: 1.5; color: var(--text-2); }
+.sd-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sd-tx { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--text-3); }
+.sd-error { font-size: 13.5px; color: var(--bad); line-height: 1.45; }
+.sd-own { align-self: stretch; font-size: 13px; color: var(--text-4); }
+.sd-own > summary { cursor: pointer; user-select: none; }
+.sd-own > summary:hover { color: var(--text-2); }
+.sd-own .input { margin-top: 8px; width: 100%; }
+.sd-record { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; padding: 10px 14px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--surface-2); font-size: 13.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.sd-record b { color: var(--text); font-weight: 650; }
+.sd-record .sd-tx { margin-left: auto; }
+.sd-foot { margin-top: 12px; line-height: 1.5; }
+
+/* mandate form: open spending */
+.open-box { display: flex; flex-direction: column; gap: 14px; padding: 14px; border-radius: var(--r); border: 1px dashed var(--border-2); }
+.check { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.check input { margin-top: 3px; accent-color: var(--accent); width: 16px; height: 16px; flex: none; }
+.check span { display: flex; flex-direction: column; gap: 4px; font-size: 14.5px; }
+.check small { font-size: 13px; color: var(--text-4); line-height: 1.45; }

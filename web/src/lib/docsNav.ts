@@ -26,17 +26,18 @@ export const docGroups: DocGroup[] = [
     label: "Concepts",
     pages: [
       { href: "/docs/how-it-works", title: "How it works", blurb: "The agent asks, the vault decides: paid, held or refused.", keywords: "agentPay architecture flow vault" },
+      { href: "/docs/shared-defense", title: "Shared defense", blurb: "One owner's flag protects every owner's agent. Vouches let an agent pay a shop it was never given.", keywords: "sentinel vouch flag reputation open spending FlaggedPayee network rejectAndFlag" },
       { href: "/docs/permissions", title: "Who can do what", blurb: "Adding power takes two keys; removing it takes one.", keywords: "security model revoke approve withdraw eip-712 replay" },
-      { href: "/docs/refusals", title: "Refusal reasons", blurb: "Every reason the vault can give, and the calls that revert.", keywords: "PayeeNotAllowed OverDailyCap DuplicateRef Expired Revoked previewRef" },
+      { href: "/docs/refusals", title: "Refusal reasons", blurb: "Every reason the vault can give, and the calls that revert.", keywords: "PayeeNotAllowed OverDailyCap DuplicateRef Expired Revoked FlaggedPayee OverOpenCap previewRef check" },
       { href: "/docs/post-quantum", title: "Post-quantum signing", blurb: "Why ML-DSA-65, where the key lives, what it costs.", keywords: "ml-dsa dilithium nist quantum backup verifier gas" },
     ],
   },
   {
     label: "Build",
     pages: [
-      { href: "/docs/sdk", title: "SDK", blurb: "Pay from a mandate, check a payment, give Claude a pay tool.", keywords: "javascript typescript claude tool payFromMandate verifyPayment" },
-      { href: "/docs/contracts", title: "Contracts on Aevum", blurb: "Addresses, demo limits and real transactions.", keywords: "address vault verifier tUSD8 explorer" },
-      { href: "/docs/api", title: "HTTP API", blurb: "The demo server's routes.", keywords: "route endpoint datashop 402" },
+      { href: "/docs/sdk", title: "SDK", blurb: "Pay from a mandate, check a payment, look up a payee, give Claude its tools.", keywords: "javascript typescript claude tool payFromMandate verifyPayment payeeStatus check_payee" },
+      { href: "/docs/contracts", title: "Contracts on Aevum", blurb: "Addresses, demo limits and real transactions.", keywords: "address vault sentinel verifier tUSD8 explorer" },
+      { href: "/docs/api", title: "HTTP API", blurb: "The demo server's routes.", keywords: "route endpoint datashop 402 shared" },
       { href: "/docs/run", title: "Run it yourself", blurb: "A local chain with Aevum's rules, or your own testnet deploy.", keywords: "install anvil foundry deploy make" },
     ],
   },

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {Test} from "forge-std/Test.sol";
+import {Test, console2} from "forge-std/Test.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {TwinSealVault, IMLDSA65Verifier} from "../src/TwinSealVault.sol";
+import {Sentinel} from "../src/Sentinel.sol";
 import {MockPQVerifier} from "../src/mocks/MockPQVerifier.sol";
 import {MockUSD8} from "../src/mocks/MockUSD8.sol";
 
@@ -23,6 +24,9 @@ contract VaultHandler is Test {
     /// Ascending, so any subset is already in the order createMandate wants.
     address[3] public shops = [address(0x5001), address(0x5002), address(0x5003)];
     address public immutable stranger = makeAddr("stranger");
+    /// A payee on nobody's first list: open spending may pay it once an owner approves it.
+    address public immutable newcomer = makeAddr("newcomer");
+    Sentinel public immutable sentinel;
     address internal immutable funder = makeAddr("funder");
     uint256 internal immutable strangerKey;
 
@@ -44,6 +48,9 @@ contract VaultHandler is Test {
     uint256 public held;
     uint256 public refused;
     uint256 public approvedPaid;
+    uint256 public paidOpen;
+    uint256 public heldOpen;
+    uint256 public flagged;
     uint256 public withdrawals;
     mapping(uint8 => uint256) public reasonCount;
     /// Set when the vault did something it must never do; `why` says what.
@@ -54,6 +61,7 @@ contract VaultHandler is Test {
         token = new MockUSD8();
         pq = new MockPQVerifier();
         vault = new TwinSealVault(IERC20(address(token)), IMLDSA65Verifier(address(pq)));
+        sentinel = vault.sentinel();
         (, strangerKey) = makeAddrAndKey("stranger");
         for (uint256 i = 0; i < 2; i++) {
             (owners[i], ownerKeys[i]) = makeAddrAndKey(string.concat("owner", vm.toString(i)));
@@ -126,11 +134,19 @@ contract VaultHandler is Test {
         uint128 daily,
         uint128 total,
         uint128 threshold,
-        uint64 duration
+        uint64 duration,
+        uint128 open
     ) external {
         o %= 2;
-        address[] memory payees = _subset(mask);
+        // two mandates in three allow open spending; one in four of those has an empty list
+        bool opens = open % 3 != 0;
+        address[] memory payees = opens && mask % 4 == 0 ? new address[](0) : _subset(mask);
         TwinSealVault.Mandate memory m = _blank(o, agents[a % 2], payees);
+        if (opens) {
+            m.openCap = uint128(bound(open, 1, 1e6));
+            m.openDailyCap = uint128(bound(uint256(open) * 7, m.openCap, 3e6));
+            m.openTrust = uint32(1 + (open / 3) % 2);
+        }
         m.perPaymentCap = uint128(bound(per, 0, 3e6));
         m.dailyCap = uint128(bound(daily, 0, 6e6));
         m.totalCap = uint128(bound(total, 0, 12e6));
@@ -189,12 +205,42 @@ contract VaultHandler is Test {
         if (p.status != 1) return;
         bytes32 m = p.mandateId;
         bool wasActive = _active(m);
+        // the owner is not fooled: a payment to the stranger or to an agent is never approved
+        if (p.payee == stranger || p.payee == agents[0] || p.payee == agents[1]) return;
+        bool listed = vault.isPayee(m, p.payee);
+        (uint32 vouches, uint32 flags) = sentinel.counts(p.payee);
         vm.prank(owners[ownerOf[m]]);
         vault.approve(id);
         if (vault.pending(id).status == 2) {
             if (!wasActive) _flag("approved a payment of a revoked or expired mandate");
+            if (!listed) {
+                TwinSealVault.MandateState memory s = vault.mandate(m);
+                if (s.openCap == 0 || p.amount > s.openCap) _flag("approved an unlisted payee outside open spending");
+                if (flags != 0 && flags >= vouches) _flag("approved a payment to a flagged payee");
+                if (sentinel.stanceOf(p.payee, owners[ownerOf[m]]) & 3 != 1) _flag("approving did not vouch for the payee");
+                paidOpen++;
+            }
             _recordPaid(owners[ownerOf[m]], p.payee, p.ref);
             approvedPaid++;
+        }
+    }
+
+    /// The owner rejects a held payment to an unlisted payee and flags the payee. On a listed payee it must revert.
+    function rejectAndFlag(uint256 r) external {
+        if (requestIds.length == 0) return;
+        uint256 id = requestIds[r % requestIds.length];
+        TwinSealVault.Pending memory p = vault.pending(id);
+        if (p.status != 1) return;
+        address owner = owners[ownerOf[p.mandateId]];
+        bool listed = vault.isPayee(p.mandateId, p.payee);
+        vm.prank(owner);
+        try vault.rejectAndFlag(id) {
+            if (listed) _flag("flagged a payee that is on the mandate's list");
+            if (vault.pending(id).status != 3) _flag("rejectAndFlag left the request open");
+            if (sentinel.stanceOf(p.payee, owner) & 3 != 2) _flag("rejectAndFlag did not flag the payee");
+            flagged++;
+        } catch {
+            if (!listed) _flag("rejectAndFlag reverted on an unlisted payee");
         }
     }
 
@@ -236,38 +282,81 @@ contract VaultHandler is Test {
         bytes32 id = _pick(m);
         TwinSealVault.MandateState memory s = vault.mandate(id);
         address payee;
-        if (payeeSel % 10 < 7) {
-            address[] memory listed_ = vault.payees(id);
+        address[] memory listed_ = vault.payees(id);
+        if (payeeSel % 10 < (s.openCap > 0 ? 4 : 7) && listed_.length > 0) {
             payee = listed_[(payeeSel / 10) % listed_.length];
             amount = uint128(bound(amount, 1, s.perPaymentCap > 0 ? s.perPaymentCap : 1));
+        } else if (payeeSel % 10 < 9 && s.openCap > 0) {
+            // open spending: any shop, the newcomer or the stranger, within the open cap
+            uint256 k = (payeeSel / 10) % 5;
+            payee = k < 3 ? shops[k] : k == 3 ? newcomer : stranger;
+            amount = uint128(bound(amount, 1, s.openCap));
         } else {
             payeeSel %= 5;
             payee = payeeSel < 3 ? shops[payeeSel] : payeeSel == 3 ? stranger : s.agent;
             amount = uint128(bound(amount, 0, 4e6));
         }
-        bytes32 ref = _ref(refSel);
-        bool active = _active(id);
-        bool listed = vault.isPayee(id, payee);
-        uint256 before = vault.pendingCount();
+        _payAndCheck(id, s, payee, amount, _ref(refSel));
+    }
+
+    struct Pre {
+        bool active;
+        bool listed;
+        bool isFlagged;
+        bool trusted;
+        uint256 before;
+    }
+
+    function _payAndCheck(bytes32 id, TwinSealVault.MandateState memory s, address payee, uint128 amount, bytes32 ref)
+        internal
+    {
+        Pre memory pre;
+        pre.active = _active(id);
+        pre.listed = vault.isPayee(id, payee);
+        pre.before = vault.pendingCount();
+        {
+            (uint32 vouches, uint32 flags) = sentinel.counts(payee);
+            pre.isFlagged = flags != 0 && flags >= vouches;
+            pre.trusted = flags == 0 && vouches >= s.openTrust;
+        }
 
         vm.prank(s.agent);
         (uint8 status, TwinSealVault.Reason why_) = vault.agentPay(id, payee, amount, ref);
         reasonCount[uint8(why_)]++;
 
         if (status == 0) {
-            if (!active) _flag("paid from a revoked or expired mandate");
-            if (!listed) _flag("paid a payee that isn't on the list");
+            if (!pre.active) _flag("paid from a revoked or expired mandate");
+            if (!pre.listed) {
+                if (s.openCap == 0) _flag("paid a payee that isn't on the list");
+                if (amount > s.openCap) _flag("paid an unlisted payee more than the open cap");
+                if (!pre.trusted) _flag("paid an unlisted payee that too few owners vouch for, without asking");
+                paidOpen++;
+            }
             if (amount == 0 || amount > s.perPaymentCap) _flag("paid outside the per-payment cap");
             if (amount > s.approvalThreshold) _flag("paid above the approval threshold without approval");
             _recordPaid(s.owner, payee, ref);
             paidNow++;
         } else if (status == 1) {
             held++;
-            if (!active || !listed) _flag("held a payment the mandate doesn't allow");
-            if (amount <= s.approvalThreshold) _flag("held a payment below the approval threshold");
-            requestIds.push(before + 1);
+            if (!pre.active) _flag("held a payment the mandate doesn't allow");
+            if (pre.listed) {
+                if (amount <= s.approvalThreshold) _flag("held a payment below the approval threshold");
+            } else {
+                if (s.openCap == 0 || amount > s.openCap) _flag("held a payment the mandate doesn't allow");
+                if (pre.isFlagged) _flag("held a payment to a flagged payee");
+                if (pre.trusted && amount <= s.approvalThreshold) _flag("held a payment it should have paid");
+                heldOpen++;
+            }
+            requestIds.push(pre.before + 1);
         } else {
             refused++;
+            if (why_ == TwinSealVault.Reason.FlaggedPayee && (pre.listed || !pre.isFlagged)) {
+                _flag("refused as flagged a payee that isn't");
+            }
+            if (
+                (why_ == TwinSealVault.Reason.PayeeNotAllowed || why_ == TwinSealVault.Reason.FlaggedPayee
+                        || why_ == TwinSealVault.Reason.OverOpenCap) && sentinel.stanceOf(payee, s.owner) & 4 == 0
+            ) _flag("a refused payee was not recorded as attempted");
         }
     }
 
@@ -328,6 +417,10 @@ contract VaultHandler is Test {
                 try vault.reject(id) {
                     _flag("a stranger rejected a held payment");
                 } catch {}
+                vm.prank(stranger);
+                try vault.rejectAndFlag(id) {
+                    _flag("a stranger flagged a held payment");
+                } catch {}
             } else {
                 try vault.cancel(id) {
                     _flag("a stranger cancelled a held payment");
@@ -358,6 +451,9 @@ contract VaultHandler is Test {
                 dailyCap: type(uint128).max,
                 totalCap: type(uint128).max,
                 approvalThreshold: type(uint128).max,
+                openCap: type(uint128).max,
+                openDailyCap: type(uint128).max,
+                openTrust: 1,
                 validUntil: uint64(block.timestamp + 365 days),
                 nonce: nonce
             });
@@ -379,7 +475,7 @@ contract TwinSealVaultInvariantTest is Test {
         h = new VaultHandler();
         vault = h.vault();
         token = h.token();
-        bytes4[] memory s = new bytes4[](16);
+        bytes4[] memory s = new bytes4[](18);
         s[0] = VaultHandler.createMandate.selector;
         s[1] = VaultHandler.deposit.selector;
         s[2] = VaultHandler.withdraw.selector;
@@ -397,6 +493,8 @@ contract TwinSealVaultInvariantTest is Test {
         s[13] = VaultHandler.pay.selector;
         s[14] = VaultHandler.pay.selector;
         s[15] = VaultHandler.createMandate.selector;
+        s[16] = VaultHandler.rejectAndFlag.selector;
+        s[17] = VaultHandler.pay.selector;
         targetSelector(FuzzSelector({addr: address(h), selectors: s}));
         targetContract(address(h));
     }
@@ -408,13 +506,15 @@ contract TwinSealVaultInvariantTest is Test {
         assertEq(token.balanceOf(address(vault)), uint256(a) + b + h.ghostGifts(), "vault balance != owners' balances + gifts");
     }
 
-    /// Money leaves only to listed shops (or back to its owner), and every token a shop holds was spent by a mandate.
+    /// Money leaves only to listed shops and to payees an owner approved (or back to its owner), and every token
+    /// they hold was spent by a mandate. The stranger is never approved, so it never receives anything.
     function invariant_moneyGoesOnlyToShops() public view {
         assertEq(token.balanceOf(h.stranger()), 0, "a stranger received tokens");
         assertEq(token.balanceOf(h.agents(0)) + token.balanceOf(h.agents(1)), 0, "an agent received tokens");
         uint256 spent;
         for (uint256 i = 0; i < h.mandateCount(); i++) spent += vault.mandate(h.mandateIds(i)).spentTotal;
-        uint256 received = token.balanceOf(h.shops(0)) + token.balanceOf(h.shops(1)) + token.balanceOf(h.shops(2));
+        uint256 received = token.balanceOf(h.shops(0)) + token.balanceOf(h.shops(1)) + token.balanceOf(h.shops(2))
+            + token.balanceOf(h.newcomer());
         assertEq(received, spent, "shops received != what mandates spent");
     }
 
@@ -424,6 +524,8 @@ contract TwinSealVaultInvariantTest is Test {
             TwinSealVault.MandateState memory s = vault.mandate(h.mandateIds(i));
             assertLe(s.spentTotal, s.totalCap, "spent past the total cap");
             assertLe(s.spentToday, s.dailyCap, "spent past the daily cap");
+            assertLe(s.spentOpenToday, s.openDailyCap, "spent past the open daily cap");
+            assertLe(s.spentOpenToday, s.spentToday, "open spending is more than all spending");
             assertLe(s.held, vault.MAX_HELD(), "more held payments than MAX_HELD");
         }
     }
@@ -478,6 +580,35 @@ contract TwinSealVaultInvariantTest is Test {
             if (q.status == 1 && q.payee == payee && q.ref == ref && vault.mandate(q.mandateId).owner == owner) return true;
         }
         return false;
+    }
+
+    /// The Sentinel's counts are exactly the owners' stances: each owner counts once, as a vouch or as a flag,
+    /// never both, and nobody but the two owners is counted.
+    function invariant_sentinelCountsMatchStances() public view {
+        Sentinel sentinel = h.sentinel();
+        address[5] memory payees = [h.shops(0), h.shops(1), h.shops(2), h.newcomer(), h.stranger()];
+        for (uint256 i = 0; i < payees.length; i++) {
+            uint256 vouches;
+            uint256 flags;
+            uint256 attempts;
+            for (uint256 o = 0; o < 2; o++) {
+                uint8 st = sentinel.stanceOf(payees[i], h.owners(o));
+                assertTrue(st & 3 != 3, "an owner both vouches and flags");
+                if (st & 1 != 0) vouches++;
+                if (st & 2 != 0) flags++;
+                if (st & 4 != 0) attempts++;
+            }
+            Sentinel.Record memory r = sentinel.record(payees[i]);
+            assertEq(r.vouches, vouches, "vouches != owners who vouch");
+            assertEq(r.flags, flags, "flags != owners who flag");
+            assertEq(r.attempts, attempts, "attempts != owners whose agent was refused");
+        }
+        assertEq(sentinel.record(h.stranger()).vouches, 0, "somebody vouched for the stranger");
+    }
+
+    /// Printed with `forge test -vv`: how often a run reached the open-spending paths.
+    function afterInvariant() public view {
+        console2.log("open payments paid / held / payees flagged", h.paidOpen(), h.heldOpen(), h.flagged());
     }
 
     /// Nothing the handler checks along the way went wrong: no payment outside the rules, no stranger succeeding.

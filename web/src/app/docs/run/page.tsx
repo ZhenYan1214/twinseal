@@ -28,7 +28,7 @@ export default function Run() {
           <tbody>
             <tr><td><code>make e2e</code></td><td>The whole owner flow with real ML-DSA-65 signatures: mandate, withdrawal, key rotation, and the attempts that must fail</td></tr>
             <tr><td><code>make stress</code></td><td>20 visitors&apos; attacks at once, checked for wrong outcomes and shared transactions</td></tr>
-            <tr><td><code>pnpm --filter @twinseal/sdk test</code></td><td>The SDK&apos;s 13 checks</td></tr>
+            <tr><td><code>pnpm --filter @twinseal/sdk test</code></td><td>The SDK&apos;s 17 checks</td></tr>
           </tbody>
         </table>
       </div>

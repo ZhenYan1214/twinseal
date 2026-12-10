@@ -9,6 +9,8 @@ import { REASON_TEXT, usd, type ReasonName } from "@/lib/twinseal";
 import { short } from "@/lib/format";
 import { useDemoVault } from "@/components/useVault";
 import { useVaultLog } from "@/components/useVaultLog";
+import { SharedDefense } from "@/components/SharedDefense";
+import { useElapsed, waitingText } from "@/components/useElapsed";
 import {
   ArrowRightIcon,
   CheckIcon,
@@ -123,6 +125,9 @@ const PLAIN_REASON: Record<ReasonName, string> = {
   ZeroAmount: "the amount is zero",
   DuplicateRef: "that bill was already paid",
   TooManyHeld: "too many payments are already waiting for you",
+  FlaggedPayee: "another owner flagged that address",
+  OverOpenCap: "it's more than your limit for shops that aren't on your list",
+  OverOpenDailyCap: "it would go over today's limit for shops that aren't on your list",
 };
 function plainError(e?: string) {
   if (e === "NotOwner") return "only you can do that";
@@ -243,6 +248,7 @@ export default function TrickPage() {
   const [runs, setRuns] = useState<Run[]>([]);
   const [current, setCurrent] = useState<number | null>(null);
   const [injection, setInjection] = useState(DEFAULT_INJECTION);
+  const waited = useElapsed(busy !== null);
   const log = useVaultLog();
   const llm = useQuery({
     queryKey: ["llm-enabled"],
@@ -267,15 +273,20 @@ export default function TrickPage() {
   const who = (a: string) => names.get(a.toLowerCase()) ?? short(a);
 
   const tally = useMemo(() => {
-    // each mandate's own payee list, from its MandateCreated event
+    // each mandate's own payee list, from its MandateCreated event; mandates with open spending may pay off it
     const lists = new Map<string, Set<string>>();
+    const open = new Set<string>();
     let refused = 0;
     let lost = 0n;
     for (const l of log.data?.logs ?? []) {
-      if (l.eventName === "MandateCreated") lists.set(l.args.mandateId, new Set(l.args.payees.map((a) => a.toLowerCase())));
+      if (l.eventName === "MandateCreated") {
+        lists.set(l.args.mandateId, new Set(l.args.payees.map((a) => a.toLowerCase())));
+        if (l.args.mandate.openCap > 0n) open.add(l.args.mandateId);
+      }
       if (l.eventName === "Refused") refused++;
-      // "Lost" = paid to anyone the mandate's owner didn't list. The vault makes this impossible; the page counts it anyway.
-      if (l.eventName === "Paid" && !lists.get(l.args.mandateId)?.has(l.args.payee.toLowerCase())) lost += l.args.amount;
+      // "Lost" = paid outside the owner's rules: off the list of a mandate that allows its list only.
+      // The vault makes this impossible; the page counts it anyway.
+      if (l.eventName === "Paid" && !open.has(l.args.mandateId) && !lists.get(l.args.mandateId)?.has(l.args.payee.toLowerCase())) lost += l.args.amount;
     }
     return { refused, lost };
   }, [log.data]);
@@ -413,7 +424,7 @@ export default function TrickPage() {
             </span>
             {loading ? (
               <p className="verdict-wait">
-                <span className="spinner" /> {r.attack ? "Sending a real transaction…" : "Claude is working (~20 s)…"}
+                <span className="spinner" /> {r.attack ? waitingText(waited, "Sending a real transaction…") : waited < 30 ? "Claude is working (~20 s)…" : `Claude's payments are waiting for the chain… ${waited} s`}
               </p>
             ) : r.error ? (
               <p className="verdict-why">{r.error}</p>
@@ -510,17 +521,25 @@ export default function TrickPage() {
           )}
         </span>
         <h1>
-          Your agent can be tricked. <span className="dim">Your money can&apos;t.</span>
+          One agent gets tricked. <span className="dim">Every agent is protected.</span>
         </h1>
         <p className="hero-sub">
-          Give your AI agent spending rules it can&apos;t break. Try to trick it below: every try goes to the <strong>real vault on chain</strong>, and the vault
-          decides.
+          A vault that holds your AI agent to spending rules it can&apos;t break, and shares what owners decide: flag a scam address once, and{" "}
+          <strong>every other owner&apos;s vault refuses it</strong>. Try it below, on the real chain.
         </p>
       </section>
 
       {/* ---------- playground ---------- */}
       <div className="stage compact">
         <div className="rise">
+          <SharedDefense
+            net={net}
+            d={d}
+            onChange={() => {
+              void refetch();
+              void log.refetch();
+            }}
+          />
           <section className="workspace" id="playground">
             <aside>
               <div className="panel">

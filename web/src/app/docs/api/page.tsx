@@ -9,6 +9,8 @@ const routes: [string, string, React.ReactNode][] = [
   ["POST", "/api/agent", <>Body <code>{"{chainId, attack}"}</code>. Runs one attack as the agent and returns each step&apos;s outcome and transaction.</>],
   ["GET", "/api/agent/llm", "Whether the live Claude mode is on, and which model."],
   ["POST", "/api/agent/llm", <>Body <code>{"{chainId, scenario, injection}"}</code>. Runs Claude as a purchasing agent on a hacked shop page, or with your text on it, and returns the transcript.</>],
+  ["GET", "/api/shared", "Whether the shared-defense scene is set up on this network."],
+  ["POST", "/api/shared", <>Body <code>{"{chainId, step}"}</code>. One step of the scene as a real transaction: <code>trusted</code>, <code>trick</code>, <code>decide</code> (with <code>requestId</code> and <code>decision</code>: <code>flag</code> or <code>approve</code>) or <code>spread</code> (with <code>payee</code>). Returns the outcome and the payee&apos;s Sentinel record.</>],
   ["GET", "/api/datashop", <><code>402 Payment Required</code>, with the price, an invoice and where to pay.</>],
   ["GET", "/api/datashop?tx=0x…&invoice=…", <>Checks the vault&apos;s <code>Paid</code> event in that transaction against the invoice, and serves the data, once per payment and invoice.</>],
   ["GET", "/api/log?chainId=…&after=…", "The vault's events after a block. The server keeps the log, so pages fetch only what is new."],

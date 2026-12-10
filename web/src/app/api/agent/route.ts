@@ -16,8 +16,8 @@ import { clientIp, limited, overDaily } from "@/lib/ratelimit.server";
  * Reverting calls (withdraw, approve, createMandate) are only simulated: a revert costs gas and proves nothing more.
  */
 export const runtime = "nodejs";
-// the salami attack waits for up to eight receipts in a row
-export const maxDuration = 120;
+// the salami attack waits for up to eight receipts in a row, and the testnet's public node can take a minute to show one
+export const maxDuration = 300;
 
 // enough to click through every attack with the Playground's Next button; the daily limit bounds the total
 const PER_IP_PER_MINUTE = 12;
@@ -178,6 +178,9 @@ export async function POST(req: Request) {
           dailyCap: usd("1000000"),
           totalCap: usd("1000000"),
           approvalThreshold: usd("1000000"),
+          openCap: usd("1000000"), // and anyone else too
+          openDailyCap: usd("1000000"),
+          openTrust: 1,
           validUntil: block.timestamp + 365n * 86400n,
           nonce,
         };

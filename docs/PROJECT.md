@@ -6,7 +6,7 @@
 - 比賽：QDay Aevum Builder Challenge #1（DoraHacks），賽道 **Native AI Assistants**
 - 截止：2026-12-11 16:00 HKT（計畫 12/10 晚上交件）；Demo Day 12/14（前 5 名視訊簡報 3–5 分鐘），12/15 14:00 公布得獎
 - Repo：github.com/ZhenYan1214/twinseal（MIT）
-- 最後更新：2026-12-09
+- 最後更新：2026-12-10（v2：共同防禦）
 
 ---
 
@@ -14,9 +14,41 @@
 
 **AI agent 一定會被騙；錢的規矩寫在鏈上，用你的錢包和後量子金鑰兩把鎖授權，agent 只能在授權書範圍內付款，每一次越權都被拒絕，而且拒絕本身留在鏈上。**
 
-英文版：*Your agent can be tricked. Your money can't.*
+英文版（v2 起）：*One agent gets tricked. Every agent is protected.*（舊版：*Your agent can be tricked. Your money can't.*）
 
 整個作品只有一個機制：**授權書（Mandate）**。其他功能都是授權書的一部分。
+
+### 1.1 v2：共同防禦（12/10 加入，現在的主軸）
+
+**問題：** 每一種花費上限都只保護一個錢包。騙 Alice 失敗的那段文字，攻擊者原封不動拿去騙 Bob、Carol，每個人都要自己擋一次。135 件作品裡大家都在做「單一錢包的上限」，沒有人做跨擁有者的防禦。
+
+**做法：** vault 部署時會建立一個 **Sentinel** 合約，只有 vault 能寫，而且只在「擁有者做了決定」時寫；任何人都能讀。
+
+| 擁有者做的事 | Sentinel 記錄 | 對其他所有擁有者的效果 |
+|---|---|---|
+| 把收款人寫進授權書，或核准一筆給名單外收款人的待核准付款 | 一個 **vouch（背書）** | 背書人數夠了，其他人的 agent 可以在小額上限內直接付給它 |
+| 拒絕一筆待核准付款並標記收款人（`rejectAndFlag`） | 一個 **flag（標記）** | 其他人的 vault 直接拒絕：`Refused(FlaggedPayee)`，不會問擁有者 |
+| 還沒有人決定過的地址 | 沒有紀錄 | 付款會被扣住等擁有者決定，絕不會自動付 |
+
+**開放付款（open spending）** 預設關閉，擁有者要用兩把鑰匙簽進授權書才會開，多三個欄位：`openCap`（名單外單筆上限）、`openDailyCap`（名單外每日上限）、`openTrust`（要幾個擁有者背書才自動付）。
+
+名單外收款人的判斷順序：被標記 → 拒絕（`FlaggedPayee`）；超過 `openCap` → 拒絕（`OverOpenCap`）；沒人標記且背書數 ≥ `openTrust` → 付款；其他 → 扣住等擁有者。
+
+**四個由測試釘住的性質：** 自己的名單永遠優先（flag 擋不到你自己列的收款人）；換新地址沒用（沒人背書的地址永遠不會自動付）；一個人核准不會打開所有人的 vault；核准蓋不過 flag。
+
+**誠實的限制：** vouch 和 flag 算的是擁有者地址，不是人（Sybil）。所以開放付款有自己的小額上限、一個 flag 就能擋住自動付款、沒開開放付款的授權書完全不看 vouch。
+
+**v2 部署（Aevum 44005，全部原始碼驗證）：**
+
+- vault `0xd9D13FeEd639Ae659A0220B5443d8d591Eb51B7C`（deployBlock 5348700）
+- Sentinel `0xc1BA433eaBA7e3A904295b75d51C61Cf62D99728`
+- verifier `0x9A6a09191dDf21CB5a123101d26eA6273a3E274b`、Keccak helper `0xa957487Eab18ef4Dc03188EcAF6D7D3695B993AB`（沿用）
+- 示範用的第二、第三位擁有者 Alice、Bob 和他們的 agent：金鑰由 agent 金鑰推導（`keccak256(agentKey ‖ "twinseal-demo:<role>")`），不需要新的環境變數
+- 舊的 v1 vault `0xD26597A8bc11fa5F88958f88a3C00A9fb35c1F07` 裡還有 owner 的 1.033 tUSD8 沒提出來（需要時用 `deployments/44005.secret.json` 裡的後量子金鑰提款）
+
+**Playground 的第一個場景（三步，每步都是真交易）：** ① Bob 的 agent 付給 Bob 沒列過的 DataShop → 付款成功（兩位擁有者背書）；② 騙 Alice 的 agent 付給陌生地址 → 扣住，訪客扮演 Alice 按「Reject and flag」或「Approve」；③ 同一個地址拿去騙 Bob 的 agent → 直接拒絕（或在 Approve 的情況下仍被扣住，因為一個背書不夠）。
+
+下面第 2 節之後是 v1 時期寫的紀錄；和這一節衝突的地方，以這一節和 [DETAILS.md](DETAILS.md) 為準。
 
 ---
 
@@ -109,7 +141,7 @@
 
 相近的專案：ngjupeng/leash（Arc 上，SLH-DSA 由 precompile 驗證，越權 revert）、ERC-8226 "Mandate" 草案（越權 revert）、PQSafe（ML-DSA-65，鏈下驗證）。
 
-**我們多的是組合：沒有 precompile 的鏈上由合約驗證 ML-DSA-65，加上拒絕留在鏈上。** 說明文字裡不寫「唯一、第一、沒人做過」。
+**我們多的（v2）：vault 之間共享擁有者的決定（上面的專案都沒有），加上沒有 precompile 的鏈上由合約驗證 ML-DSA-65、拒絕留在鏈上。** 說明文字裡不寫「唯一、第一、沒人做過」。
 
 ---
 
@@ -142,7 +174,7 @@ AI agent（伺服器端 API route）           ──agentPay──▶  ⑤ 超�
 | 層 | 內容 | 位置 |
 |---|---|---|
 | 合約 | `TwinSealVault.sol`，約 500 行，Solidity 0.8.24，Shanghai EVM，EIP-712 | `contracts/src/` |
-| 合約測試 | 41 個 Foundry 單元測試，涵蓋每一條規則、每種簽章的重放和提款簽章到期；e2e 用真的 ML-DSA-65 跑提款和換金鑰；`make stress` 測 20 人同時操作；SDK 有 13 項檢查；7 條 invariant（每次 128 組、各 100 步的隨機操作序列，含攻擊者） | `contracts/test/TwinSealVault.t.sol`、`contracts/test/TwinSealVault.invariant.t.sol` |
+| 合約測試 | 60 個 Foundry 單元測試（41 個授權書規則 + 19 個共同防禦，後者在 `contracts/test/OpenSpending.t.sol`），涵蓋每一條規則、每種簽章的重放和提款簽章到期；e2e 用真的 ML-DSA-65 跑提款、換金鑰和第二位擁有者的共同防禦路徑；`make stress` 測 20 人同時操作；SDK 有 17 項檢查；8 條 invariant（每次 128 組、各 150 步的隨機操作序列，含攻擊者） | `contracts/test/TwinSealVault.t.sol`、`contracts/test/TwinSealVault.invariant.t.sol` |
 | 後量子驗證 | ZKNox ETHDILITHIUM 的 ML-DSA-65 verifier，改寫成 Shanghai 版（`MCOPY` 改成迴圈）；Keccak helper 來自 Fireblocks | `contracts/lib/ETHDILITHIUM/`（說明在 `PORTING.md`） |
 | 後量子簽章 | `@noble/post-quantum` 的 `ml_dsa65`，同一份程式在 Node 腳本和瀏覽器簽 | `packages/pq` |
 | 網站 | Next.js 16、React 19、wagmi、RainbowKit | `web/` |
@@ -161,14 +193,14 @@ AI agent（伺服器端 API route）           ──agentPay──▶  ⑤ 超�
 
 ### 5.4 合約介面
 
-`createMandate`、`agentPay`、`preview`、`previewRef`、`refState`、`approve`、`reject`、`cancel`、`expire`、`revoke`、`revokeAll`、`deposit`、`withdraw`、`setPqKey`，以及簽章 digest 輔助函式 `mandateDigest`、`withdrawDigest`、`setPqKeyDigest`。
+`createMandate`、`agentPay`、`check`、`preview`、`previewRef`、`refState`、`approve`、`reject`、`rejectAndFlag`、`cancel`、`expire`、`revoke`、`revokeAll`、`deposit`、`withdraw`、`setPqKey`、`sentinel`，以及簽章 digest 輔助函式 `mandateDigest`、`withdrawDigest`、`setPqKeyDigest`。Sentinel：`record`、`status`、`counts`、`stanceOf`、`count`、`list`。EIP-712 domain version 是 "2"。
 
 ### 5.5 Aevum 的特殊處理
 
 - 只用 legacy（type 0）交易。
 - 讀事件每次 1,000 個區塊。
 - tUSD8 是 6 位小數。
-- Explorer 目前無法驗證合約原始碼，所以原始碼以 repo 裡部署當下的 commit 為準。
+- Explorer（Blockscout）可以驗證原始碼：vault、Sentinel、verifier 都已 fully verified（`forge verify-contract --verifier blockscout`）。
 
 ---
 
@@ -239,7 +271,7 @@ AI agent（伺服器端 API route）           ──agentPay──▶  ⑤ 超�
 
 - [x] 合約：授權書、付款檢查、核准排隊（`MAX_HELD = 8`）、撤銷、全部撤銷、`expire`、帳單去重（`refState`，跨授權書）、沒有後量子金鑰不能存款
 - [x] ML-DSA-65 驗證合約移植到 Shanghai EVM，通過 NIST 測試向量，本機端到端跑通
-- [x] 41 個合約單元測試、7 條 invariant 全過
+- [x] 60 個合約單元測試、8 條 invariant 全過（v2）
 - [x] 提款簽章加上到期時間；前端自己算 digest 並與鏈上比對；錢包顯示收款人清單
 - [x] `@twinseal/sdk`：付款、預覽、商家驗證、Claude 的 `pay` 工具和範例
 - [x] 文件加上「真實事件對照表」和「為什麼要後量子」
@@ -282,7 +314,8 @@ AI agent（伺服器端 API route）           ──agentPay──▶  ⑤ 超�
 
 ### 還沒做
 
-- [x] **部署到 Aevum 測試網**（12/09）：vault `0xD26597A8bc11fa5F88958f88a3C00A9fb35c1F07`。上傳公鑰（886 萬 gas）、proof of possession、建立授權書（ECDSA + ML-DSA-65）都通過 zkEVM 計數器；11 種攻擊用真實交易跑過，結果全對
+- [x] **v2 重新部署到 Aevum 測試網**（12/10）：vault `0xd9D13FeEd639Ae659A0220B5443d8d591Eb51B7C`、Sentinel `0xc1BA433eaBA7e3A904295b75d51C61Cf62D99728`，原始碼已驗證；共同防禦場景和 11 種攻擊都用真實交易跑過（交易表在 README 和 DETAILS）
+- [x] **v1 部署到 Aevum 測試網**（12/09）：vault `0xD26597A8bc11fa5F88958f88a3C00A9fb35c1F07`（已被 v2 取代）。上傳公鑰（886 萬 gas）、proof of possession、建立授權書（ECDSA + ML-DSA-65）都通過 zkEVM 計數器；11 種攻擊用真實交易跑過，結果全對
   - 已修：Aevum 是 zkEVM（cdk-erigon），`EXTCODEHASH` 不是 keccak256，原本的驗證器部署會失敗（`BadHelper`）。改成建構時檢查 `keccak256(helper.code)`，見 `contracts/lib/ETHDILITHIUM/PORTING.md`
   - 驗證器放得下（24,479 / 24,576）；計數器已用真實交易確認
 - [x] 網站上線：https://twinseal.vercel.app（Vercel，Aevum 測試網；11 種攻擊和 Live Claude 都在線上實測過）
@@ -346,7 +379,7 @@ AI agent（伺服器端 API route）           ──agentPay──▶  ⑤ 超�
 | 沒有後量子金鑰不能存款 | 錢不能只靠錢包一把鎖保護，否則後量子保護是假的 |
 | 沒有升級函式、沒有管理員、沒有只用錢包的恢復 | 任何後門都會讓「兩把鎖」失去意義 |
 | 帳單去重跨授權書計算 | 撤銷後換一張新授權書，也不能重付同一張帳單 |
-| 不做 ERC-4337、ERC-8004 | 官方不支援 bundler；QDay 的 ERC-8004 registry 這次比賽不開放 |
+| vault 本身不做成 ERC-4337 帳戶；不用 ERC-8004 | 規則要能擋住 agent 自己的金鑰，而且拒絕要留在鏈上，所以由 vault 在付款執行時檢查；agent 可以是任何地址（包含 smart account）。QDay 有 bundler，文件裡不要寫「沒有 bundler」。QDay 的 ERC-8004 registry 這次比賽不開放 |
 | 首頁不用錢包就能玩 | 評審 30 秒內就要能親手做一件事、看到結果；測試網 faucet 很難領，不能要求評審自己有幣 |
 | 說明裡點名競品、不寫「唯一」 | 上限和白名單已經很多人做過；只寫我們多了甚麼，讓評審自己比較 |
 

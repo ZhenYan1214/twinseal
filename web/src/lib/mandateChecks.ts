@@ -10,6 +10,10 @@ export interface MandateForm {
   total: string;
   threshold: string;
   days: string;
+  /** Open spending: the most per payment and per day to payees that aren't on the list, and how many owners must vouch. */
+  openCap: string;
+  openDaily: string;
+  openTrust: string;
 }
 export type MandateField = keyof MandateForm;
 export interface Issue {
@@ -32,7 +36,7 @@ const amount = (v: string): bigint | null => {
  * - `warnings` are legal but probably not what the owner meant: a cap that another cap overrides, an approval line
  *   nothing can reach, an agent that can pay itself. The owner may still sign.
  */
-export function checkMandate(f: MandateForm, ctx: { owner?: string; vault: string; balance?: bigint }) {
+export function checkMandate(f: MandateForm, ctx: { owner?: string; vault: string; balance?: bigint; open?: boolean }) {
   const errors: Issue[] = [];
   const warnings: Issue[] = [];
   const same = (a?: string, b?: string) => Boolean(a && b && a.toLowerCase() === b.toLowerCase());
@@ -43,7 +47,7 @@ export function checkMandate(f: MandateForm, ctx: { owner?: string; vault: strin
   else if (same(agent, zeroAddress)) errors.push({ field: "agent", text: "The zero address can't be an agent." });
   else if (same(agent, ctx.owner)) warnings.push({ field: "agent", text: "This is your own wallet. Give the agent a key of its own, so a hacked agent never holds your wallet." });
 
-  if (!f.payees.length) errors.push({ field: "payees", text: "Add at least one payee." });
+  if (!f.payees.length && !ctx.open) errors.push({ field: "payees", text: "Add at least one payee, or let the agent pay shops other owners vouch for (below)." });
   if (f.payees.length > 16) errors.push({ field: "payees", text: "At most 16 payees." });
   for (const p of f.payees) {
     if (!isAddress(p)) errors.push({ field: "payees", text: `${p} isn't a 0x address.` });
@@ -79,6 +83,22 @@ export function checkMandate(f: MandateForm, ctx: { owner?: string; vault: strin
   else if (thr === 0n) warnings.push({ field: "threshold", text: "Every payment will wait for you to approve it." });
   if (tot && ctx.balance !== undefined && tot > ctx.balance)
     warnings.push({ field: "total", text: `The vault holds ${usd(ctx.balance)}. Payments are refused once it runs dry; add more in step 2.` });
+
+  // payees that aren't on the list
+  if (ctx.open) {
+    const cap = amount(f.openCap);
+    const openDay = amount(f.openDaily);
+    if (cap === null) errors.push({ field: "openCap", text: bad });
+    else if (cap === 0n) errors.push({ field: "openCap", text: "Enter more than 0, or switch this off." });
+    if (openDay === null) errors.push({ field: "openDaily", text: bad });
+    else if (cap && openDay < cap) errors.push({ field: "openDaily", text: `At least one payment's worth (${usd(cap)}).` });
+    const trust = f.openTrust.trim();
+    if (!/^\d+$/.test(trust) || Number(trust) < 1 || Number(trust) > 4_294_967_295)
+      errors.push({ field: "openTrust", text: "A whole number, at least 1. An address nobody vouches for always waits for you." });
+    else if (Number(trust) === 1) warnings.push({ field: "openTrust", text: "One owner's word is enough to pay. Two or more is harder to game." });
+    if (cap && per && cap > per) warnings.push({ field: "openCap", text: `Above the per-payment limit, so ${usd(per)} is what really caps it.` });
+    if (openDay && day && openDay > day) warnings.push({ field: "openDaily", text: `Above the daily limit, so ${usd(day)} is what really caps the day.` });
+  }
 
   // until when
   const days = Number(f.days);

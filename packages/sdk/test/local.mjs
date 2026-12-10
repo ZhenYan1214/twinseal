@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { createPublicClient, createWalletClient, http, parseUnits } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
-import { claudePayTool, invoiceRef, payFromMandate, previewPayment, TwinSealError, verifyPayment, vaultAbi } from "../src/index.js";
+import { claudeCheckPayeeTool, claudePayTool, invoiceRef, payeeStatus, payFromMandate, previewPayment, TwinSealError, verifyPayment, vaultAbi } from "../src/index.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const d = JSON.parse(readFileSync(join(root, "deployments/31337.json"), "utf8"));
@@ -28,6 +28,13 @@ const check = (what, got, want) => results.push({ what, got: String(got), ok: go
 const req = { vault, mandateId, payee: shop, amount: usd("0.05"), ref: invoiceRef(inv) };
 check("preview a listed shop", (await previewPayment(publicClient, req)).reason, "None");
 check("preview the attacker", (await previewPayment(publicClient, { ...req, payee: attacker })).reason, "PayeeNotAllowed");
+check("preview says a payment above the approval line would wait", (await previewPayment(publicClient, { ...req, amount: usd("0.15") })).outcome, "hold");
+// the Sentinel: both demo owners that list DataShop vouch for it; nobody has decided about a fresh address
+const standing = await payeeStatus(publicClient, { vault, payee: shop });
+check("the shop is vouched for by two owners", `${standing.status}:${standing.vouches}`, "Trusted:2");
+check("a fresh address has no record", (await payeeStatus(publicClient, { vault, payee: "0x00000000000000000000000000000000000f4e54" })).status, "Unknown");
+const lookup = await claudeCheckPayeeTool({ publicClient, vault }).run({ payee: shop });
+check("check_payee tool answers", JSON.parse(lookup.content).standing, "Trusted");
 
 const paid = await payFromMandate({ publicClient, walletClient: agent, ...req });
 check("pay a listed shop", paid.status, "paid");

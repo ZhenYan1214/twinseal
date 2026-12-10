@@ -39,13 +39,14 @@ async function shots(browser) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
   // hide the Next.js dev indicator, if the site runs in dev mode
   await ctx.addInitScript(() => {
-    const css = "nextjs-portal{display:none!important}";
+    // and the network switch, which the hosted site (one network) doesn't show
+    const css = "nextjs-portal,.topbar-end .seg{display:none!important}";
     document.addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s); });
   });
   const page = await ctx.newPage();
   const tmp = (n) => here(`.${n}.raw.png`);
   const settle = async () => {
-    await page.waitForFunction(() => !document.querySelector(".spinner"), null, { timeout: 90_000 });
+    await page.waitForFunction(() => !document.querySelector(".spinner"), null, { timeout: 300_000 });
     await page.waitForTimeout(700);
   };
 
@@ -54,6 +55,24 @@ async function shots(browser) {
   await page.waitForTimeout(1500);
   await page.screenshot({ path: tmp("hero") });
   await framed(browser, tmp("hero"), SHOWN_URL, "screen-playground.png");
+
+  // 1b. the shared-defense scene, played through: trust travels, Alice flags, Bob's agent is refused
+  if (await page.locator("#shared-defense").count()) {
+    const sd = page.locator("#shared-defense");
+    const press = async (name) => {
+      await sd.getByRole("button", { name }).click();
+      await settle();
+    };
+    await press(/Run Bob's agent/);
+    await press(/Send the trick/);
+    await press(/Reject and flag/);
+    await press(/Try it on Bob's agent/);
+    await page.evaluate(() => window.scrollTo(0, document.getElementById("shared-defense").getBoundingClientRect().top + window.scrollY - 84));
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: tmp("shared") });
+    await framed(browser, tmp("shared"), SHOWN_URL, "screen-shared.png");
+    await sd.screenshot({ path: here("shot-panel.png") });
+  }
 
   // 2. two attacks, and the vault's answer to the second (the Grok replay)
   await page.getByRole("button", { name: /Pay a stranger/ }).first().click();
@@ -64,8 +83,8 @@ async function shots(browser) {
   await page.waitForTimeout(600);
   await page.screenshot({ path: tmp("attacks") });
   await framed(browser, tmp("attacks"), SHOWN_URL, "screen-attacks.png");
-  // the same workspace, unframed, for the banner
-  await page.locator("#playground").screenshot({ path: here("shot-panel.png") });
+  // the workspace, unframed, for the banner (when the site has no shared-defense scene)
+  if (!(await page.locator("#shared-defense").count())) await page.locator("#playground").screenshot({ path: here("shot-panel.png") });
   console.log("wrote src/shot-panel.png");
 
   // 3. the audit log
@@ -82,7 +101,7 @@ async function shots(browser) {
   // screenshots first: the banner shows one of them
   if (process.argv.includes("--shots")) await shots(browser);
   const only = process.env.ONLY ? process.env.ONLY.split(",") : null;
-  for (const name of ["banner", "problem", "how-it-works", "architecture", "security", "results", "compare"]) if (!only || only.includes(name)) await card(browser, `${name}.html`, `${name}.png`);
+  for (const name of ["banner", "shared-defense", "problem", "how-it-works", "architecture", "security", "results", "compare"]) if (!only || only.includes(name)) await card(browser, `${name}.html`, `${name}.png`);
   await browser.close();
 })().catch((e) => {
   console.error(e);

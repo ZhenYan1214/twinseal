@@ -1,4 +1,4 @@
-// Deploys the Keccak-f[1600] helper, the ML-DSA-65 verifier (Shanghai port) and TwinSealVault.
+// Deploys the Keccak-f[1600] helper, the ML-DSA-65 verifier (Shanghai port) and TwinSealVault (which creates its Sentinel).
 // Writes deployments/<chainId>.json.
 //
 //   Local:  anvil --hardfork shanghai, then `pnpm --filter @twinseal/pq deploy:local`  (also deploys MockUSD8)
@@ -56,9 +56,15 @@ if (chainId === 44005n || chainId === 440050n) out.token = TUSD8;
 else if (!out.token || (await provider.getCode(out.token)) === "0x")
   out.token = await deployContract("token", artifact("contracts/out/MockUSD8.sol/MockUSD8.json"), []);
 
-// 4. TwinSealVault (always fresh)
+// 4. TwinSealVault (always fresh). The transactions recorded for the vault before it go with it; its address is
+//    kept, because an owner's balance in an old vault can still be withdrawn from it.
+if (out.vault) out.previousVaults = [...new Set([...(out.previousVaults ?? []), out.vault])];
+out.txs = Object.fromEntries(Object.entries(out.txs).filter(([label]) => label === "f1600Helper" || label === "pqVerifier"));
 out.vault = await deployContract("vault", artifact("contracts/out/TwinSealVault.sol/TwinSealVault.json"), [out.token, out.pqVerifier]);
 out.deployBlock = await provider.getBlockNumber();
+// the vault creates its Sentinel (what owners decided about payees) in its constructor
+out.sentinel = await new ethers.Contract(out.vault, ["function sentinel() view returns (address)"], provider).sentinel();
+console.log(`sentinel: ${out.sentinel}`);
 delete out.demo; // a new vault needs a new demo mandate
 writeDeployment(chainId, out);
 console.log(`\nwrote deployments/${chainId}.json`);

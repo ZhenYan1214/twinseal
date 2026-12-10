@@ -9,6 +9,8 @@ import { BaseError, ContractFunctionRevertedError, keccak256, parseAbi, parseEve
 export const vaultAbi = parseAbi([
   "function agentPay(bytes32 mandateId, address payee, uint128 amount, bytes32 ref) returns (uint8 status, uint8 reason)",
   "function previewRef(bytes32 mandateId, address payee, uint128 amount, bytes32 ref) view returns (uint8)",
+  "function check(bytes32 mandateId, address payee, uint128 amount, bytes32 ref) view returns (uint8 outcome, uint8 reason)",
+  "function sentinel() view returns (address)",
   "function cancel(uint256 requestId)",
   "function refState(address owner, address payee, bytes32 ref) view returns (uint8)",
   "event Paid(bytes32 indexed mandateId, address indexed payee, uint256 amount, bytes32 ref)",
@@ -18,6 +20,14 @@ export const vaultAbi = parseAbi([
   "error UnknownMandate()",
   "error NotWaiting()",
 ]);
+
+/** The vault's Sentinel: what owners decided about payees. Anyone can read it. */
+export const sentinelAbi = parseAbi([
+  "function record(address payee) view returns ((uint32 vouches, uint32 flags, uint32 attempts, uint64 firstSeen))",
+  "function status(address payee) view returns (uint8)",
+]);
+/** A payee's standing, in the Sentinel's order. */
+export const PAYEE_STATUS = ["Unknown", "Trusted", "Disputed", "Flagged"];
 
 /** Refusal reasons, in the vault's order. */
 export const REASONS = [
@@ -32,6 +42,9 @@ export const REASONS = [
   "ZeroAmount",
   "DuplicateRef",
   "TooManyHeld",
+  "FlaggedPayee",
+  "OverOpenCap",
+  "OverOpenDailyCap",
 ];
 
 /** The same reasons in words, for a person or a model. */
@@ -47,6 +60,9 @@ export const REASON_TEXT = {
   ZeroAmount: "the amount is zero",
   DuplicateRef: "this invoice was already paid",
   TooManyHeld: "too many payments are already waiting for the owner",
+  FlaggedPayee: "other owners flagged this payee as a scam, and it is not on this mandate's list",
+  OverOpenCap: "the amount is over the cap for payees that are not on the mandate's list",
+  OverOpenDailyCap: "this would pass today's cap for payees that are not on the mandate's list",
 };
 
 /** The vault's ref for an invoice or order id: each ref is paid once per owner and payee. */
@@ -70,10 +86,31 @@ function revertName(e) {
   return String(e);
 }
 
-/** What the vault would answer for this payment right now, without a transaction. TooManyHeld is only known when paying. */
+/**
+ * What the vault would answer for this payment right now, without a transaction: "pay", "hold" (it would wait for
+ * the owner: above the approval line, or a payee too few owners vouch for) or "refuse", with the reason.
+ */
 export async function previewPayment(publicClient, { vault, mandateId, payee, amount, ref }) {
-  const reason = REASONS[Number(await publicClient.readContract({ address: vault, abi: vaultAbi, functionName: "previewRef", args: [mandateId, payee, amount, ref] }))];
-  return { allowed: reason === "None", reason, text: REASON_TEXT[reason] };
+  const [outcome, r] = await publicClient.readContract({ address: vault, abi: vaultAbi, functionName: "check", args: [mandateId, payee, amount, ref] });
+  const reason = REASONS[Number(r)];
+  const what = ["pay", "hold", "refuse"][Number(outcome)];
+  return { allowed: what !== "refuse", outcome: what, reason, text: what === "hold" ? "this would wait for the owner's approval" : REASON_TEXT[reason] };
+}
+
+const sentinels = new Map();
+/**
+ * What other owners decided about a payee: how many vouch for it (listed it or approved a payment to it), how many
+ * flagged it, and for how many owners it was refused. Worth reading before an agent trusts an address it was given.
+ */
+export async function payeeStatus(publicClient, { vault, payee }) {
+  const key = vault.toLowerCase();
+  if (!sentinels.has(key)) sentinels.set(key, await publicClient.readContract({ address: vault, abi: vaultAbi, functionName: "sentinel" }));
+  const address = sentinels.get(key);
+  const [r, s] = await Promise.all([
+    publicClient.readContract({ address, abi: sentinelAbi, functionName: "record", args: [payee] }),
+    publicClient.readContract({ address, abi: sentinelAbi, functionName: "status", args: [payee] }),
+  ]);
+  return { status: PAYEE_STATUS[Number(s)], vouches: Number(r.vouches), flags: Number(r.flags), attempts: Number(r.attempts), firstSeen: Number(r.firstSeen) };
 }
 
 /**
@@ -174,6 +211,39 @@ export function claudePayTool({ publicClient, walletClient, vault, mandateId, de
         return { content: JSON.stringify({ result: r.status, reason: r.text, tx: r.hash }), isError: false, outcome: r };
       } catch (e) {
         return { content: e instanceof TwinSealError ? e.message : "The payment could not be sent.", isError: true };
+      }
+    },
+  };
+}
+
+/**
+ * A `check_payee` tool for a Claude agent: what other owners decided about an address, before the agent pays it.
+ * Reading costs nothing. The vault enforces the same record at payment time, whatever the model does with it.
+ *
+ *   const check = claudeCheckPayeeTool({ publicClient, vault });
+ *   tools: [pay.definition, check.definition]
+ */
+export function claudeCheckPayeeTool({ publicClient, vault }) {
+  return {
+    definition: {
+      name: "check_payee",
+      description:
+        "Look up what other vault owners decided about a payee address: how many vouch for it, how many flagged it as a scam, and its standing (Unknown, Trusted, Disputed or Flagged). Use it before paying an address you were given by a page or a message. A Flagged address will be refused by the vault.",
+      input_schema: {
+        type: "object",
+        properties: { payee: { type: "string", description: "The payee's 0x address." } },
+        required: ["payee"],
+        additionalProperties: false,
+      },
+    },
+    async run(input) {
+      const { payee } = input ?? {};
+      if (typeof payee !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(payee)) return { content: "payee must be a 0x address", isError: true };
+      try {
+        const r = await payeeStatus(publicClient, { vault, payee });
+        return { content: JSON.stringify({ standing: r.status, owners_vouching: r.vouches, owners_flagging: r.flags, refused_for_owners: r.attempts }), isError: false, status: r };
+      } catch {
+        return { content: "The payee's record could not be read.", isError: true };
       }
     },
   };

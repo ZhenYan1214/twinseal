@@ -1,1 +1,1 @@
-TwinSeal: your agent can be tricked, your money can't. Spending mandates for AI agents, enforced by a vault on chain.
+TwinSeal: one agent gets tricked, every agent is protected. Spending mandates for AI agents, enforced by a vault on chain.

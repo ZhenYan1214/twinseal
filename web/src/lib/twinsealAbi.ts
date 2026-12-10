@@ -187,6 +187,45 @@ export const twinSealVaultAbi = [
   },
   {
     "type": "function",
+    "name": "check",
+    "inputs": [
+      {
+        "name": "mandateId",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "payee",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "amount",
+        "type": "uint128",
+        "internalType": "uint128"
+      },
+      {
+        "name": "ref",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "outcome",
+        "type": "uint8",
+        "internalType": "uint8"
+      },
+      {
+        "name": "reason",
+        "type": "uint8",
+        "internalType": "enum TwinSealVault.Reason"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "createMandate",
     "inputs": [
       {
@@ -228,6 +267,21 @@ export const twinSealVaultAbi = [
             "name": "approvalThreshold",
             "type": "uint128",
             "internalType": "uint128"
+          },
+          {
+            "name": "openCap",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "openDailyCap",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "openTrust",
+            "type": "uint32",
+            "internalType": "uint32"
           },
           {
             "name": "validUntil",
@@ -444,6 +498,26 @@ export const twinSealVaultAbi = [
             "name": "held",
             "type": "uint32",
             "internalType": "uint32"
+          },
+          {
+            "name": "openCap",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "openDailyCap",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "spentOpenToday",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "openTrust",
+            "type": "uint32",
+            "internalType": "uint32"
           }
         ]
       }
@@ -493,6 +567,21 @@ export const twinSealVaultAbi = [
             "name": "approvalThreshold",
             "type": "uint128",
             "internalType": "uint128"
+          },
+          {
+            "name": "openCap",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "openDailyCap",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "openTrust",
+            "type": "uint32",
+            "internalType": "uint32"
           },
           {
             "name": "validUntil",
@@ -575,6 +664,11 @@ export const twinSealVaultAbi = [
             "name": "status",
             "type": "uint8",
             "internalType": "uint8"
+          },
+          {
+            "name": "at",
+            "type": "uint64",
+            "internalType": "uint64"
           }
         ]
       }
@@ -714,6 +808,19 @@ export const twinSealVaultAbi = [
   },
   {
     "type": "function",
+    "name": "rejectAndFlag",
+    "inputs": [
+      {
+        "name": "requestId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "revoke",
     "inputs": [
       {
@@ -731,6 +838,19 @@ export const twinSealVaultAbi = [
     "inputs": [],
     "outputs": [],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "sentinel",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "contract Sentinel"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -1040,6 +1160,21 @@ export const twinSealVaultAbi = [
             "internalType": "uint128"
           },
           {
+            "name": "openCap",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "openDailyCap",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "openTrust",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
             "name": "validUntil",
             "type": "uint64",
             "internalType": "uint64"
@@ -1268,6 +1403,11 @@ export const twinSealVaultAbi = [
   },
   {
     "type": "error",
+    "name": "PayeeListed",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "SafeERC20FailedOperation",
     "inputs": [
       {
@@ -1306,6 +1446,350 @@ export const twinSealVaultAbi = [
   {
     "type": "error",
     "name": "ZeroAddress",
+    "inputs": []
+  }
+] as const;
+
+export const sentinelAbi = [
+  {
+    "type": "constructor",
+    "inputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "attempt",
+    "inputs": [
+      {
+        "name": "payee",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "owner",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "count",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "counts",
+    "inputs": [
+      {
+        "name": "payee",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "vouches",
+        "type": "uint32",
+        "internalType": "uint32"
+      },
+      {
+        "name": "flags",
+        "type": "uint32",
+        "internalType": "uint32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "flag",
+    "inputs": [
+      {
+        "name": "payee",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "owner",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "list",
+    "inputs": [
+      {
+        "name": "start",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "n",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "payees",
+        "type": "address[]",
+        "internalType": "address[]"
+      },
+      {
+        "name": "records",
+        "type": "tuple[]",
+        "internalType": "struct Sentinel.Record[]",
+        "components": [
+          {
+            "name": "vouches",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "flags",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "attempts",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "firstSeen",
+            "type": "uint64",
+            "internalType": "uint64"
+          }
+        ]
+      },
+      {
+        "name": "statuses",
+        "type": "uint8[]",
+        "internalType": "enum Sentinel.Status[]"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "record",
+    "inputs": [
+      {
+        "name": "payee",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "tuple",
+        "internalType": "struct Sentinel.Record",
+        "components": [
+          {
+            "name": "vouches",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "flags",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "attempts",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "firstSeen",
+            "type": "uint64",
+            "internalType": "uint64"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "stanceOf",
+    "inputs": [
+      {
+        "name": "payee",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "owner",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint8",
+        "internalType": "uint8"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "status",
+    "inputs": [
+      {
+        "name": "payee",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint8",
+        "internalType": "enum Sentinel.Status"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "vault",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "vouch",
+    "inputs": [
+      {
+        "name": "payee",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "owner",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "event",
+    "name": "Attempted",
+    "inputs": [
+      {
+        "name": "payee",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "owner",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "attempts",
+        "type": "uint32",
+        "indexed": false,
+        "internalType": "uint32"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "Flagged",
+    "inputs": [
+      {
+        "name": "payee",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "owner",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "vouches",
+        "type": "uint32",
+        "indexed": false,
+        "internalType": "uint32"
+      },
+      {
+        "name": "flags",
+        "type": "uint32",
+        "indexed": false,
+        "internalType": "uint32"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "Vouched",
+    "inputs": [
+      {
+        "name": "payee",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "owner",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "vouches",
+        "type": "uint32",
+        "indexed": false,
+        "internalType": "uint32"
+      },
+      {
+        "name": "flags",
+        "type": "uint32",
+        "indexed": false,
+        "internalType": "uint32"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "error",
+    "name": "NotVault",
     "inputs": []
   }
 ] as const;

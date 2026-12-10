@@ -15,7 +15,18 @@ const r = await payFromMandate({ publicClient, walletClient, vault, mandateId, p
 
 It simulates first, sends a legacy transaction (Aevum accepts no other kind), and checks that the receipt is for its own transaction. It throws `TwinSealError` only when the call itself is rejected, for example `NotAgent` when the key isn't the mandate's agent.
 
-`previewPayment(publicClient, req)` gives the vault's answer without a transaction (except `TooManyHeld`, which is only known when paying).
+`previewPayment(publicClient, req)` gives the vault's answer without a transaction: `pay`, `hold` (it would wait for the owner) or `refuse`, with the reason.
+
+## Before trusting an address
+
+```js
+import { payeeStatus, claudeCheckPayeeTool } from "@twinseal/sdk";
+
+const r = await payeeStatus(publicClient, { vault, payee });
+// { status: "Unknown" | "Trusted" | "Disputed" | "Flagged", vouches, flags, attempts, firstSeen }
+```
+
+TwinSeal vaults share what their owners decide: an owner who lists or approves a payee vouches for it, and one who rejects a payment can flag it. `payeeStatus` reads that record. `claudeCheckPayeeTool({ publicClient, vault })` gives a Claude agent the same lookup as a `check_payee` tool. It is advice for the model; the vault enforces the same record at payment time, so a flagged address is refused whatever the model decides.
 
 ## For a Claude agent
 
@@ -41,4 +52,4 @@ if (!v.paid) return reply402(v.why); // "refused: this payee is not on the manda
 
 ## Tests
 
-`pnpm --filter @twinseal/sdk test` runs 13 checks against the local demo deployment (`make anvil`, `make deploy-local`): a payment, a shop's check, a duplicate invoice, an attacker payee, a held payment, a wrong agent key, and the Claude tool with bad and injected input.
+`pnpm --filter @twinseal/sdk test` runs 17 checks against the local demo deployment (`make anvil`, `make deploy-local`): a payment, a shop's check, a duplicate invoice, an attacker payee, a held payment, a wrong agent key, payee lookups, and the Claude tools with bad and injected input.

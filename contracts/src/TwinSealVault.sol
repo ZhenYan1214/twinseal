@@ -5,6 +5,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
+import {Sentinel} from "./Sentinel.sol";
 
 /// @notice ML-DSA-65 (FIPS 204) verifier, ZKNOX_dilithium65 ported to the Shanghai EVM.
 ///         `verify(pk, digest, sig)` checks a pure ML-DSA-65 signature with an empty context
@@ -43,6 +44,17 @@ interface IMLDSA65Verifier {
 ///         - Nobody else can change anything. Sending tokens or anything else to the vault
 ///           never adds power; only `deposit` credits a balance, and deposits grant nothing.
 ///
+///         Payees that are not on the list (open spending, off unless the mandate sets `openCap`):
+///         - A list alone means the agent can never pay anyone new. With `openCap` the owner lets the agent
+///           pay an unlisted payee a small amount, and the vault asks the Sentinel what other owners decided
+///           about that payee. Enough owners vouch for it (`openTrust`) and none flags it: paid, within
+///           `openCap` per payment and `openDailyCap` per day. Flagged by at least as many owners as vouch:
+///           refused. Anything else, a brand-new address included: held for the owner.
+///         - The owner's answer is written to the Sentinel: approving vouches for the payee, `rejectAndFlag`
+///           flags it. So does every list an owner signs. One owner's decision reaches every other agent.
+///         - The Sentinel can only make a payment stricter. The owner's own list always wins, and nothing
+///           in the Sentinel lifts a cap.
+///
 ///         Why both signatures: if ECDSA is broken (a stolen wallet key today, a quantum
 ///         computer later), the attacker still cannot create a mandate or withdraw from the
 ///         vault. If an agent key is stolen or the agent is prompt-injected, it can spend at
@@ -62,6 +74,9 @@ contract TwinSealVault is EIP712 {
         uint128 dailyCap;
         uint128 totalCap;
         uint128 approvalThreshold; // payments above this wait for the owner; type(uint128).max = never
+        uint128 openCap; // most per payment to a payee that is not on the list; 0 = the list only
+        uint128 openDailyCap; // most per UTC day to payees that are not on the list
+        uint32 openTrust; // owners who must vouch for an unlisted payee before the agent may pay it unasked
         uint64 validUntil;
         uint64 nonce; // must equal the owner's mandate nonce; makes each signature single-use
     }
@@ -80,6 +95,10 @@ contract TwinSealVault is EIP712 {
         uint128 spentToday;
         uint64 day;
         uint32 held; // payments of this mandate waiting for the owner, at most MAX_HELD
+        uint128 openCap;
+        uint128 openDailyCap;
+        uint128 spentOpenToday;
+        uint32 openTrust;
     }
 
     struct Account {
@@ -96,6 +115,7 @@ contract TwinSealVault is EIP712 {
         uint128 amount;
         bytes32 ref;
         uint8 status; // 1 = waiting, 2 = approved and paid, 3 = rejected, 4 = refused at approval or closed, 5 = cancelled by the agent
+        uint64 at; // block time of the request
     }
 
     enum Reason {
@@ -109,7 +129,10 @@ contract TwinSealVault is EIP712 {
         InsufficientBalance,
         ZeroAmount,
         DuplicateRef,
-        TooManyHeld
+        TooManyHeld,
+        FlaggedPayee, // not on the list, and at least as many owners flag this payee as vouch for it
+        OverOpenCap, // not on the list, and more than the mandate allows per payment to such a payee
+        OverOpenDailyCap // not on the list, and over today's budget for such payees
     }
 
     // ------------------------------------------------------------------ constants
@@ -117,7 +140,7 @@ contract TwinSealVault is EIP712 {
     /// @dev The payees are typed as `address[] payees`, so a wallet shows the allowlist itself, not a hash. EIP-712
     ///      encodes an address[] as keccak256 of its 32-byte words, which is `payeesHash` exactly.
     bytes32 public constant MANDATE_TYPEHASH = keccak256(
-        "Mandate(address owner,address agent,address[] payees,uint128 perPaymentCap,uint128 dailyCap,uint128 totalCap,uint128 approvalThreshold,uint64 validUntil,uint64 nonce)"
+        "Mandate(address owner,address agent,address[] payees,uint128 perPaymentCap,uint128 dailyCap,uint128 totalCap,uint128 approvalThreshold,uint128 openCap,uint128 openDailyCap,uint32 openTrust,uint64 validUntil,uint64 nonce)"
     );
     bytes32 public constant WITHDRAW_TYPEHASH =
         keccak256("Withdraw(address owner,address to,uint128 amount,uint64 nonce,uint64 deadline)");
@@ -131,6 +154,8 @@ contract TwinSealVault is EIP712 {
 
     IERC20 public immutable token;
     IMLDSA65Verifier public immutable pqVerifier;
+    /// @notice What owners decided about payees. Created by this vault, written only by it, readable by anyone.
+    Sentinel public immutable sentinel;
 
     mapping(address owner => Account) private _accounts;
     mapping(bytes32 mandateId => MandateState) private _mandates;
@@ -176,11 +201,13 @@ contract TwinSealVault is EIP712 {
     error BadMandate();
     error StillValid();
     error SignatureExpired();
+    error PayeeListed();
 
-    constructor(IERC20 token_, IMLDSA65Verifier pqVerifier_) EIP712("TwinSealVault", "1") {
+    constructor(IERC20 token_, IMLDSA65Verifier pqVerifier_) EIP712("TwinSealVault", "2") {
         if (address(token_) == address(0) || address(pqVerifier_) == address(0)) revert ZeroAddress();
         token = token_;
         pqVerifier = pqVerifier_;
+        sentinel = new Sentinel();
     }
 
     // ================================================================== owner: grant power (two signatures)
@@ -204,7 +231,9 @@ contract TwinSealVault is EIP712 {
 
     /// @notice Create a mandate. Anyone may submit it (the owner, a relayer, the agent); it only
     ///         takes effect if the owner signed it with BOTH keys.
-    /// @param payees The allowed payees, sorted ascending, no duplicates, at most 16.
+    ///         Every payee on the list is recorded in the Sentinel as vouched for by this owner.
+    /// @param payees The allowed payees, sorted ascending, no duplicates, at most 16. May be empty only when the
+    ///               mandate allows open spending (`openCap` above zero).
     function createMandate(
         Mandate calldata m,
         address[] calldata payees,
@@ -213,13 +242,17 @@ contract TwinSealVault is EIP712 {
     ) external returns (bytes32 mandateId) {
         Account storage acct = _accounts[m.owner];
         if (m.nonce != acct.mandateNonce) revert BadNonce();
-        if (payees.length == 0 || payees.length > MAX_PAYEES) revert BadPayees();
+        if (payees.length > MAX_PAYEES || (payees.length == 0 && m.openCap == 0)) revert BadPayees();
         for (uint256 i = 1; i < payees.length; i++) {
             if (payees[i] <= payees[i - 1]) revert BadPayees();
         }
         if (keccak256(abi.encodePacked(payees)) != m.payeesHash) revert BadPayees();
-        if (m.agent == address(0) || payees[0] == address(0)) revert ZeroAddress();
+        if (m.agent == address(0) || (payees.length != 0 && payees[0] == address(0))) revert ZeroAddress();
         if (m.validUntil <= block.timestamp) revert BadMandate();
+        // open spending always asks a human about a payee nobody vouches for, and its daily budget fits one payment
+        if (m.openCap != 0 ? (m.openTrust == 0 || m.openDailyCap < m.openCap) : (m.openDailyCap != 0 || m.openTrust != 0)) {
+            revert BadMandate();
+        }
         for (uint256 i = 0; i < payees.length; i++) {
             if (payees[i] == address(this)) revert BadPayees(); // a payment to the vault would be stuck
         }
@@ -240,8 +273,12 @@ contract TwinSealVault is EIP712 {
         s.dailyCap = m.dailyCap;
         s.totalCap = m.totalCap;
         s.approvalThreshold = m.approvalThreshold;
+        s.openCap = m.openCap;
+        s.openDailyCap = m.openDailyCap;
+        s.openTrust = m.openTrust;
         for (uint256 i = 0; i < payees.length; i++) {
             isPayee[mandateId][payees[i]] = true;
+            sentinel.vouch(payees[i], m.owner);
         }
         _payees[mandateId] = payees;
         emit MandateCreated(mandateId, m.owner, m.agent, payees, m);
@@ -286,8 +323,10 @@ contract TwinSealVault is EIP712 {
         emit AllRevoked(msg.sender, e);
     }
 
-    /// @notice Approve a payment that was above the mandate's approval threshold. The mandate's
-    ///         rules are checked again now; if they no longer hold, nothing moves.
+    /// @notice Approve a payment that waits for the owner: one above the approval threshold, or one to a payee
+    ///         that is not on the list and that too few owners vouch for. The mandate's rules are checked again
+    ///         now; if they no longer hold, nothing moves. Approving an unlisted payee vouches for it in the
+    ///         Sentinel, but it does not override a flag: a payee flagged in the meantime is refused.
     function approve(uint256 requestId) external {
         Pending storage p = _pending[requestId];
         if (p.status != 1) revert NotWaiting();
@@ -295,7 +334,7 @@ contract TwinSealVault is EIP712 {
         if (s.owner != msg.sender) revert NotOwner();
         s.held--;
         // the request's own ref was reserved when it was queued, so it is not checked again here
-        Reason r = _check(s, p.mandateId, p.payee, p.amount, bytes32(0));
+        (Reason r,) = _check(s, p.mandateId, p.payee, p.amount, bytes32(0), true);
         if (r != Reason.None) {
             p.status = 4;
             _releaseRef(s.owner, p.payee, p.ref);
@@ -306,18 +345,23 @@ contract TwinSealVault is EIP712 {
         p.status = 2;
         emit ApprovalResolved(requestId, true);
         _pay(s, p.mandateId, p.payee, p.amount, p.ref);
+        if (!isPayee[p.mandateId][p.payee]) sentinel.vouch(p.payee, msg.sender);
     }
 
     /// @notice Reject a payment that was waiting for approval.
     function reject(uint256 requestId) external {
+        _reject(requestId);
+    }
+
+    /// @notice Reject a waiting payment to a payee that is not on the list, and flag that payee in the Sentinel,
+    ///         so other owners' agents stop paying it unasked. For when the owner believes the request was a
+    ///         trick; plain `reject` is for "not now" or "not this amount".
+    function rejectAndFlag(uint256 requestId) external {
         Pending storage p = _pending[requestId];
-        if (p.status != 1) revert NotWaiting();
-        MandateState storage s = _mandates[p.mandateId];
-        if (s.owner != msg.sender) revert NotOwner();
-        s.held--;
-        p.status = 3;
-        _releaseRef(msg.sender, p.payee, p.ref);
-        emit ApprovalResolved(requestId, false);
+        if (p.status == 1 && isPayee[p.mandateId][p.payee]) revert PayeeListed();
+        address payee = p.payee;
+        _reject(requestId);
+        sentinel.flag(payee, msg.sender);
     }
 
     /// @notice Close a held payment whose mandate was revoked (one or all) or has expired. It could
@@ -363,9 +407,11 @@ contract TwinSealVault is EIP712 {
 
     // ================================================================== agent
 
-    /// @notice The agent asks to pay `payee`. Inside the mandate: paid now, or queued for the owner
-    ///         if above the approval threshold. Outside the mandate: nothing moves and a `Refused`
-    ///         event records the attempt and the reason. Only the mandate's agent may call this.
+    /// @notice The agent asks to pay `payee`. Inside the mandate: paid now, or queued for the owner if it is
+    ///         above the approval threshold or goes to an unlisted payee that too few owners vouch for.
+    ///         Outside the mandate: nothing moves and a `Refused` event records the attempt and the reason;
+    ///         if the payee was the problem, the Sentinel records the attempt too. Only the mandate's agent
+    ///         may call this.
     /// @param ref The bill being paid (an invoice or order id, hashed). Each one is paid once per owner and
     ///            payee; zero means untracked.
     /// @return status 0 = paid, 1 = waiting for approval, 2 = refused
@@ -378,19 +424,24 @@ contract TwinSealVault is EIP712 {
         if (s.owner == address(0)) revert UnknownMandate();
         if (msg.sender != s.agent) revert NotAgent();
 
-        reason = _check(s, mandateId, payee, amount, ref);
+        bool hold;
+        (reason, hold) = _check(s, mandateId, payee, amount, ref, false);
         if (reason != Reason.None) {
             emit Refused(mandateId, payee, amount, ref, reason);
+            if (
+                (reason == Reason.PayeeNotAllowed || reason == Reason.FlaggedPayee || reason == Reason.OverOpenCap)
+                    && payee != address(0) && payee != address(this)
+            ) sentinel.attempt(payee, s.owner);
             return (2, reason);
         }
-        if (amount > s.approvalThreshold) {
+        if (hold) {
             if (s.held >= MAX_HELD) {
                 emit Refused(mandateId, payee, amount, ref, Reason.TooManyHeld);
                 return (2, Reason.TooManyHeld);
             }
             s.held++;
             uint256 requestId = ++pendingCount;
-            _pending[requestId] = Pending(mandateId, payee, amount, ref, 1);
+            _pending[requestId] = Pending(mandateId, payee, amount, ref, 1, uint64(block.timestamp));
             if (ref != bytes32(0)) refState[s.owner][payee][ref] = 1;
             emit ApprovalRequested(requestId, mandateId, payee, amount, ref);
             return (1, Reason.None);
@@ -413,6 +464,9 @@ contract TwinSealVault is EIP712 {
                     m.dailyCap,
                     m.totalCap,
                     m.approvalThreshold,
+                    m.openCap,
+                    m.openDailyCap,
+                    m.openTrust,
                     m.validUntil,
                     m.nonce
                 )
@@ -457,34 +511,71 @@ contract TwinSealVault is EIP712 {
     function preview(bytes32 mandateId, address payee, uint128 amount) external view returns (Reason) {
         MandateState storage s = _mandates[mandateId];
         if (s.owner == address(0)) revert UnknownMandate();
-        return _check(s, mandateId, payee, amount, bytes32(0));
+        (Reason r,) = _check(s, mandateId, payee, amount, bytes32(0), false);
+        return r;
     }
 
     /// @notice Like `preview`, and also says whether this ref was already paid or is held.
     function previewRef(bytes32 mandateId, address payee, uint128 amount, bytes32 ref) external view returns (Reason) {
         MandateState storage s = _mandates[mandateId];
         if (s.owner == address(0)) revert UnknownMandate();
-        return _check(s, mandateId, payee, amount, ref);
+        (Reason r,) = _check(s, mandateId, payee, amount, ref, false);
+        return r;
+    }
+
+    /// @notice The full answer `agentPay` would give right now: 0 = it would pay, 1 = it would wait for the
+    ///         owner, 2 = it would be refused for `reason`. Pass a zero ref to leave the invoice check out.
+    function check(bytes32 mandateId, address payee, uint128 amount, bytes32 ref)
+        external
+        view
+        returns (uint8 outcome, Reason reason)
+    {
+        MandateState storage s = _mandates[mandateId];
+        if (s.owner == address(0)) revert UnknownMandate();
+        bool hold;
+        (reason, hold) = _check(s, mandateId, payee, amount, ref, false);
+        if (reason != Reason.None) return (2, reason);
+        if (hold && s.held >= MAX_HELD) return (2, Reason.TooManyHeld);
+        return (hold ? 1 : 0, Reason.None);
     }
 
     // ================================================================== internal
 
-    function _check(MandateState storage s, bytes32 mandateId, address payee, uint128 amount, bytes32 ref)
-        private
-        view
-        returns (Reason)
-    {
-        if (amount == 0) return Reason.ZeroAmount;
-        if (s.revoked || s.epoch != _accounts[s.owner].epoch) return Reason.Revoked;
-        if (block.timestamp > s.validUntil) return Reason.Expired;
-        if (!isPayee[mandateId][payee]) return Reason.PayeeNotAllowed;
-        if (ref != bytes32(0) && refState[s.owner][payee][ref] != 0) return Reason.DuplicateRef;
-        if (amount > s.perPaymentCap) return Reason.OverPerPaymentCap;
-        uint256 today = s.day == block.timestamp / 1 days ? s.spentToday : 0;
-        if (today + amount > s.dailyCap) return Reason.OverDailyCap;
-        if (uint256(s.spentTotal) + amount > s.totalCap) return Reason.OverTotalCap;
-        if (_accounts[s.owner].balance < amount) return Reason.InsufficientBalance;
-        return Reason.None;
+    /// @param approving The owner is approving a held request: a human has decided, so neither the approval
+    ///                  threshold nor the number of vouches is asked again. Every cap and a flag still apply.
+    /// @return reason Why the payment is refused, or None.
+    /// @return hold The payment is allowed but must wait for the owner.
+    function _check(
+        MandateState storage s,
+        bytes32 mandateId,
+        address payee,
+        uint128 amount,
+        bytes32 ref,
+        bool approving
+    ) private view returns (Reason reason, bool hold) {
+        if (amount == 0) return (Reason.ZeroAmount, false);
+        if (s.revoked || s.epoch != _accounts[s.owner].epoch) return (Reason.Revoked, false);
+        if (block.timestamp > s.validUntil) return (Reason.Expired, false);
+        bool listed = isPayee[mandateId][payee];
+        if (!listed) {
+            if (s.openCap == 0 || payee == address(0) || payee == address(this)) return (Reason.PayeeNotAllowed, false);
+            (uint32 vouches, uint32 flags) = sentinel.counts(payee);
+            if (flags != 0 && flags >= vouches) return (Reason.FlaggedPayee, false);
+            if (amount > s.openCap) return (Reason.OverOpenCap, false);
+            // nobody flags it and enough owners vouch: no need to ask. Anything less waits for the owner.
+            hold = !approving && (flags != 0 || vouches < s.openTrust);
+        }
+        if (ref != bytes32(0) && refState[s.owner][payee][ref] != 0) return (Reason.DuplicateRef, false);
+        if (amount > s.perPaymentCap) return (Reason.OverPerPaymentCap, false);
+        bool sameDay = s.day == block.timestamp / 1 days;
+        if (!listed && (sameDay ? s.spentOpenToday : 0) + uint256(amount) > s.openDailyCap) {
+            return (Reason.OverOpenDailyCap, false);
+        }
+        if ((sameDay ? s.spentToday : 0) + uint256(amount) > s.dailyCap) return (Reason.OverDailyCap, false);
+        if (uint256(s.spentTotal) + amount > s.totalCap) return (Reason.OverTotalCap, false);
+        if (_accounts[s.owner].balance < amount) return (Reason.InsufficientBalance, false);
+        if (!approving && amount > s.approvalThreshold) hold = true;
+        return (Reason.None, hold);
     }
 
     function _pay(MandateState storage s, bytes32 mandateId, address payee, uint128 amount, bytes32 ref) private {
@@ -492,13 +583,26 @@ contract TwinSealVault is EIP712 {
         if (s.day != today) {
             s.day = today;
             s.spentToday = 0;
+            s.spentOpenToday = 0;
         }
+        if (!isPayee[mandateId][payee]) s.spentOpenToday += amount;
         s.spentToday += amount;
         s.spentTotal += amount;
         if (ref != bytes32(0)) refState[s.owner][payee][ref] = 2;
         _accounts[s.owner].balance -= amount;
         token.safeTransfer(payee, amount);
         emit Paid(mandateId, payee, amount, ref);
+    }
+
+    function _reject(uint256 requestId) private {
+        Pending storage p = _pending[requestId];
+        if (p.status != 1) revert NotWaiting();
+        MandateState storage s = _mandates[p.mandateId];
+        if (s.owner != msg.sender) revert NotOwner();
+        s.held--;
+        p.status = 3;
+        _releaseRef(msg.sender, p.payee, p.ref);
+        emit ApprovalResolved(requestId, false);
     }
 
     function _releaseRef(address owner, address payee, bytes32 ref) private {

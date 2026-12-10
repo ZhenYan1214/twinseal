@@ -92,6 +92,9 @@ const mandate = {
   dailyCap: 5_000_000n,
   totalCap: 10_000_000n,
   approvalThreshold: 1_000_000n,
+  openCap: 0n, // the list only
+  openDailyCap: 0n,
+  openTrust: 0,
   validUntil: BigInt(now + 7 * 86400),
   nonce: nonce1,
 };
@@ -172,7 +175,73 @@ const checks = [
   ["withdraw signed with the replaced key", withOldKey, "BadPqSignature"],
 ];
 
-const reasons = ["None", "Revoked", "Expired", "PayeeNotAllowed", "OverPerPaymentCap", "OverDailyCap", "OverTotalCap", "InsufficientBalance", "ZeroAmount", "DuplicateRef", "TooManyHeld"];
+// 9. Open spending and the Sentinel. A second owner (Bob, with his own real ML-DSA-65 key) lists nobody and lets
+//    his agent pay unlisted payees up to 0.05 once one owner vouches for them. The first owner listed shopA and
+//    shopB above, so the Sentinel already has one vouch for each.
+const sentinel = new ethers.Contract(
+  await vault.sentinel(),
+  artifact("contracts/out/Sentinel.sol/Sentinel.json").abi,
+  provider,
+);
+const bobKey = new ethers.Wallet(process.env.DEPLOYER_KEY ?? KEYS[0]);
+const bob = deployer;
+bob.address = bobKey.address;
+const bobAgent = new ethers.NonceManager(new ethers.Wallet(ethers.id("e2e bob's agent"), provider));
+bobAgent.address = new ethers.Wallet(ethers.id("e2e bob's agent")).address;
+await send("gas for Bob's agent", bob.sendTransaction({ to: bobAgent.address, value: ethers.parseEther("1") }));
+const pqBob = keygen(crypto.getRandomValues(new Uint8Array(32)));
+const bobPointers = await verifier.connect(bob).setKey.staticCall(publicKeyToBlob65(pqBob.publicKey));
+await send("Bob uploads his ML-DSA-65 key", verifier.connect(bob).setKey(publicKeyToBlob65(pqBob.publicKey)));
+const [, bobNonce0] = await vault.account(bob.address);
+const bobKeyDigest = await vault.setPqKeyDigest(bob.address, ethers.keccak256(bobPointers), bobNonce0);
+await send("Bob registers it", vault.connect(bob).setPqKey(bobPointers, sign(ethers.getBytes(bobKeyDigest), pqBob.secretKey), "0x"));
+await send("mint for Bob", token.mint(bob.address, 5_000_000n));
+await send("Bob approves", token.connect(bob).approve(await vault.getAddress(), ethers.MaxUint256));
+await send("Bob deposits 5 tUSD8", vault.connect(bob).deposit(bob.address, 5_000_000n));
+const [, bobNonce1] = await vault.account(bob.address);
+const openMandate = {
+  owner: bob.address,
+  agent: bobAgent.address,
+  payeesHash: ethers.solidityPackedKeccak256(["address[]"], [[]]),
+  perPaymentCap: 2_000_000n,
+  dailyCap: 5_000_000n,
+  totalCap: 10_000_000n,
+  approvalThreshold: 1_000_000n,
+  openCap: 50_000n,
+  openDailyCap: 200_000n,
+  openTrust: 1,
+  validUntil: BigInt((await provider.getBlock("latest")).timestamp + 7 * 86400),
+  nonce: bobNonce1,
+};
+const openDigest = await vault.mandateDigest(openMandate);
+const or = await send(
+  "Bob's open mandate, empty list (ECDSA + ML-DSA-65)",
+  vault.createMandate(openMandate, [], bobKey.signingKey.sign(openDigest).serialized, sign(ethers.getBytes(openDigest), pqBob.secretKey)),
+);
+const openId = vault.interface.parseLog(or.logs.find((l) => l.address === vault.target && vault.interface.parseLog(l)?.name === "MandateCreated")).args.mandateId;
+const vaultAsBobAgent = vault.connect(bobAgent);
+const outcomeOf = (r) => {
+  const names = r.logs.map((x) => { try { return vault.interface.parseLog(x); } catch { return null; } }).filter(Boolean);
+  const refused = names.find((x) => x.name === "Refused");
+  if (refused) return "refused:" + reasons[Number(refused.args.reason)];
+  if (names.some((x) => x.name === "ApprovalRequested")) return "held";
+  return names.some((x) => x.name === "Paid") ? "paid" : "nothing";
+};
+const reasons = ["None", "Revoked", "Expired", "PayeeNotAllowed", "OverPerPaymentCap", "OverDailyCap", "OverTotalCap", "InsufficientBalance", "ZeroAmount", "DuplicateRef", "TooManyHeld", "FlaggedPayee", "OverOpenCap", "OverOpenDailyCap"];
+const stranger = ethers.getAddress("0x00000000000000000000000000000000000057a9");
+const open = [
+  ["Bob's agent pays shopA, which Bob never listed (another owner vouches)", outcomeOf(await send("open: shopA 0.05", vaultAsBobAgent.agentPay(openId, shopA, 50_000n, ethers.id("open-1")))), "paid"],
+  ["... and more than the open cap", outcomeOf(await send("open: shopA 0.06", vaultAsBobAgent.agentPay(openId, shopA, 60_000n, ethers.id("open-2")))), "refused:OverOpenCap"],
+  ["Bob's agent is told to pay a brand-new address", outcomeOf(await send("open: stranger 0.05", vaultAsBobAgent.agentPay(openId, stranger, 50_000n, ethers.id("open-3")))), "held"],
+];
+const requestId = await vault.pendingCount();
+await send("Bob rejects it and flags the address", vault.connect(bob).rejectAndFlag(requestId));
+open.push(["the same address again, now flagged", outcomeOf(await send("open: stranger again", vaultAsBobAgent.agentPay(openId, stranger, 50_000n, ethers.id("open-4")))), "refused:FlaggedPayee"]);
+const rec = await sentinel.record(stranger);
+open.push(["Sentinel record of that address (vouches/flags/attempts)", `${rec.vouches}/${rec.flags}/${rec.attempts}`, "0/1/1"]);
+open.push(["Sentinel status of shopA", ["Unknown", "Trusted", "Disputed", "Flagged"][Number(await sentinel.status(shopA))], "Trusted"]);
+checks.push(...open);
+
 const refusedWhy = (r) => {
   const l = r.logs.map((x) => { try { return vault.interface.parseLog(x); } catch { return null; } }).find((x) => x?.name === "Refused");
   return l ? reasons[Number(l.args.reason)] : "none";
@@ -183,7 +252,7 @@ console.table(gasLog.map(([step, gas, status]) => ({ step, gas, status })));
 console.log("bad ML-DSA signature refused:", refusedBadPq);
 console.log("attacker payment refused because:", refusedWhy(r2));
 console.log("after revoke refused because:", refusedWhy(r5));
-console.log("shopA balance:", (await token.balanceOf(shopA)).toString(), "shopB balance:", (await token.balanceOf(shopB)).toString(), "attacker:", (await token.balanceOf(attacker)).toString());
+console.log("shopA balance:", (await token.balanceOf(shopA)).toString(), "shopB balance:", (await token.balanceOf(shopB)).toString(), "attacker:", (await token.balanceOf(attacker)).toString(), "stranger:", (await token.balanceOf(stranger)).toString());
 console.table(checks.map(([what, got, want]) => ({ what, got, ok: got === want ? "ok" : `EXPECTED ${want}` })));
 const failed = checks.filter(([, got, want]) => got !== want).length + (refusedBadPq.startsWith("refused") ? 0 : 1) + gasLog.filter(([, , st]) => st !== "ok").length;
 if (failed) {

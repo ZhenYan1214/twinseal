@@ -38,8 +38,9 @@ export default function Refusals() {
         </table>
       </div>
       <Callout kind="tip" title="Ask before you send">
-        <code>previewRef(mandateId, payee, amount, ref)</code> returns the same reason without sending anything, except <code>TooManyHeld</code>, which is
-        only known when paying.
+        <code>check(mandateId, payee, amount, ref)</code> returns what the vault would do without sending anything: 0 pay, 1 hold for the owner, 2
+        refuse, with the reason. <code>FlaggedPayee</code>, <code>OverOpenCap</code> and <code>OverOpenDailyCap</code> only come up for payees that
+        aren&apos;t on the mandate&apos;s list: see <a href="/docs/shared-defense">Shared defense</a>.
       </Callout>
 
       <H2 id="reverts">Calls that revert</H2>
