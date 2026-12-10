@@ -137,7 +137,7 @@ export default function Sdk() {
       <CodeBlock title="claude_desktop_config.json" code={mcpConfig} />
       <p>
         The agent&apos;s key can only spend inside the mandate its owner sealed, which is why it is safe to hand to an assistant.{" "}
-        <a href="https://explorer-test.qday.info/tx/0x9677c792a25580cb8accf9f8c9806011fceaf72df178a91d1865c5046f7e1361" target="_blank" rel="noreferrer">
+        <a href="https://explorer-test.qday.info/tx/0x4f41252f7f982e00a742a36bf165e5b94c0eb1be913ae88715de9ff6b7a935e9" target="_blank" rel="noreferrer">
           A payment sent through the <code>pay</code> tool
         </a>{" "}
         to an address on nobody&apos;s list was refused by the vault. <code>pnpm --filter @twinseal/mcp test</code> runs 9 checks against Aevum testnet

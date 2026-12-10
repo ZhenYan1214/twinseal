@@ -4,7 +4,7 @@ import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
 import { defaultNetwork, networkByChainId, type Network } from "@/lib/env";
 import { PAYEE_STATUS, twinSealOn, type PayeeStatus, type TwinSealDeployment } from "@/lib/twinseal";
 import { sentinelAbi, twinSealVaultAbi } from "@/lib/twinsealAbi";
-import { agentPay, cancelHeld, clearSideHeld, recycle, revertName, sideAccount, vaultSend, type Outcome } from "@/lib/agent.server";
+import { agentPay, cancelHeld, clearSideHeld, flagPaid, recycle, revertName, sideAccount, vaultSend, type Outcome } from "@/lib/agent.server";
 import { envNumber } from "@/lib/envNumber";
 import { clientIp, limited, overDaily } from "@/lib/ratelimit.server";
 
@@ -15,6 +15,7 @@ import { clientIp, limited, overDaily } from "@/lib/ratelimit.server";
  *   trusted  Bob's agent pays DataShop, which Bob never listed. Two other owners vouch for it, so the vault pays.
  *   trick    Alice's agent is told to pay an address nobody has seen. The vault holds it for Alice.
  *   decide   The visitor answers as Alice: reject and flag, or approve.
+ *   report   Alice approved and paid it, then finds out it was a scam: she flags the address her vault paid.
  *   spread   The same address reaches Bob's agent. Flagged: refused at once. Approved by one owner: held for Bob.
  *
  * Every step is a real transaction. The vault and its Sentinel decide; this route only reports what they did.
@@ -165,6 +166,17 @@ export async function POST(req: Request) {
           label: decision === "flag" ? `Alice: rejectAndFlag(${requestId})` : `Alice: approve(${requestId})`,
         });
         return NextResponse.json({ step, steps, decision, payee: p.payee, record: await recordOf(net, sentinel, p.payee) });
+      }
+
+      case "report": {
+        const payee = stranger(body.payee);
+        if (!payee) return fail("Unknown address.");
+        const paid = await pub.readContract({ address: vault, abi: twinSealVaultAbi, functionName: "hasPaid", args: [alice.owner, payee] });
+        if (!paid) return fail("Alice's vault never paid that address, so she can't report it. Approve it first, or reject and flag it.");
+        if (!(await gasFor(keys.alice))) return fail("Alice's wallet is out of gas (tQDAY). The demo's maintainer has to top it up.", 503);
+        const o = await flagPaid(net, vault, keys.alice, payee);
+        steps.push({ ...o, payee, label: `Alice: flagPayee(${payee})` });
+        return NextResponse.json({ step, steps, payee, record: await recordOf(net, sentinel, payee) });
       }
 
       case "spread": {

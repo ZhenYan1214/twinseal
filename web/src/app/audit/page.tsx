@@ -357,7 +357,7 @@ export default function AuditPage() {
             </div>
           )}
           <div className="panel-foot">
-            Flagged: refused for every owner who didn&apos;t list it. Disputed or too few vouches: the owner is asked. Your own list always wins.
+            Flagged or disputed (any flag): refused for every owner who didn&apos;t list it. Too few vouches: the owner is asked. Your own list always wins.
             {sentinel.data && sentinel.data.count > sentinel.data.rows.length ? ` Showing the newest ${sentinel.data.rows.length}.` : ""}
           </div>
         </section>

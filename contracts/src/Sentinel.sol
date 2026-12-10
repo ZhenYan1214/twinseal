@@ -8,20 +8,23 @@ pragma solidity ^0.8.24;
 ///         counting distinct owners:
 ///         - vouches: owners who put the payee on a mandate's list (signed with both keys), or approved a
 ///           payment to it that their agent had to ask about;
-///         - flags: owners who rejected such a payment and flagged the payee;
+///         - flags: owners who rejected such a payment and flagged the payee, or flagged a payee their vault
+///           had already paid;
 ///         - attempts: owners whose agent was told to pay the payee and was refused.
 ///
 ///         Each owner has one stance per payee, and their latest decision is the one that counts: flagging
 ///         takes back that owner's vouch, vouching takes back that owner's flag.
 ///
 ///         Only the vault writes here, and only as a side effect of something an owner or their agent really
-///         did in the vault. Nobody can file a report by hand. Anyone can read it, with or without a vault.
+///         did in the vault: an owner can flag only a payee their agent asked to pay or their vault paid.
+///         Anyone can read it, with or without a vault. A vault refuses to pay a flagged payee that isn't on
+///         the owner's own list.
 contract Sentinel {
     enum Status {
         Unknown, // nobody has vouched or flagged
         Trusted, // at least one vouch, no flags
-        Disputed, // flagged, but more owners vouch than flag
-        Flagged // at least as many owners flag as vouch
+        Disputed, // flagged (refused unless listed), but more owners vouch for it than flag it
+        Flagged // flagged, by at least as many owners as vouch for it
     }
 
     struct Record {

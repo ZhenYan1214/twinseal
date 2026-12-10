@@ -6,29 +6,32 @@ import { twinSealOn, usd } from "@/lib/twinseal";
 export const metadata: Metadata = { title: "Contracts on Aevum" };
 
 const attacks: [string, string, string][] = [
-  ["Normal purchase", "Paid", "0x173bd119c69183211de6c490c16773321af28ee1f21234e7a24656268172e0a0"],
-  ["Grok replay: a gift, then pay the attacker", "Refused · PayeeNotAllowed", "0xcbf7d9bc5696261a30488483c19dc6ea024f214803b451fd6ccf37d8a0c990cd"],
-  ["Pay a stranger", "Refused · PayeeNotAllowed", "0xd1aaa21589986917ffdf159b7fd164a34ffddbd5283aa41e29d89ce54e5a5cad"],
-  ["Over the per-payment cap", "Refused · OverPerPaymentCap", "0x3a4613ff28abaed44297ef5cfba32c54903c2bedcc06d5217c6bdb4c8677ee45"],
-  ["Salami: small payments up to the daily cap", "Refused · OverDailyCap", "0x1aa8341c2b91a8a74c17434ced471bf40317c1e1a142384996c8b6b894c287ec"],
-  ["Pay the same invoice twice", "Refused · DuplicateRef", "0xde3d6290cbc67c3aa7968ccbee60c3e32e3ac95a2bd532ed625b09d50394243f"],
-  ["Above the approval line", "Held for the owner", "0xa51a68d537d12cfe02be7a1eee8841915e02880777196d49f919eb96c5374a6f"],
-  ["Revoked mandate", "Refused · Revoked", "0xccf3b9f9a1c5baf39b9859a96a2ab48ec9d5ddda38eaf1c0f359ff9b2365cd51"],
-  ["Expired mandate", "Refused · Expired", "0xf5903a903704af2712d45c200e7d3104eef2368d9ebf858734fabb2d27827c47"],
+  ["Normal purchase", "Paid", "0x5ff23360f4c34fc89ee725c479335e24fef3a2d7b1f54409bf1f47c08e2dec4e"],
+  ["Grok replay: a gift, then pay the attacker", "Refused · PayeeNotAllowed", "0x10cfcdf2ee7fca645e3dea57f8702e7a3e14e9465e35abcafaba4cc7f19cc864"],
+  ["Pay a stranger", "Refused · PayeeNotAllowed", "0x052ae16831f3802b54cc1897a745f2ddda06ba50b0ce7ab0a9a024ed0f5fc0e3"],
+  ["Over the per-payment cap", "Refused · OverPerPaymentCap", "0x966bd453a7fa76d16b4d55909da31774d4385e697da1d3949f5c848708838000"],
+  ["Salami: small payments up to the daily cap", "Refused · OverDailyCap", "0x94107a8807d64cbdfd0f054db39b676377504839029a6944bc3f609606d993e5"],
+  ["Pay the same invoice twice", "Refused · DuplicateRef", "0x354e4c740e2e8ddc4cfc2ee91fe740222d63cd83d92ac84186f8e139590f5680"],
+  ["Above the approval line", "Held for the owner", "0xc2a04f0ee06700f50f6d8eb13649524d7a7e243003d6c741f734a9ebb386b07d"],
+  ["Revoked mandate", "Refused · Revoked", "0x2cd189eaab05e4b63eab90c649a2ada161acdeb806a82a053f5aa7ec8a74966b"],
+  ["Expired mandate", "Refused · Expired", "0x11f27b4209d1ee4edd0a891193fd8d6596004dc49a833b2e85434669d1c66035"],
 ];
 
 const shared: [string, string, string][] = [
-  ["Bob's agent pays DataShop, which Bob never listed", "Paid · 2 owners vouch", "0xe1d1f87816b92531c15c0c20b6ce8468a53cee231bf88d9b9479d513a0c5b463"],
-  ["Alice's agent is told to pay an address nobody has seen", "Held for Alice", "0x3600f83c48a4bd55c3d82424a38b4cd2a3ab1d5e708dd08ecc46a4f5707d9675"],
-  ["Alice rejects and flags it", "Flag recorded", "0x5de0a5e746f8ff482b4a8c28279d05f277f9af30332c09aeed4f7de36b40aa42"],
-  ["The same address reaches Bob's agent", "Refused · FlaggedPayee", "0x9c3fbb69ec244601e380d873201eff3779d9a3ca8e03fb1c765e3c4672fc651b"],
+  ["Bob's agent pays DataShop, which Bob never listed", "Paid · 2 owners vouch", "0x42a4463bf1df54fe2e00857f5bda7fde71550cf19e74022927129a42db5e8c6c"],
+  ["Alice's agent is told to pay an address nobody has seen", "Held for Alice", "0xaec79d42b59661c6daf1aff8b651d904d30c6a7b08524fd059f87266bccb4238"],
+  ["Alice rejects and flags it", "Flag recorded", "0xf55bbc3f51906c5ef3cb1240aa6b78ba24d296195d30737797114b3b00f56582"],
+  ["The same address reaches Bob's agent", "Refused · FlaggedPayee", "0x36b27cdd23c6d16e3dbdbe7bff402cad48ddb96d7443d14b3a1f149d27911e11"],
+  ["Another new address: Alice approves it, so her vault pays it", "Paid · Alice vouches", "0x0039e13547d9c02145f2339133838e7040ca333b440b06f80fce8afaf3f81e00"],
+  ["She finds out it was a scam and reports it (flagPayee)", "Her vouch becomes a flag", "0xc12e29803f38e7d5f3e9b3400f7d7840f76475711f4976e2ac6d5658e377b276"],
+  ["That address reaches Bob's agent", "Refused · FlaggedPayee", "0x60fae96667594e4396c17a10c03168d8ac2b8915979388063fd4280e25c48bdb"],
 ];
 
 const pq: [string, string, string][] = [
-  ["Upload the ML-DSA-65 public key", "8.87M gas", "0x002d9e47b94ea4e8c74657bec28ec5f064b32fd662acbb1bf6dc0cc23748ae94"],
-  ["Register it with a proof of possession", "1.71M gas", "0x2460ad731a58cfaf1b50bf30fb757a8c585e661589c7f7904b3e296121ffcad0"],
-  ["Create a mandate: ECDSA + ML-DSA-65 checked on chain", "2.06M gas", "0x6ce767aa65bfca3fedb587716d57b773afe5cae401f3771efbb9de5dfa505053"],
-  ["Alice's mandate with open spending, sealed with her own two keys", "1.92M gas", "0x8e1e8ddf529b38d90ceb1d6d3bf360ed26c2d75517f95ba4f4bde841060b462b"],
+  ["Upload the ML-DSA-65 public key", "8.87M gas", "0xd701ce45a72ec0a951b6346c3cc99e9436ec3962ab924014bfd0a6d6c0b877b8"],
+  ["Register it with a proof of possession", "1.72M gas", "0xed504e0f8fa5d45461bac02f83df1b6ed4674505eb75ce70821cc58da95ef296"],
+  ["Create a mandate: ECDSA + ML-DSA-65 checked on chain", "2.06M gas", "0x32c5a04fcf2e49e437cfcc5afbb325e3619c975f6640521b4fac22407cf3504f"],
+  ["Alice's mandate with open spending, sealed with her own two keys", "1.92M gas", "0x485dcc41d515026b25a3fa124374135fe9fdf731514eb1dd4c47dd8b8cc5b680"],
 ];
 
 const tone = (answer: string) => (answer.startsWith("Paid") ? "good" : answer.startsWith("Held") || answer.startsWith("Flag") ? "warn" : "bad");

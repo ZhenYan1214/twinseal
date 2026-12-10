@@ -27,7 +27,7 @@
 | 擁有者做的事 | Sentinel 記錄 | 對其他所有擁有者的效果 |
 |---|---|---|
 | 把收款人寫進授權書，或核准一筆給名單外收款人的待核准付款 | 一個 **vouch（背書）** | 背書人數夠了，其他人的 agent 可以在小額上限內直接付給它 |
-| 拒絕一筆待核准付款並標記收款人（`rejectAndFlag`） | 一個 **flag（標記）** | 其他人的 vault 直接拒絕：`Refused(FlaggedPayee)`，不會問擁有者 |
+| 拒絕一筆待核准付款並標記收款人（`rejectAndFlag`），或標記自己金庫已付過的收款人（`flagPayee`） | 一個 **flag（標記）** | 其他人的 vault 直接拒絕：`Refused(FlaggedPayee)`，不會問擁有者 |
 | 還沒有人決定過的地址 | 沒有紀錄 | 付款會被扣住等擁有者決定，絕不會自動付 |
 
 **開放付款（open spending）** 預設關閉，擁有者要用兩把鑰匙簽進授權書才會開，多三個欄位：`openCap`（名單外單筆上限）、`openDailyCap`（名單外每日上限）、`openTrust`（要幾個擁有者背書才自動付）。
@@ -40,8 +40,8 @@
 
 **v2 部署（Aevum 44005，全部原始碼驗證）：**
 
-- vault `0xd9D13FeEd639Ae659A0220B5443d8d591Eb51B7C`（deployBlock 5348700）
-- Sentinel `0xc1BA433eaBA7e3A904295b75d51C61Cf62D99728`
+- vault `0xBd66DB5D8Da8982dc3c80BDE06C4a78AE92BC18F`（v3，12/10 晚上部署）
+- Sentinel `0x7efe3B6d6FC5EC57dA7d2bF40019d8A099716EDA`
 - verifier `0x9A6a09191dDf21CB5a123101d26eA6273a3E274b`、Keccak helper `0xa957487Eab18ef4Dc03188EcAF6D7D3695B993AB`（沿用）
 - 示範用的第二、第三位擁有者 Alice、Bob 和他們的 agent：金鑰由 agent 金鑰推導（`keccak256(agentKey ‖ "twinseal-demo:<role>")`），不需要新的環境變數
 - 舊的 v1 vault `0xD26597A8bc11fa5F88958f88a3C00A9fb35c1F07` 裡還有 owner 的 1.033 tUSD8 沒提出來（需要時用 `deployments/44005.secret.json` 裡的後量子金鑰提款）
@@ -193,7 +193,7 @@ AI agent（伺服器端 API route）           ──agentPay──▶  ⑤ 超�
 
 ### 5.4 合約介面
 
-`createMandate`、`agentPay`、`check`、`preview`、`previewRef`、`refState`、`approve`、`reject`、`rejectAndFlag`、`cancel`、`expire`、`revoke`、`revokeAll`、`deposit`、`withdraw`、`setPqKey`、`sentinel`，以及簽章 digest 輔助函式 `mandateDigest`、`withdrawDigest`、`setPqKeyDigest`。Sentinel：`record`、`status`、`counts`、`stanceOf`、`count`、`list`。EIP-712 domain version 是 "2"。
+`createMandate`、`agentPay`、`check`、`preview`、`previewRef`、`refState`、`approve`、`reject`、`rejectAndFlag`、`flagPayee`、`hasPaid`、`cancel`、`expire`、`revoke`、`revokeAll`、`deposit`、`withdraw`、`setPqKey`、`sentinel`，以及簽章 digest 輔助函式 `mandateDigest`、`withdrawDigest`、`setPqKeyDigest`。Sentinel：`record`、`status`、`counts`、`stanceOf`、`count`、`list`。EIP-712 domain version 是 "2"。
 
 ### 5.5 Aevum 的特殊處理
 
@@ -314,6 +314,7 @@ AI agent（伺服器端 API route）           ──agentPay──▶  ⑤ 超�
 
 ### 還沒做
 
+- [x] **v3 重新部署**（12/10 晚上）：一個標記就讓開放支付拒付（擔保數壓不過標記）；新增 `flagPayee`，付過款的主人可以事後回報。vault `0xBd66DB5D8Da8982dc3c80BDE06C4a78AE92BC18F`、Sentinel `0x7efe3B6d6FC5EC57dA7d2bF40019d8A099716EDA`，原始碼已驗證
 - [x] **v2 重新部署到 Aevum 測試網**（12/10）：vault `0xd9D13FeEd639Ae659A0220B5443d8d591Eb51B7C`、Sentinel `0xc1BA433eaBA7e3A904295b75d51C61Cf62D99728`，原始碼已驗證；共同防禦場景和 11 種攻擊都用真實交易跑過（交易表在 README 和 DETAILS）
 - [x] **v1 部署到 Aevum 測試網**（12/09）：vault `0xD26597A8bc11fa5F88958f88a3C00A9fb35c1F07`（已被 v2 取代）。上傳公鑰（886 萬 gas）、proof of possession、建立授權書（ECDSA + ML-DSA-65）都通過 zkEVM 計數器；11 種攻擊用真實交易跑過，結果全對
   - 已修：Aevum 是 zkEVM（cdk-erigon），`EXTCODEHASH` 不是 keccak256，原本的驗證器部署會失敗（`BadHelper`）。改成建構時檢查 `keccak256(helper.code)`，見 `contracts/lib/ETHDILITHIUM/PORTING.md`

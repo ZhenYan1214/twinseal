@@ -285,8 +285,8 @@ contract OpenSpendingTest is Test {
         assertEq(st, 0);
     }
 
-    function test_disputedPayee_isHeld_notRefused() public {
-        // two owners list the shop, then one other owner flags it: more vouch than flag, so agents ask
+    function test_disputedPayee_isRefused_vouchesCantOutvoteAFlag() public {
+        // two owners list the shop, then one other owner flags it
         _submit(ALICE, _strict(ALICE, _list(shop)), _list(shop));
         _submit(CAROL, _strict(CAROL, _list(shop)), _list(shop));
         bytes32 bob = _submit(BOB, _open(BOB, _none(), 1), _none());
@@ -302,9 +302,81 @@ contract OpenSpendingTest is Test {
         vault.rejectAndFlag(1);
         assertEq(uint8(sentinel.status(shop)), uint8(Sentinel.Status.Disputed));
 
-        // one flag against two vouches: not refused, but no longer paid unasked
-        (st,) = _pay(BOB, bob, shop, 10_000);
+        // one flag against two vouches: refused for every agent that relies on others' vouches
+        TwinSealVault.Reason r;
+        (st, r) = _pay(BOB, bob, shop, 10_000);
+        assertEq(st, 2);
+        _reason(r, TwinSealVault.Reason.FlaggedPayee);
+        // the owners who listed it themselves still decide for their own agents
+        bytes32 carol = _submit(CAROL, _strict(CAROL, _list(shop)), _list(shop));
+        (st,) = _pay(CAROL, carol, shop, 10_000);
+        assertEq(st, 0);
+    }
+
+    // ---------------------------------------------------------------- flag after paying
+
+    function test_tricked_approved_thenReported_protectsEveryone() public {
+        bytes32 alice = _submit(ALICE, _open(ALICE, _none(), 2), _none());
+        bytes32 bob = _submit(BOB, _open(BOB, _none(), 2), _none());
+
+        // Alice's agent is tricked, and so is Alice: she approves, the attacker is paid, Alice now vouches
+        (uint8 st,) = _pay(ALICE, alice, attacker, 50_000);
         assertEq(st, 1);
+        vm.prank(owners[ALICE]);
+        vault.approve(1);
+        assertEq(token.balanceOf(attacker), 50_000);
+        assertEq(sentinel.record(attacker).vouches, 1);
+        assertTrue(vault.hasPaid(owners[ALICE], attacker));
+
+        // she finds out and reports it: her vouch becomes a flag
+        vm.prank(owners[ALICE]);
+        vault.flagPayee(attacker);
+        Sentinel.Record memory rec = sentinel.record(attacker);
+        assertEq(rec.vouches, 0);
+        assertEq(rec.flags, 1);
+
+        // the same trick on Bob's agent: refused at once, nothing more leaves any vault
+        TwinSealVault.Reason r;
+        (st, r) = _pay(BOB, bob, attacker, 50_000);
+        assertEq(st, 2);
+        _reason(r, TwinSealVault.Reason.FlaggedPayee);
+        assertEq(token.balanceOf(attacker), 50_000);
+    }
+
+    function test_flagPayee_aTrustedShopTakenOver_stopsOtherAgents() public {
+        _submit(ALICE, _strict(ALICE, _list(shop)), _list(shop));
+        _submit(CAROL, _strict(CAROL, _list(shop)), _list(shop));
+        bytes32 bob = _submit(BOB, _open(BOB, _none(), 2), _none());
+        (uint8 st,) = _pay(BOB, bob, shop, 10_000);
+        assertEq(st, 0); // two owners vouch: paid unasked
+
+        // the shop is taken over; Bob, who paid it, reports it
+        vm.prank(owners[BOB]);
+        vault.flagPayee(shop);
+
+        // no agent pays it on the strength of other owners' vouches any more
+        TwinSealVault.Reason r;
+        (st, r) = _pay(BOB, bob, shop, 10_000);
+        assertEq(st, 2);
+        _reason(r, TwinSealVault.Reason.FlaggedPayee);
+    }
+
+    function test_flagPayee_onlyAfterAPayment() public {
+        bytes32 bob = _submit(BOB, _open(BOB, _none(), 2), _none());
+        // never paid: a stranger, an owner with no history, an owner whose request is only held
+        vm.prank(attacker);
+        vm.expectRevert(TwinSealVault.NeverPaid.selector);
+        vault.flagPayee(shop);
+        vm.prank(owners[ALICE]);
+        vm.expectRevert(TwinSealVault.NeverPaid.selector);
+        vault.flagPayee(shop);
+        (uint8 st,) = _pay(BOB, bob, newShop, 10_000);
+        assertEq(st, 1);
+        vm.prank(owners[BOB]);
+        vm.expectRevert(TwinSealVault.NeverPaid.selector);
+        vault.flagPayee(newShop);
+        assertEq(sentinel.record(shop).flags, 0);
+        assertEq(sentinel.record(newShop).flags, 0);
     }
 
     function test_latestDecisionCounts_perOwner() public {

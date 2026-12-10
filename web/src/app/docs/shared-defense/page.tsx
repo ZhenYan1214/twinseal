@@ -39,7 +39,7 @@ export default function SharedDefense() {
               <td>Once enough owners vouch, their agents may pay it without asking, inside the open-spending cap</td>
             </tr>
             <tr>
-              <td>Rejects a held payment and flags its payee</td>
+              <td>Rejects a held payment and flags its payee, or flags a payee its vault already paid</td>
               <td>a <strong>flag</strong></td>
               <td>Their vaults refuse it: <code>Refused(FlaggedPayee)</code>. Nobody is asked</td>
             </tr>
@@ -78,7 +78,7 @@ export default function SharedDefense() {
       <Steps>
         <Step title="Flagged: refused">
           <p>
-            At least as many flags as vouches. The payment is refused as <code>FlaggedPayee</code>, whatever the amount, and the owner is not asked.
+            Any owner flagged it. The payment is refused as <code>FlaggedPayee</code>, whatever the amount, and the owner is not asked. Vouches can&apos;t outvote a flag.
           </p>
         </Step>
         <Step title="Over the open cap: refused">
@@ -93,7 +93,7 @@ export default function SharedDefense() {
           </p>
         </Step>
         <Step title="Anything else: held for the owner">
-          <p>Unknown, too few vouches, or disputed. The owner approves (a vouch), rejects, or rejects and flags.</p>
+          <p>Unknown, or too few vouches. The owner approves (a vouch), rejects, or rejects and flags.</p>
         </Step>
       </Steps>
 
@@ -109,6 +109,10 @@ export default function SharedDefense() {
         <Feature tone="good" title="One approval doesn't open every vault">
           An owner who approves a payee vouches once. Another owner who asks for two vouches is still asked.
         </Feature>
+        <Feature tone="good" title="A flag after a payment">
+          An owner whose vault already paid an address can flag it later (<code>flagPayee</code>): a scam found out too late, or a shop taken over.
+          Only an owner who really paid it can, like a verified-purchase review.
+        </Feature>
         <Feature tone="good" title="An approval never overrides a flag">
           If a payee is flagged while a payment to it waits, approving that payment pays nothing.
         </Feature>
@@ -120,10 +124,33 @@ export default function SharedDefense() {
         altogether. See <a href="/docs/limitations">Limitations</a>.
       </Callout>
 
+      <H2 id="questions">What a careful reader asks</H2>
+      <ul className="doc-list">
+        <li>
+          <strong>An unknown address is held anyway. What does a flag add?</strong> A held payment is a question, and an owner can answer it
+          wrong; an attacker can also fill an owner&apos;s queue with them (8 per mandate). After one flag, no other owner is asked at all. And a flag
+          works after the fact: an owner whose vault already paid a scam, or a shop that was later taken over, reports it, and other vaults refuse it
+          from then on.
+        </li>
+        <li>
+          <strong>And what does a vouch add?</strong> Reach. An agent with an ordinary allowlist can&apos;t pay a shop it wasn&apos;t given. Here it
+          can, once enough owners have listed or approved that shop, inside a small cap its owner signed.
+        </li>
+        <li>
+          <strong>Can fake owners vouch for an attacker?</strong> Vouches count addresses, not people, so they buy only the open-spending cap each
+          victim signed (0.02 tUSD8 a payment in the demo). One flag outweighs any number of vouches, so fake owners can&apos;t vouch a flagged
+          address back in. Only an owner whose vault paid an address can report it by hand.
+        </li>
+        <li>
+          <strong>Does it work with few owners?</strong> With nobody else, the vault is an ordinary strict mandate: listed payees are paid, the rest
+          is held or refused. Each owner who joins adds shops agents can reach and addresses they refuse.
+        </li>
+      </ul>
+
       <H2 id="try">Try it</H2>
       <p>
-        The <a href="/">Playground</a> opens with this scene: run Bob&apos;s agent, trick Alice&apos;s agent, answer as Alice, then send the same trick to
-        Bob&apos;s agent. Each step is a real transaction; the recorded ones are under <a href="/docs/contracts#shared">Contracts on Aevum</a>. The{" "}
+        The <a href="/">Playground</a> opens with this scene: run Bob&apos;s agent, trick Alice&apos;s agent, answer as Alice (or approve it, then report it as
+        a scam), then send the same trick to Bob&apos;s agent. Each step is a real transaction; the recorded ones are under <a href="/docs/contracts#shared">Contracts on Aevum</a>. The{" "}
         <a href="/audit#sentinel">Audit log</a> shows the Sentinel&apos;s record of every payee.
       </p>
     </>

@@ -34,7 +34,7 @@ interface Reply {
   error?: string;
 }
 type Tone = "good" | "bad" | "warn";
-type Busy = "trusted" | "trick" | "flag" | "approve" | "spread" | null;
+type Busy = "trusted" | "trick" | "flag" | "approve" | "report" | "spread" | null;
 
 const STATUS_TONE: Record<PayeeStatus, Tone | ""> = { Unknown: "", Trusted: "good", Disputed: "warn", Flagged: "bad" };
 /** "Trusted" in the Sentinel means someone vouches and nobody flagged; how many vouches are enough is each owner's rule. */
@@ -52,6 +52,7 @@ export function SharedDefense({ net, d, onChange }: { net: Network; d: TwinSealD
   const [trick, setTrick] = useState<Reply>();
   const [decided, setDecided] = useState<Reply>();
   const [spread, setSpread] = useState<Reply>();
+  const [reported, setReported] = useState<Reply>();
   const [own, setOwn] = useState("");
   const waited = useElapsed(busy !== null);
   const enabled = useQuery({
@@ -77,25 +78,33 @@ export function SharedDefense({ net, d, onChange }: { net: Network; d: TwinSealD
   const runTrusted = async () => setTrusted(await call("trusted", { step: "trusted" }));
   const runTrick = async () => {
     setDecided(undefined);
+    setReported(undefined);
     setSpread(undefined);
     setTrick(await call("trick", { step: "trick", payee: own.trim() || undefined }));
   };
   const decide = async (decision: "flag" | "approve") => setDecided(await call(decision, { step: "decide", decision, requestId: main(trick)?.requestId }));
+  const runReport = async () => {
+    setSpread(undefined);
+    setReported(await call("report", { step: "report", payee: trick?.payee }));
+  };
   const runSpread = async () => setSpread(await call("spread", { step: "spread", payee: trick?.payee }));
 
   const t1 = main(trusted);
   const t2 = main(trick);
   const t2d = main(decided);
+  const t2r = main(reported);
   const t3 = main(spread);
   const stranger = trick?.payee;
   const waiting = t2?.outcome === "pending" && !decided?.steps;
   // what Alice's answer did: flagged the address, or paid it and vouched for it
   const flagged = decided?.decision === "flag" && t2d?.outcome === "done";
   const approved = decided?.decision === "approve" && t2d?.outcome === "paid";
+  // Alice paid it, then reported it: her vouch became a flag
+  const wasReported = approved && t2r?.outcome === "done";
   // an address an earlier visitor already flagged is refused before Alice is asked
   const refusedEarly = t2?.outcome === "refused";
   const canSpread = Boolean(stranger) && (flagged || approved || refusedEarly);
-  const record = spread?.record ?? decided?.record ?? trick?.record;
+  const record = spread?.record ?? reported?.record ?? decided?.record ?? trick?.record;
   const ownBad = own.trim() !== "" && !isAddress(own.trim());
 
   const tx = (s?: Step) =>
@@ -197,6 +206,16 @@ export function SharedDefense({ net, d, onChange }: { net: Network; d: TwinSealD
             {failed(decided, t2d)}
             {flagged && verdict("bad", "Flagged by Alice", "Nothing was paid, and Alice's answer is now on chain for every other owner's vault to read.", t2d)}
             {approved && verdict("good", "Paid by Alice", `Alice approved it, so she now vouches for it: 1 of the ${open.openTrust} owners Bob asks for.`, t2d)}
+            {approved && !wasReported && (
+              <div className="sd-actions">
+                <button type="button" className="btn sm danger" disabled={Boolean(busy)} onClick={runReport}>
+                  {busy === "report" ? spin(waitingText(waited, "Reporting…")) : "It was a scam: report it"}
+                </button>
+              </div>
+            )}
+            {failed(reported, t2r)}
+            {wasReported &&
+              verdict("bad", "Reported by Alice", "Alice's agent was tricked and she paid. Her report turns her vouch into a flag, on chain: every other owner's vault now refuses this address, unless they listed it themselves.", t2r)}
             {decided?.decision === "approve" && t2d?.outcome === "refused" && verdict("bad", "Not paid", "The vault turned the approval down: the address was flagged in the meantime.", t2d)}
             {refusedEarly && verdict("bad", "Refused", `${REASON_TEXT[t2?.reason ?? "None"]}. Alice wasn't even asked.`, t2)}
           </div>
@@ -219,7 +238,7 @@ export function SharedDefense({ net, d, onChange }: { net: Network; d: TwinSealD
                 "bad",
                 "Refused at once",
                 t3.reason === "FlaggedPayee"
-                  ? "Alice flagged this address, so Bob's vault refused it. Bob was never asked, and nothing left his vault."
+                  ? `Alice ${wasReported ? "reported" : "flagged"} this address, so Bob's vault refused it. Bob was never asked, and nothing left his vault.`
                   : `${REASON_TEXT[t3.reason ?? "None"]}.`,
                 t3,
               )}
@@ -249,8 +268,10 @@ export function SharedDefense({ net, d, onChange }: { net: Network; d: TwinSealD
           </div>
         )}
         <p className="fine sd-foot">
-          Owners&apos; own lists always win: a flag never blocks a shop you listed yourself. An address nobody vouches for is never paid unasked, so a
-          scammer gains nothing by switching to a new one. Every step above is a real transaction.
+          Owners&apos; own lists always win: a flag never blocks a shop you listed yourself. One flag outweighs any number of vouches, so fake owners
+          can&apos;t vouch a flagged address back in. An address nobody vouches for is never paid unasked, so a scammer gains nothing by switching
+          to a new one. Every step above is a real transaction.{" "}
+          <Link href="/mandate">Alice and Bob are demo owners. Be the next one: seal your own mandate →</Link>
         </p>
       </div>
     </section>

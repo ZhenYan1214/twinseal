@@ -377,6 +377,27 @@ export async function vaultSend(
   return { outcome: "done", hash, gasUsed: receipt.gasUsed.toString(), requestId: requestId.toString(), logs };
 }
 
+/** The owner flags a payee their vault already paid (`flagPayee`): a payment that turned out to be a scam. */
+export async function flagPaid(
+  net: Network,
+  vault: Address,
+  account: PrivateKeyAccount,
+  payee: Address,
+): Promise<Outcome & { logs?: ReturnType<typeof parseEventLogs<typeof twinSealVaultAbi>> }> {
+  const { pub } = clients(net, account);
+  const call = { account, address: vault, abi: twinSealVaultAbi, functionName: "flagPayee", args: [payee] } as const;
+  try {
+    await pub.simulateContract(call);
+  } catch (e) {
+    return { outcome: "reverted", error: revertName(e) };
+  }
+  const hash = await sendAs(net, account, call);
+  const receipt = await pub.waitForTransactionReceipt({ hash });
+  if (receipt.status !== "success" || receipt.transactionHash.toLowerCase() !== hash.toLowerCase())
+    return { outcome: "reverted", error: "reverted on chain", hash };
+  return { outcome: "done", hash, gasUsed: receipt.gasUsed.toString() };
+}
+
 /**
  * Scene upkeep: a visitor who leaves before deciding leaves a request waiting on Alice's mandate. The vault keeps at
  * most MAX_HELD per mandate, so the agents withdraw their own requests once they are a few minutes old, or sooner

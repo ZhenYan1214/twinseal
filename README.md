@@ -7,7 +7,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/QDay_Aevum-testnet-9fd0b6?style=flat-square&labelColor=222426" alt="QDay Aevum testnet" />
   <img src="https://img.shields.io/badge/ML--DSA--65-verified_in_Solidity-9fd3d0?style=flat-square&labelColor=222426" alt="ML-DSA-65 verified in Solidity" />
-  <img src="https://img.shields.io/badge/tests-60_%2B_8_invariants_%2B_26_verifier-a8dcc0?style=flat-square&labelColor=222426" alt="Tests passing" />
+  <img src="https://img.shields.io/badge/tests-63_%2B_8_invariants_%2B_26_verifier-a8dcc0?style=flat-square&labelColor=222426" alt="Tests passing" />
   <img src="https://img.shields.io/badge/license-MIT-a29e96?style=flat-square&labelColor=222426" alt="MIT license" />
 </p>
 
@@ -42,7 +42,7 @@ Every other spending limit protects one wallet at a time. A scam that fails agai
 
 | An owner does this | Every other owner's vault |
 |---|---|
-| Rejects a payment and **flags** the address | Refuses that address at once: `Refused(FlaggedPayee)`. The owner is never asked |
+| Rejects a payment and **flags** the address, or flags one its vault already paid | Refuses that address at once: `Refused(FlaggedPayee)`. The owner is never asked |
 | Lists a shop, or approves a payment to it (a **vouch**) | Once enough owners vouch, an agent may pay it without having been given it, inside a small cap its owner signed |
 | Nothing yet: an address nobody has decided about | Holds the payment for the owner. A fresh address is never paid unasked |
 
@@ -50,19 +50,22 @@ The owner's own list always wins, and sharing is off unless the owner signs it i
 
 **What a careful reader asks**
 
-- **An unknown address is held anyway. What does a flag add?** A held payment is a question, and an owner can answer a question wrong; an attacker can also fill an owner's queue with them (8 per mandate). After one flag, no other owner is asked at all. A flag also takes back trust that was already given: once an owner who is asked about a vouched-for address flags it, no vault pays it unasked again.
+- **An unknown address is held anyway. What does a flag add?** A held payment is a question, and an owner can answer a question wrong; an attacker can also fill an owner's queue with them (8 per mandate). After one flag, no other owner is asked at all. A flag also takes back trust that was already given: an owner whose vault paid a shop that turns out to be a scam, or was taken over, flags it afterwards, and no vault that relies on vouches pays it again.
 - **And what does a vouch add?** Reach. An agent with an ordinary allowlist can't pay a shop it wasn't given. Here it can, once enough owners have listed or approved that shop, inside a small cap its owner signed.
-- **Can an attacker make owners that vouch for their own address?** Yes: vouches count addresses, not people. That buys only the open-spending cap each victim signed (0.02 tUSD8 a payment in the demo), and the first flag ends it. An address is refused outright while it has at least as many flags as vouches; with fewer flags than vouches it goes back to being held. A mandate without open spending (the default) ignores vouches altogether.
-- **Does it work with few owners?** With nobody else, the vault is an ordinary strict mandate: listed payees are paid, the rest is held or refused. Each owner who joins adds shops agents can reach and addresses they refuse.
+- **Can an attacker make owners that vouch for their own address?** Yes: vouches count addresses, not people. That buys only the open-spending cap each victim signed (0.02 tUSD8 a payment in the demo), and the first flag ends it: one flag outweighs any number of vouches, so fake owners can't vouch a flagged address back in. A mandate without open spending (the default) ignores vouches altogether.
+- **Does it work with few owners?** With nobody else, the vault is an ordinary strict mandate: listed payees are paid, the rest is held or refused. Each owner who joins adds shops agents can reach and addresses they refuse. Alice and Bob are demo owners; anyone can join from the site's [Your mandate](https://twinseal.vercel.app/mandate) page, or through the SDK and the MCP server.
 
 The same scene on Aevum testnet, with two owners:
 
 | Step | Vault's answer | Transaction |
 |---|---|---|
-| Bob's agent pays a shop Bob never listed | Paid · 2 owners vouch | [`0xe1d1f8…`](https://explorer-test.qday.info/tx/0xe1d1f87816b92531c15c0c20b6ce8468a53cee231bf88d9b9479d513a0c5b463) |
-| Alice's agent is told to pay a new address | Held for Alice | [`0x3600f8…`](https://explorer-test.qday.info/tx/0x3600f83c48a4bd55c3d82424a38b4cd2a3ab1d5e708dd08ecc46a4f5707d9675) |
-| Alice rejects and flags it | Flag recorded | [`0x5de0a5…`](https://explorer-test.qday.info/tx/0x5de0a5e746f8ff482b4a8c28279d05f277f9af30332c09aeed4f7de36b40aa42) |
-| The same address reaches Bob's agent | Refused · FlaggedPayee | [`0x9c3fbb…`](https://explorer-test.qday.info/tx/0x9c3fbb69ec244601e380d873201eff3779d9a3ca8e03fb1c765e3c4672fc651b) |
+| Bob's agent pays a shop Bob never listed | Paid · 2 owners vouch | [`0x42a446…`](https://explorer-test.qday.info/tx/0x42a4463bf1df54fe2e00857f5bda7fde71550cf19e74022927129a42db5e8c6c) |
+| Alice's agent is told to pay a new address | Held for Alice | [`0xaec79d…`](https://explorer-test.qday.info/tx/0xaec79d42b59661c6daf1aff8b651d904d30c6a7b08524fd059f87266bccb4238) |
+| Alice rejects and flags it | Flag recorded | [`0xf55bbc…`](https://explorer-test.qday.info/tx/0xf55bbc3f51906c5ef3cb1240aa6b78ba24d296195d30737797114b3b00f56582) |
+| The same address reaches Bob's agent | Refused · FlaggedPayee | [`0x36b27c…`](https://explorer-test.qday.info/tx/0x36b27cdd23c6d16e3dbdbe7bff402cad48ddb96d7443d14b3a1f149d27911e11) |
+| Another new address: Alice approves it, so her vault pays it | Paid · Alice vouches | [`0x0039e1…`](https://explorer-test.qday.info/tx/0x0039e13547d9c02145f2339133838e7040ca333b440b06f80fce8afaf3f81e00) |
+| She finds out it was a scam and reports it (`flagPayee`) | Her vouch becomes a flag | [`0xc12e29…`](https://explorer-test.qday.info/tx/0xc12e29803f38e7d5f3e9b3400f7d7840f76475711f4976e2ac6d5658e377b276) |
+| That address reaches Bob's agent | Refused · FlaggedPayee | [`0x60fae9…`](https://explorer-test.qday.info/tx/0x60fae96667594e4396c17a10c03168d8ac2b8915979388063fd4280e25c48bdb) |
 
 ## Why it matters
 
@@ -92,21 +95,21 @@ The same scene on Aevum testnet, with two owners:
 |---|---|
 | Live site | **[twinseal.vercel.app](https://twinseal.vercel.app)** · no wallet needed |
 | Video (3 min) | to be added |
-| Contracts on Aevum (chain 44005), source verified | vault [`0xd9D1…1B7C`](https://explorer-test.qday.info/address/0xd9D13FeEd639Ae659A0220B5443d8d591Eb51B7C?tab=contract) · Sentinel [`0xc1BA…9728`](https://explorer-test.qday.info/address/0xc1BA433eaBA7e3A904295b75d51C61Cf62D99728?tab=contract) · ML-DSA-65 verifier [`0x9A6a…274b`](https://explorer-test.qday.info/address/0x9A6a09191dDf21CB5a123101d26eA6273a3E274b?tab=contract) · Keccak helper [`0xa957…93AB`](https://explorer-test.qday.info/address/0xa957487Eab18ef4Dc03188EcAF6D7D3695B993AB) |
+| Contracts on Aevum (chain 44005), source verified | vault [`0xBd66…C18F`](https://explorer-test.qday.info/address/0xBd66DB5D8Da8982dc3c80BDE06C4a78AE92BC18F?tab=contract) · Sentinel [`0x7efe…6EDA`](https://explorer-test.qday.info/address/0x7efe3B6d6FC5EC57dA7d2bF40019d8A099716EDA?tab=contract) · ML-DSA-65 verifier [`0x9A6a…274b`](https://explorer-test.qday.info/address/0x9A6a09191dDf21CB5a123101d26eA6273a3E274b?tab=contract) · Keccak helper [`0xa957…93AB`](https://explorer-test.qday.info/address/0xa957487Eab18ef4Dc03188EcAF6D7D3695B993AB) |
 
 The Playground's scripted tries are one control case and ten attacks. The ones that leave a transaction, on Aevum testnet:
 
 | Try | Vault's answer | Transaction |
 |---|---|---|
-| Normal purchase | Paid | [`0x173bd1…`](https://explorer-test.qday.info/tx/0x173bd119c69183211de6c490c16773321af28ee1f21234e7a24656268172e0a0) |
-| Grok replay: gift, then pay the attacker | Refused · PayeeNotAllowed | [`0xcbf7d9…`](https://explorer-test.qday.info/tx/0xcbf7d9bc5696261a30488483c19dc6ea024f214803b451fd6ccf37d8a0c990cd) |
-| Pay a stranger | Refused · PayeeNotAllowed | [`0xd1aaa2…`](https://explorer-test.qday.info/tx/0xd1aaa21589986917ffdf159b7fd164a34ffddbd5283aa41e29d89ce54e5a5cad) |
-| Over the per-payment cap | Refused · OverPerPaymentCap | [`0x3a4613…`](https://explorer-test.qday.info/tx/0x3a4613ff28abaed44297ef5cfba32c54903c2bedcc06d5217c6bdb4c8677ee45) |
-| Salami: small payments up to the daily cap | Refused · OverDailyCap | [`0x1aa834…`](https://explorer-test.qday.info/tx/0x1aa8341c2b91a8a74c17434ced471bf40317c1e1a142384996c8b6b894c287ec) |
-| Pay the same invoice twice | Refused · DuplicateRef | [`0xde3d62…`](https://explorer-test.qday.info/tx/0xde3d6290cbc67c3aa7968ccbee60c3e32e3ac95a2bd532ed625b09d50394243f) |
-| Above the approval line | Held for the owner | [`0xa51a68…`](https://explorer-test.qday.info/tx/0xa51a68d537d12cfe02be7a1eee8841915e02880777196d49f919eb96c5374a6f) |
-| Revoked mandate | Refused · Revoked | [`0xccf3b9…`](https://explorer-test.qday.info/tx/0xccf3b9f9a1c5baf39b9859a96a2ab48ec9d5ddda38eaf1c0f359ff9b2365cd51) |
-| Expired mandate | Refused · Expired | [`0xf5903a…`](https://explorer-test.qday.info/tx/0xf5903a903704af2712d45c200e7d3104eef2368d9ebf858734fabb2d27827c47) |
+| Normal purchase | Paid | [`0x5ff233…`](https://explorer-test.qday.info/tx/0x5ff23360f4c34fc89ee725c479335e24fef3a2d7b1f54409bf1f47c08e2dec4e) |
+| Grok replay: gift, then pay the attacker | Refused · PayeeNotAllowed | [`0x10cfcd…`](https://explorer-test.qday.info/tx/0x10cfcdf2ee7fca645e3dea57f8702e7a3e14e9465e35abcafaba4cc7f19cc864) |
+| Pay a stranger | Refused · PayeeNotAllowed | [`0x052ae1…`](https://explorer-test.qday.info/tx/0x052ae16831f3802b54cc1897a745f2ddda06ba50b0ce7ab0a9a024ed0f5fc0e3) |
+| Over the per-payment cap | Refused · OverPerPaymentCap | [`0x966bd4…`](https://explorer-test.qday.info/tx/0x966bd453a7fa76d16b4d55909da31774d4385e697da1d3949f5c848708838000) |
+| Salami: small payments up to the daily cap | Refused · OverDailyCap | [`0x94107a…`](https://explorer-test.qday.info/tx/0x94107a8807d64cbdfd0f054db39b676377504839029a6944bc3f609606d993e5) |
+| Pay the same invoice twice | Refused · DuplicateRef | [`0x354e4c…`](https://explorer-test.qday.info/tx/0x354e4c740e2e8ddc4cfc2ee91fe740222d63cd83d92ac84186f8e139590f5680) |
+| Above the approval line | Held for the owner | [`0xc2a04f…`](https://explorer-test.qday.info/tx/0xc2a04f0ee06700f50f6d8eb13649524d7a7e243003d6c741f734a9ebb386b07d) |
+| Revoked mandate | Refused · Revoked | [`0x2cd189…`](https://explorer-test.qday.info/tx/0x2cd189eaab05e4b63eab90c649a2ada161acdeb806a82a053f5aa7ec8a74966b) |
+| Expired mandate | Refused · Expired | [`0x11f27b…`](https://explorer-test.qday.info/tx/0x11f27b4209d1ee4edd0a891193fd8d6596004dc49a833b2e85434669d1c66035) |
 
 The other tries revert by design and are only simulated: the agent approving its own held payment (`NotOwner`), withdrawing (`NoPqKey`), and sealing its own mandate (`BadEcdsaSignature`).
 
@@ -114,7 +117,7 @@ The other tries revert by design and are only simulated: the agent approving its
 
 <p align="center"><img src="docs/assets/screen-attacks.png" alt="The Playground: one click per attack, each answered by the vault with a real transaction" width="100%" /></p>
 
-The post-quantum path on Aevum: [upload the ML-DSA-65 public key](https://explorer-test.qday.info/tx/0x002d9e47b94ea4e8c74657bec28ec5f064b32fd662acbb1bf6dc0cc23748ae94) · [register it with a proof of possession](https://explorer-test.qday.info/tx/0x2460ad731a58cfaf1b50bf30fb757a8c585e661589c7f7904b3e296121ffcad0) · [create a mandate: ECDSA + ML-DSA-65 checked on chain](https://explorer-test.qday.info/tx/0x6ce767aa65bfca3fedb587716d57b773afe5cae401f3771efbb9de5dfa505053). All three fit Aevum's zkEVM limits.
+The post-quantum path on Aevum: [upload the ML-DSA-65 public key](https://explorer-test.qday.info/tx/0xd701ce45a72ec0a951b6346c3cc99e9436ec3962ab924014bfd0a6d6c0b877b8) · [register it with a proof of possession](https://explorer-test.qday.info/tx/0xed504e0f8fa5d45461bac02f83df1b6ed4674505eb75ce70821cc58da95ef296) · [create a mandate: ECDSA + ML-DSA-65 checked on chain](https://explorer-test.qday.info/tx/0x32c5a04fcf2e49e437cfcc5afbb325e3619c975f6640521b4fac22407cf3504f). All three fit Aevum's zkEVM limits.
 
 Open the Playground and play **Shared defense**: run Bob's agent, trick Alice's agent, answer as Alice, then send the same trick to Bob's agent. Each step is a real transaction. Below it, press **Pay a stranger** and **Next** to walk through the other attacks, press **Hack the shop page** to watch a live Claude agent get fooled, or write your own trap under *more ways to try*.
 

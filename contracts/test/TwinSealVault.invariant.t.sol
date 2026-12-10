@@ -216,7 +216,7 @@ contract VaultHandler is Test {
             if (!listed) {
                 TwinSealVault.MandateState memory s = vault.mandate(m);
                 if (s.openCap == 0 || p.amount > s.openCap) _flag("approved an unlisted payee outside open spending");
-                if (flags != 0 && flags >= vouches) _flag("approved a payment to a flagged payee");
+                if (flags != 0) _flag("approved a payment to a flagged payee");
                 if (sentinel.stanceOf(p.payee, owners[ownerOf[m]]) & 3 != 1) _flag("approving did not vouch for the payee");
                 paidOpen++;
             }
@@ -241,6 +241,22 @@ contract VaultHandler is Test {
             flagged++;
         } catch {
             if (!listed) _flag("rejectAndFlag reverted on an unlisted payee");
+        }
+    }
+
+    /// The owner flags a payee by hand. Only a payee the owner's vault has paid may be flagged.
+    function flagPayee(uint256 o, uint256 payeeSel) external {
+        o %= 2;
+        payeeSel %= 5;
+        address payee = payeeSel < 3 ? shops[payeeSel] : payeeSel == 3 ? newcomer : stranger;
+        bool paid = vault.hasPaid(owners[o], payee);
+        vm.prank(owners[o]);
+        try vault.flagPayee(payee) {
+            if (!paid) _flag("flagged a payee the owner never paid");
+            if (sentinel.stanceOf(payee, owners[o]) & 3 != 2) _flag("flagPayee did not flag the payee");
+            flagged++;
+        } catch {
+            if (paid) _flag("flagPayee reverted for a payee the owner paid");
         }
     }
 
@@ -316,7 +332,7 @@ contract VaultHandler is Test {
         pre.before = vault.pendingCount();
         {
             (uint32 vouches, uint32 flags) = sentinel.counts(payee);
-            pre.isFlagged = flags != 0 && flags >= vouches;
+            pre.isFlagged = flags != 0;
             pre.trusted = flags == 0 && vouches >= s.openTrust;
         }
 
@@ -421,6 +437,10 @@ contract VaultHandler is Test {
                 try vault.rejectAndFlag(id) {
                     _flag("a stranger flagged a held payment");
                 } catch {}
+                vm.prank(stranger);
+                try vault.flagPayee(shops[sel % 3]) {
+                    _flag("a stranger flagged a payee it never paid");
+                } catch {}
             } else {
                 try vault.cancel(id) {
                     _flag("a stranger cancelled a held payment");
@@ -475,7 +495,7 @@ contract TwinSealVaultInvariantTest is Test {
         h = new VaultHandler();
         vault = h.vault();
         token = h.token();
-        bytes4[] memory s = new bytes4[](18);
+        bytes4[] memory s = new bytes4[](19);
         s[0] = VaultHandler.createMandate.selector;
         s[1] = VaultHandler.deposit.selector;
         s[2] = VaultHandler.withdraw.selector;
@@ -495,6 +515,7 @@ contract TwinSealVaultInvariantTest is Test {
         s[15] = VaultHandler.createMandate.selector;
         s[16] = VaultHandler.rejectAndFlag.selector;
         s[17] = VaultHandler.pay.selector;
+        s[18] = VaultHandler.flagPayee.selector;
         targetSelector(FuzzSelector({addr: address(h), selectors: s}));
         targetContract(address(h));
     }

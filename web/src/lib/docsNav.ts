@@ -26,7 +26,7 @@ export const docGroups: DocGroup[] = [
     label: "Concepts",
     pages: [
       { href: "/docs/how-it-works", title: "How it works", blurb: "The agent asks, the vault decides: paid, held or refused.", keywords: "agentPay architecture flow vault" },
-      { href: "/docs/shared-defense", title: "Shared defense", blurb: "One owner's flag protects every owner's agent. Vouches let an agent pay a shop it was never given.", keywords: "sentinel vouch flag reputation open spending FlaggedPayee network rejectAndFlag" },
+      { href: "/docs/shared-defense", title: "Shared defense", blurb: "One owner's flag protects every owner's agent. Vouches let an agent pay a shop it was never given.", keywords: "sentinel vouch flag reputation open spending FlaggedPayee network rejectAndFlag flagPayee report sybil" },
       { href: "/docs/permissions", title: "Who can do what", blurb: "Adding power takes two keys; removing it takes one.", keywords: "security model revoke approve withdraw eip-712 replay" },
       { href: "/docs/refusals", title: "Refusal reasons", blurb: "Every reason the vault can give, and the calls that revert.", keywords: "PayeeNotAllowed OverDailyCap DuplicateRef Expired Revoked FlaggedPayee OverOpenCap previewRef check" },
       { href: "/docs/post-quantum", title: "Post-quantum signing", blurb: "Why ML-DSA-65, where the key lives, what it costs.", keywords: "ml-dsa dilithium nist quantum backup verifier gas" },

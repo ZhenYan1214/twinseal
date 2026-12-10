@@ -16,7 +16,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { z } from "zod";
 import { claudeCheckPayeeTool, claudePayTool, invoiceRef, previewPayment } from "@twinseal/sdk";
 
-const AEVUM_VAULT = "0xd9D13FeEd639Ae659A0220B5443d8d591Eb51B7C";
+const AEVUM_VAULT = "0xBd66DB5D8Da8982dc3c80BDE06C4a78AE92BC18F";
 const DECIMALS = 6;
 const SYMBOL = "tUSD8";
 

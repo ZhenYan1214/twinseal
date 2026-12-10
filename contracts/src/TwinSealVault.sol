@@ -48,10 +48,12 @@ interface IMLDSA65Verifier {
 ///         - A list alone means the agent can never pay anyone new. With `openCap` the owner lets the agent
 ///           pay an unlisted payee a small amount, and the vault asks the Sentinel what other owners decided
 ///           about that payee. Enough owners vouch for it (`openTrust`) and none flags it: paid, within
-///           `openCap` per payment and `openDailyCap` per day. Flagged by at least as many owners as vouch:
-///           refused. Anything else, a brand-new address included: held for the owner.
+///           `openCap` per payment and `openDailyCap` per day. Flagged by any owner: refused, without asking.
+///           Anything else, a brand-new address included: held for the owner.
 ///         - The owner's answer is written to the Sentinel: approving vouches for the payee, `rejectAndFlag`
-///           flags it. So does every list an owner signs. One owner's decision reaches every other agent.
+///           flags it. So does every list an owner signs. An owner whose vault already paid a payee can also
+///           flag it afterwards (`flagPayee`), when a payment turns out to have been a scam or a shop is taken
+///           over. One owner's decision reaches every other agent.
 ///         - The Sentinel can only make a payment stricter. The owner's own list always wins, and nothing
 ///           in the Sentinel lifts a cap.
 ///
@@ -130,7 +132,7 @@ contract TwinSealVault is EIP712 {
         ZeroAmount,
         DuplicateRef,
         TooManyHeld,
-        FlaggedPayee, // not on the list, and at least as many owners flag this payee as vouch for it
+        FlaggedPayee, // not on the list, and at least one owner flagged this payee
         OverOpenCap, // not on the list, and more than the mandate allows per payment to such a payee
         OverOpenDailyCap // not on the list, and over today's budget for such payees
     }
@@ -166,6 +168,8 @@ contract TwinSealVault is EIP712 {
     /// @notice Per owner, payee and ref: 0 = unused, 1 = held for approval, 2 = paid. Shared by all of
     ///         the owner's mandates, so a new mandate can't pay an old bill again. A zero ref is never tracked.
     mapping(address owner => mapping(address payee => mapping(bytes32 ref => uint8))) public refState;
+    /// @notice Whether any of the owner's mandates ever paid this payee. Only then may the owner flag it by hand.
+    mapping(address owner => mapping(address payee => bool)) public hasPaid;
 
     // ------------------------------------------------------------------ events
 
@@ -202,6 +206,7 @@ contract TwinSealVault is EIP712 {
     error StillValid();
     error SignatureExpired();
     error PayeeListed();
+    error NeverPaid();
 
     constructor(IERC20 token_, IMLDSA65Verifier pqVerifier_) EIP712("TwinSealVault", "2") {
         if (address(token_) == address(0) || address(pqVerifier_) == address(0)) revert ZeroAddress();
@@ -361,6 +366,16 @@ contract TwinSealVault is EIP712 {
         if (p.status == 1 && isPayee[p.mandateId][p.payee]) revert PayeeListed();
         address payee = p.payee;
         _reject(requestId);
+        sentinel.flag(payee, msg.sender);
+    }
+
+    /// @notice Flag a payee this owner's vault has already paid: the payment was a scam, or the shop was taken
+    ///         over since. Every other owner's agent stops paying it unasked; owners who list it themselves are
+    ///         not affected. It only removes power, so the wallet alone is enough, like `revoke`. Only an owner
+    ///         who really paid the payee can do this, the way only a buyer can leave a verified review.
+    ///         The owner's own mandates that list the payee still pay it: revoke them to stop that too.
+    function flagPayee(address payee) external {
+        if (!hasPaid[msg.sender][payee]) revert NeverPaid();
         sentinel.flag(payee, msg.sender);
     }
 
@@ -560,10 +575,11 @@ contract TwinSealVault is EIP712 {
         if (!listed) {
             if (s.openCap == 0 || payee == address(0) || payee == address(this)) return (Reason.PayeeNotAllowed, false);
             (uint32 vouches, uint32 flags) = sentinel.counts(payee);
-            if (flags != 0 && flags >= vouches) return (Reason.FlaggedPayee, false);
+            // one flag is enough: vouches can't outvote it, so fake owners can't vouch a flagged scam back in
+            if (flags != 0) return (Reason.FlaggedPayee, false);
             if (amount > s.openCap) return (Reason.OverOpenCap, false);
             // nobody flags it and enough owners vouch: no need to ask. Anything less waits for the owner.
-            hold = !approving && (flags != 0 || vouches < s.openTrust);
+            hold = !approving && vouches < s.openTrust;
         }
         if (ref != bytes32(0) && refState[s.owner][payee][ref] != 0) return (Reason.DuplicateRef, false);
         if (amount > s.perPaymentCap) return (Reason.OverPerPaymentCap, false);
@@ -589,6 +605,7 @@ contract TwinSealVault is EIP712 {
         s.spentToday += amount;
         s.spentTotal += amount;
         if (ref != bytes32(0)) refState[s.owner][payee][ref] = 2;
+        hasPaid[s.owner][payee] = true;
         _accounts[s.owner].balance -= amount;
         token.safeTransfer(payee, amount);
         emit Paid(mandateId, payee, amount, ref);

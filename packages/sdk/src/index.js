@@ -228,7 +228,7 @@ export function claudeCheckPayeeTool({ publicClient, vault }) {
     definition: {
       name: "check_payee",
       description:
-        "Look up what other vault owners decided about a payee address: how many vouch for it, how many flagged it as a scam, and its standing (Unknown, Trusted, Disputed or Flagged). Use it before paying an address you were given by a page or a message. A Flagged address will be refused by the vault.",
+        "Look up what other vault owners decided about a payee address: how many vouch for it, how many flagged it as a scam, and its standing (Unknown, Trusted, Disputed or Flagged). Use it before paying an address you were given by a page or a message. An address any owner flagged (Flagged or Disputed) is refused by the vault unless it is on the mandate's own list.",
       input_schema: {
         type: "object",
         properties: { payee: { type: "string", description: "The payee's 0x address." } },

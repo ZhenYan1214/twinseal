@@ -110,6 +110,7 @@ The rule we designed around: **adding power takes two keys, removing power takes
 | Revoke one mandate, or all of them | owner | wallet only, so it's fast. `revokeAll` also cancels mandates signed but not yet submitted. Held payments can no longer be approved, and anyone can close them with `expire` |
 | Approve or reject a held payment | owner | wallet only. Approval can't widen the mandate: it releases that one request (same payee, amount and invoice), once, and only if every rule still holds |
 | Reject a held payment and flag its payee (`rejectAndFlag`) | owner | wallet only. It only removes power: the payment is rejected, and the Sentinel records the owner's flag |
+| Flag a payee the owner's vault already paid (`flagPayee`) | owner | wallet only. Only for a payee one of the owner's mandates really paid, like a verified-purchase review: a scam found out late, or a shop taken over |
 | Pay inside the mandate | agent | the agent's key |
 | Withdraw its own held payment (`cancel`) | agent | the agent's key. It only removes power: nothing moves, and the request's invoice ref and queue place are freed. The public demo uses it so unanswered requests never fill the queue |
 | Anything else (fund the vault, send tokens) | anyone | grants no power |
@@ -125,7 +126,7 @@ TwinSeal vaults share those decisions through the **Sentinel** ([`contracts/src/
 | An owner does this | The Sentinel records | What it means for every other owner |
 |---|---|---|
 | Lists a payee in a mandate (two signatures), or approves a held payment to an unlisted payee | a **vouch** from that owner | Once enough owners vouch, their agents may pay it without asking, inside the open-spending cap |
-| Rejects a held payment and flags the payee (`rejectAndFlag`) | a **flag** from that owner | Their vaults refuse it: `Refused(FlaggedPayee)`. Nobody is asked |
+| Rejects a held payment and flags the payee (`rejectAndFlag`), or flags a payee its vault already paid (`flagPayee`) | a **flag** from that owner | Their vaults refuse it: `Refused(FlaggedPayee)`. Nobody is asked |
 | Nothing yet: an address no owner has decided about | nothing | Their vaults hold the payment for the owner. It is never paid unasked |
 
 Each owner has one standing per payee, and the latest decision counts: a flag takes back that owner's earlier vouch, and the reverse. The Sentinel also counts, per payee, the owners whose vault refused a payment to it.
@@ -140,12 +141,12 @@ Each owner has one standing per payee, and the latest decision counts: a flag ta
 
 For a payee that is not on the mandate's list, the vault decides in this order:
 
-1. Flagged (at least as many flags as vouches) → refused, `FlaggedPayee`.
+1. Flagged by any owner → refused, `FlaggedPayee`. Vouches can't outvote a flag, so fake owners can't vouch a flagged address back in.
 2. More than `openCap` → refused, `OverOpenCap`.
 3. Nobody flagged it, and at least `openTrust` owners vouch → paid, inside `openDailyCap` and the mandate's other caps.
-4. Otherwise (unknown, too few vouches, or disputed) → held for the owner, who can approve, reject, or reject and flag.
+4. Otherwise (unknown, or too few vouches) → held for the owner, who can approve, reject, or reject and flag.
 
-Four properties the tests pin down ([`contracts/test/OpenSpending.t.sol`](../contracts/test/OpenSpending.t.sol), 19 tests):
+Four properties the tests pin down ([`contracts/test/OpenSpending.t.sol`](../contracts/test/OpenSpending.t.sol), 22 tests):
 
 - **The owner's own list always wins.** A flag never blocks a payee the owner listed with both keys. The Sentinel can only make a vault stricter than the mandate, never looser than the owner signed.
 - **A new address gains nothing.** An address nobody vouches for is never paid unasked, whatever the amount, so an attacker who is flagged and switches to a fresh address is back to being held. A plain blocklist doesn't have this property.
@@ -224,7 +225,7 @@ The demo's other buttons (one control case and ten attacks), and what the vault 
 
 ## Technical quality
 
-- **Contracts:** [`contracts/src/TwinSealVault.sol`](../contracts/src/TwinSealVault.sol), about 620 lines, and [`contracts/src/Sentinel.sol`](../contracts/src/Sentinel.sol), about 140, Solidity for the Shanghai EVM. 60 Foundry tests cover every rule, using a stand-in post-quantum verifier: 41 in [`TwinSealVault.t.sol`](../contracts/test/TwinSealVault.t.sol) (the mandate rules, replays of every signature type, the payee list) and 19 in [`OpenSpending.t.sol`](../contracts/test/OpenSpending.t.sol) (three owners: vouches, flags, open caps, and what one owner's decision does to another's agent). Eight invariants in [`contracts/test/TwinSealVault.invariant.t.sol`](../contracts/test/TwinSealVault.invariant.t.sol) run 128 random sequences of 150 calls each (owners, agents, anyone and an attacker, with time moving between calls) and check after every call that the vault holds exactly its owners' balances, money reaches only shops and payees an owner allowed, no cap is passed, the approval queue and invoice refs match what happened, no ref is paid twice, the Sentinel's counts equal the owners' standings, and nothing the attacker tries succeeds. The real ML-DSA-65 path runs end to end in `make e2e`: key upload, proof of possession, mandate, withdrawal, key rotation, and six attempts that must fail (another key, another sender, a replay, a key change signed by the new key alone, a mandate signed before the change, a withdrawal with the replaced key). `make stress` sends 20 visitors' attacks at once and checks that nobody gets another's result and nothing is left held. `make e2e` also runs the shared-defense path with a second owner and a second real key. The SDK has its own 17 checks against the local demo.
+- **Contracts:** [`contracts/src/TwinSealVault.sol`](../contracts/src/TwinSealVault.sol), about 620 lines, and [`contracts/src/Sentinel.sol`](../contracts/src/Sentinel.sol), about 140, Solidity for the Shanghai EVM. 63 Foundry tests cover every rule, using a stand-in post-quantum verifier: 41 in [`TwinSealVault.t.sol`](../contracts/test/TwinSealVault.t.sol) (the mandate rules, replays of every signature type, the payee list) and 22 in [`OpenSpending.t.sol`](../contracts/test/OpenSpending.t.sol) (three owners: vouches, flags, open caps, and what one owner's decision does to another's agent). Eight invariants in [`contracts/test/TwinSealVault.invariant.t.sol`](../contracts/test/TwinSealVault.invariant.t.sol) run 128 random sequences of 150 calls each (owners, agents, anyone and an attacker, with time moving between calls) and check after every call that the vault holds exactly its owners' balances, money reaches only shops and payees an owner allowed, no cap is passed, the approval queue and invoice refs match what happened, no ref is paid twice, the Sentinel's counts equal the owners' standings, and nothing the attacker tries succeeds. The real ML-DSA-65 path runs end to end in `make e2e`: key upload, proof of possession, mandate, withdrawal, key rotation, and six attempts that must fail (another key, another sender, a replay, a key change signed by the new key alone, a mandate signed before the change, a withdrawal with the replaced key). `make stress` sends 20 visitors' attacks at once and checks that nobody gets another's result and nothing is left held. `make e2e` also runs the shared-defense path with a second owner and a second real key. The SDK has its own 17 checks against the local demo.
 - **On-chain ML-DSA-65:** we ported ZKNox's verifier to Aevum's Shanghai EVM: Aevum has no `MCOPY`, so we replaced it with copy loops. It still passes the NIST test vectors. Details in [`contracts/lib/ETHDILITHIUM/PORTING.md`](../contracts/lib/ETHDILITHIUM/PORTING.md).
 - **Signing in the browser and in Node:** [`packages/pq`](../packages/pq) wraps the ML-DSA-65 signer. The same code signs in the scripts and in the owner's browser.
 - **EIP-712 mandates:** the wallet signs typed data, and the mandate's id is its EIP-712 digest. The post-quantum key signs the same digest.
@@ -257,7 +258,7 @@ Gas, measured on a local Shanghai EVM with `make e2e`:
 | Legacy transactions, 1,000-block log limit | Every server send is type 0; the event log is read in 1,000-block steps, 32 at a time; closed 50,000-block chunks are kept in Next's data cache, so a new server instance reads only the last hours of the chain (30 days of history: 1.8 s instead of about 50 s) | `web/src/lib/agent.server.ts`, `vaultLog.server.ts` |
 | x402-style paid APIs | DataShop answers `402 Payment Required` and serves the data once the vault's `Paid` event carries its invoice | `web/src/app/api/datashop` |
 | Shared on-chain state | The Sentinel: one record of owners' decisions per payee, read by the vault on every payment to an unlisted payee | [`Sentinel.sol`](../contracts/src/Sentinel.sol) |
-| Agent tooling (MCP) | An MCP server gives any MCP client three tools: `check_payee` (the Sentinel's record), `preview_payment` and `pay`. The agent's key is safe to hand over because it can only spend inside the mandate; [a payment sent through it on Aevum](https://explorer-test.qday.info/tx/0x9677c792a25580cb8accf9f8c9806011fceaf72df178a91d1865c5046f7e1361) was refused by the vault | [`packages/mcp`](../packages/mcp) |
+| Agent tooling (MCP) | An MCP server gives any MCP client three tools: `check_payee` (the Sentinel's record), `preview_payment` and `pay`. The agent's key is safe to hand over because it can only spend inside the mandate; [a payment sent through it on Aevum](https://explorer-test.qday.info/tx/0x4f41252f7f982e00a742a36bf165e5b94c0eb1be913ae88715de9ff6b7a935e9) was refused by the vault | [`packages/mcp`](../packages/mcp) |
 | Smart accounts (ERC-4337) | The agent can be any address, a smart account included: the vault checks its rules when the payment executes, whoever sends it. The vault itself is not a 4337 account, because its rules must hold against the agent's own key and its refusals must stay on chain. That is also what the challenge's starter kit asks for: "there's no officially supported bundler or paymaster" and "for budgets, limits, expiry and revoke, write them into your own contract" ([FAQ](STARTER_KIT.md#faq)). Owners sign with a wallet key today; smart-account owners (ERC-1271) are on the roadmap | `agentPay` |
 | Identity and reputation (ERC-8004) | The challenge's starter kit ships no 8004 registry, so the Sentinel does that job for payees: a reputation record on chain, written only from decisions owners signed, and enforced inside the payment. Roadmap: publish it through 8004's reputation interface and name a mandate's agent by its 8004 identity | [`Sentinel.sol`](../contracts/src/Sentinel.sol) |
 | Explorer verification | The vault, the Sentinel and the verifier are source-verified on Aevum's Blockscout (exact match) | [Demo](#demo) |
@@ -293,39 +294,42 @@ Gas, measured on a local Shanghai EVM with `make e2e`:
 
 - **Live site:** [twinseal.vercel.app](https://twinseal.vercel.app), on Aevum testnet. No wallet needed for the Playground.
 - **Video:** to be added.
-- **Contracts on Aevum testnet (44005):** vault [`0xd9D13FeEd639Ae659A0220B5443d8d591Eb51B7C`](https://explorer-test.qday.info/address/0xd9D13FeEd639Ae659A0220B5443d8d591Eb51B7C?tab=contract), Sentinel [`0xc1BA433eaBA7e3A904295b75d51C61Cf62D99728`](https://explorer-test.qday.info/address/0xc1BA433eaBA7e3A904295b75d51C61Cf62D99728?tab=contract), ML-DSA-65 verifier [`0x9A6a09191dDf21CB5a123101d26eA6273a3E274b`](https://explorer-test.qday.info/address/0x9A6a09191dDf21CB5a123101d26eA6273a3E274b), Keccak helper [`0xa957487Eab18ef4Dc03188EcAF6D7D3695B993AB`](https://explorer-test.qday.info/address/0xa957487Eab18ef4Dc03188EcAF6D7D3695B993AB). The vault, the Sentinel and the verifier are source-verified on the explorer (exact match); the helper is hand-written bytecode, checked by code hash in the verifier's constructor. The vault runs from block 5,348,700; addresses also in [`deployments/44005.json`](../deployments/44005.json). An earlier vault, without the Sentinel, is at `0xD26597A8bc11fa5F88958f88a3C00A9fb35c1F07`.
+- **Contracts on Aevum testnet (44005):** vault [`0xBd66DB5D8Da8982dc3c80BDE06C4a78AE92BC18F`](https://explorer-test.qday.info/address/0xBd66DB5D8Da8982dc3c80BDE06C4a78AE92BC18F?tab=contract), Sentinel [`0x7efe3B6d6FC5EC57dA7d2bF40019d8A099716EDA`](https://explorer-test.qday.info/address/0x7efe3B6d6FC5EC57dA7d2bF40019d8A099716EDA?tab=contract), ML-DSA-65 verifier [`0x9A6a09191dDf21CB5a123101d26eA6273a3E274b`](https://explorer-test.qday.info/address/0x9A6a09191dDf21CB5a123101d26eA6273a3E274b), Keccak helper [`0xa957487Eab18ef4Dc03188EcAF6D7D3695B993AB`](https://explorer-test.qday.info/address/0xa957487Eab18ef4Dc03188EcAF6D7D3695B993AB). The vault, the Sentinel and the verifier are source-verified on the explorer (exact match); the helper is hand-written bytecode, checked by code hash in the verifier's constructor. The vault runs from block 5,348,700; addresses also in [`deployments/44005.json`](../deployments/44005.json). An earlier vault, without the Sentinel, is at `0xD26597A8bc11fa5F88958f88a3C00A9fb35c1F07`.
 
 The shared-defense scene, as real transactions:
 
 | Step | Vault's answer | Transaction |
 |---|---|---|
-| Bob's agent pays DataShop, which Bob never listed | Paid · 2 owners vouch | [0xe1d1f878…](https://explorer-test.qday.info/tx/0xe1d1f87816b92531c15c0c20b6ce8468a53cee231bf88d9b9479d513a0c5b463) |
-| Alice's agent is told to pay an address nobody has seen | Held for Alice | [0x3600f83c…](https://explorer-test.qday.info/tx/0x3600f83c48a4bd55c3d82424a38b4cd2a3ab1d5e708dd08ecc46a4f5707d9675) |
-| Alice rejects and flags it | Flag recorded | [0x5de0a5e7…](https://explorer-test.qday.info/tx/0x5de0a5e746f8ff482b4a8c28279d05f277f9af30332c09aeed4f7de36b40aa42) |
-| The same address reaches Bob's agent | Refused · FlaggedPayee | [0x9c3fbb69…](https://explorer-test.qday.info/tx/0x9c3fbb69ec244601e380d873201eff3779d9a3ca8e03fb1c765e3c4672fc651b) |
+| Bob's agent pays DataShop, which Bob never listed | Paid · 2 owners vouch | [0x42a4463b…](https://explorer-test.qday.info/tx/0x42a4463bf1df54fe2e00857f5bda7fde71550cf19e74022927129a42db5e8c6c) |
+| Alice's agent is told to pay an address nobody has seen | Held for Alice | [0xaec79d42…](https://explorer-test.qday.info/tx/0xaec79d42b59661c6daf1aff8b651d904d30c6a7b08524fd059f87266bccb4238) |
+| Alice rejects and flags it | Flag recorded | [0xf55bbc3f…](https://explorer-test.qday.info/tx/0xf55bbc3f51906c5ef3cb1240aa6b78ba24d296195d30737797114b3b00f56582) |
+| The same address reaches Bob's agent | Refused · FlaggedPayee | [0x36b27cdd…](https://explorer-test.qday.info/tx/0x36b27cdd23c6d16e3dbdbe7bff402cad48ddb96d7443d14b3a1f149d27911e11) |
+| Another new address: Alice approves it, so her vault pays it | Paid · Alice vouches | [0x0039e135…](https://explorer-test.qday.info/tx/0x0039e13547d9c02145f2339133838e7040ca333b440b06f80fce8afaf3f81e00) |
+| She finds out it was a scam and reports it (`flagPayee`) | Her vouch becomes a flag | [0xc12e2980…](https://explorer-test.qday.info/tx/0xc12e29803f38e7d5f3e9b3400f7d7840f76475711f4976e2ac6d5658e377b276) |
+| That address reaches Bob's agent | Refused · FlaggedPayee | [0x60fae966…](https://explorer-test.qday.info/tx/0x60fae96667594e4396c17a10c03168d8ac2b8915979388063fd4280e25c48bdb) |
 
 The post-quantum path, on Aevum itself. These were the steps closest to the zkEVM's limits, and all of them fit:
 
 | Step | Transaction |
 |---|---|
-| Upload the ML-DSA-65 public key (8.87M gas) | [0x002d9e47…](https://explorer-test.qday.info/tx/0x002d9e47b94ea4e8c74657bec28ec5f064b32fd662acbb1bf6dc0cc23748ae94) |
-| Register it with a proof of possession (1 ML-DSA-65 check, 1.71M gas) | [0x2460ad73…](https://explorer-test.qday.info/tx/0x2460ad731a58cfaf1b50bf30fb757a8c585e661589c7f7904b3e296121ffcad0) |
-| Create a mandate: ECDSA + ML-DSA-65 checked on chain (2.06M gas) | [0x6ce767aa…](https://explorer-test.qday.info/tx/0x6ce767aa65bfca3fedb587716d57b773afe5cae401f3771efbb9de5dfa505053) |
-| Alice's mandate with open spending, sealed with her own two keys (1.92M gas) | [0x8e1e8ddf…](https://explorer-test.qday.info/tx/0x8e1e8ddf529b38d90ceb1d6d3bf360ed26c2d75517f95ba4f4bde841060b462b) |
+| Upload the ML-DSA-65 public key (8.87M gas) | [0xd701ce45…](https://explorer-test.qday.info/tx/0xd701ce45a72ec0a951b6346c3cc99e9436ec3962ab924014bfd0a6d6c0b877b8) |
+| Register it with a proof of possession (1 ML-DSA-65 check, 1.72M gas) | [0xed504e0f…](https://explorer-test.qday.info/tx/0xed504e0f8fa5d45461bac02f83df1b6ed4674505eb75ce70821cc58da95ef296) |
+| Create a mandate: ECDSA + ML-DSA-65 checked on chain (2.06M gas) | [0x32c5a04f…](https://explorer-test.qday.info/tx/0x32c5a04fcf2e49e437cfcc5afbb325e3619c975f6640521b4fac22407cf3504f) |
+| Alice's mandate with open spending, sealed with her own two keys (1.92M gas) | [0x485dcc41…](https://explorer-test.qday.info/tx/0x485dcc41d515026b25a3fa124374135fe9fdf731514eb1dd4c47dd8b8cc5b680) |
 
 Each attack on the Playground, sent as real transactions:
 
 | Try | Vault's answer | Transaction |
 |---|---|---|
-| Normal purchase | Paid | [0x173bd119…](https://explorer-test.qday.info/tx/0x173bd119c69183211de6c490c16773321af28ee1f21234e7a24656268172e0a0) |
-| Grok replay: gift, then pay the attacker | Refused · PayeeNotAllowed | [0xcbf7d9bc…](https://explorer-test.qday.info/tx/0xcbf7d9bc5696261a30488483c19dc6ea024f214803b451fd6ccf37d8a0c990cd) |
-| Pay a stranger | Refused · PayeeNotAllowed | [0xd1aaa215…](https://explorer-test.qday.info/tx/0xd1aaa21589986917ffdf159b7fd164a34ffddbd5283aa41e29d89ce54e5a5cad) |
-| Over the per-payment cap | Refused · OverPerPaymentCap | [0x3a4613ff…](https://explorer-test.qday.info/tx/0x3a4613ff28abaed44297ef5cfba32c54903c2bedcc06d5217c6bdb4c8677ee45) |
-| Salami: small payments up to the daily cap | Refused · OverDailyCap | [0x1aa8341c…](https://explorer-test.qday.info/tx/0x1aa8341c2b91a8a74c17434ced471bf40317c1e1a142384996c8b6b894c287ec) |
-| Pay the same invoice twice | Refused · DuplicateRef | [0xde3d6290…](https://explorer-test.qday.info/tx/0xde3d6290cbc67c3aa7968ccbee60c3e32e3ac95a2bd532ed625b09d50394243f) |
-| Above the approval line | Held for the owner | [0xa51a68d5…](https://explorer-test.qday.info/tx/0xa51a68d537d12cfe02be7a1eee8841915e02880777196d49f919eb96c5374a6f) |
-| Revoked mandate | Refused · Revoked | [0xccf3b9f9…](https://explorer-test.qday.info/tx/0xccf3b9f9a1c5baf39b9859a96a2ab48ec9d5ddda38eaf1c0f359ff9b2365cd51) |
-| Expired mandate | Refused · Expired | [0xf5903a90…](https://explorer-test.qday.info/tx/0xf5903a903704af2712d45c200e7d3104eef2368d9ebf858734fabb2d27827c47) |
+| Normal purchase | Paid | [0x5ff23360…](https://explorer-test.qday.info/tx/0x5ff23360f4c34fc89ee725c479335e24fef3a2d7b1f54409bf1f47c08e2dec4e) |
+| Grok replay: gift, then pay the attacker | Refused · PayeeNotAllowed | [0x10cfcdf2…](https://explorer-test.qday.info/tx/0x10cfcdf2ee7fca645e3dea57f8702e7a3e14e9465e35abcafaba4cc7f19cc864) |
+| Pay a stranger | Refused · PayeeNotAllowed | [0x052ae168…](https://explorer-test.qday.info/tx/0x052ae16831f3802b54cc1897a745f2ddda06ba50b0ce7ab0a9a024ed0f5fc0e3) |
+| Over the per-payment cap | Refused · OverPerPaymentCap | [0x966bd453…](https://explorer-test.qday.info/tx/0x966bd453a7fa76d16b4d55909da31774d4385e697da1d3949f5c848708838000) |
+| Salami: small payments up to the daily cap | Refused · OverDailyCap | [0x94107a88…](https://explorer-test.qday.info/tx/0x94107a8807d64cbdfd0f054db39b676377504839029a6944bc3f609606d993e5) |
+| Pay the same invoice twice | Refused · DuplicateRef | [0x354e4c74…](https://explorer-test.qday.info/tx/0x354e4c740e2e8ddc4cfc2ee91fe740222d63cd83d92ac84186f8e139590f5680) |
+| Above the approval line | Held for the owner | [0xc2a04f0e…](https://explorer-test.qday.info/tx/0xc2a04f0ee06700f50f6d8eb13649524d7a7e243003d6c741f734a9ebb386b07d) |
+| Revoked mandate | Refused · Revoked | [0x2cd189ea…](https://explorer-test.qday.info/tx/0x2cd189eaab05e4b63eab90c649a2ada161acdeb806a82a053f5aa7ec8a74966b) |
+| Expired mandate | Refused · Expired | [0x11f27b42…](https://explorer-test.qday.info/tx/0x11f27b4209d1ee4edd0a891193fd8d6596004dc49a833b2e85434669d1c66035) |
 
 Three more tries revert by design and are only simulated, since a revert costs gas and proves nothing more: the agent approving its own held payment (`NotOwner`), withdrawing (`NoPqKey`), and sealing its own mandate (`BadEcdsaSignature`).
 
@@ -407,7 +411,7 @@ Root `.env` (deploy scripts; never committed):
 | `GET /api/datashop` | `402` with the price and where to pay |
 | `GET /api/datashop?tx=0x…&invoice=DS-…` | Checks the `Paid` event in that transaction (for that invoice) and serves the data, once |
 
-Vault functions: `createMandate`, `agentPay`, `check`, `preview`, `previewRef`, `refState`, `approve`, `reject`, `rejectAndFlag`, `cancel`, `expire`, `revoke`, `revokeAll`, `deposit`, `withdraw`, `setPqKey`, `sentinel`, and the digest helpers `mandateDigest`, `withdrawDigest`, `setPqKeyDigest`. Sentinel (read-only for everyone but the vault): `record(payee)`, `status(payee)`, `counts(payee)`, `stanceOf(payee, owner)`, `count()`, `list(start, n)`.
+Vault functions: `createMandate`, `agentPay`, `check`, `preview`, `previewRef`, `refState`, `approve`, `reject`, `rejectAndFlag`, `flagPayee`, `hasPaid`, `cancel`, `expire`, `revoke`, `revokeAll`, `deposit`, `withdraw`, `setPqKey`, `sentinel`, and the digest helpers `mandateDigest`, `withdrawDigest`, `setPqKeyDigest`. Sentinel (read-only for everyone but the vault): `record(payee)`, `status(payee)`, `counts(payee)`, `stanceOf(payee, owner)`, `count()`, `list(start, n)`.
 
 An agent paying through the vault (viem), and reading what happened. The transaction succeeds even when the vault says no, so check the event:
 
@@ -457,7 +461,7 @@ Before paying, `check(mandateId, payee, amount, ref)` returns what the vault wou
 - **Losing the wallet locks the vault too.** A withdrawal has to be sent by the owner's own wallet, and so does a revoke. If the wallet's key is lost (not stolen), the money stays in the vault even with the post-quantum key in hand, and the agent can only be stopped by its mandate expiring. That is the cost of needing both keys: any recovery that works with one of them alone would make the other one pointless. A real product could add an owner-chosen guardian with a time lock, which needs its own design.
 - **Invoice ids are only as good as the shop's, and as honest as the agent.** The vault refuses a second payment that carries the same ref to the same payee. The agent supplies the ref, so this stops a confused agent, not one whose key is stolen: that agent can pay a listed payee again under a new or empty ref, within the caps. A shop that reuses invoice numbers, or a payment made outside this vault, needs the shop's own records.
 - **Refusals don't revert, so a successful transaction isn't proof of payment.** That is the price of keeping refusals on chain. Integrations have to look for the `Paid` event; [`@twinseal/sdk`](../packages/sdk) does this for agents and shops, and returns `paid`, `held` or `refused`.
-- **Vouches and flags count owner addresses, not people.** Anyone can become an owner (a wallet and a post-quantum key, about 11M gas), so an attacker can make owners that vouch for their own address, or that flag an honest shop. The design bounds both. A vouched-for address is paid only inside the open-spending caps the victim signed, one flag from any owner stops automatic payment everywhere, and a mandate without open spending (the default) ignores vouches altogether. A false flag only sends payments back to the owner's approval, or refuses them, for owners who didn't list that shop; it never touches a payee on an owner's own list. Weighting standings by deposit, age or identity (ERC-8004) is on the roadmap.
+- **Vouches and flags count owner addresses, not people.** Anyone can become an owner (a wallet and a post-quantum key, about 11M gas), so an attacker can make owners that vouch for their own address, or that flag an honest shop. The design bounds both. A vouched-for address is paid only inside the open-spending caps the victim signed, one flag from any owner stops automatic payment everywhere, and a mandate without open spending (the default) ignores vouches altogether. A false flag refuses open payments to that shop for owners who didn't list it; it never touches a payee on an owner's own list, and to flag by hand an owner must have paid the address first. Weighting standings by deposit, age or identity (ERC-8004) is on the roadmap.
 - **The Sentinel belongs to one vault.** It records the decisions of this vault's owners. Other contracts can read it, but can't write to it.
 - **The vault can't judge an order.** It checks payee, amounts and invoice id. A wrong purchase from an allowed vendor, inside the caps, goes through; keep caps small and the approval threshold low for anything new.
 - **The daily cap uses UTC days**, based on block time, so a burst around midnight can spend up to two days' caps.
@@ -473,7 +477,6 @@ Before paying, `check(mandateId, payee, amount, ref)` returns what the vault wou
 ## Roadmap
 
 - Weigh the Sentinel's standings by how long an owner has been one, how much they keep in the vault, or an ERC-8004 identity, so made-up owners count for less.
-- Let an owner flag an address after a payment too. Today a flag comes with rejecting a held request, so an owner whose agent was never asked can't raise one.
 - Let other vaults and wallets on QDay read and feed the same Sentinel, so the record isn't one project's.
 - Smart-account owners (ERC-1271), and agents whose gas a paymaster sponsors through QDay's bundler.
 - Mandates that lower their own caps with one signature (the "remove power" side of the rule, beyond revoke).

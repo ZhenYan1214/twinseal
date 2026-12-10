@@ -47,4 +47,4 @@ pnpm --filter @twinseal/mcp test
 
 Starts the server over stdio, as a client would, and runs 9 checks against Aevum testnet: which tools are offered with and without a mandate, a trusted shop, an unknown address, a bad address, and three previews (paid, refused as a stranger, refused over the cap). It sends nothing and needs no key.
 
-`node test/pay.mjs` sends one payment through the `pay` tool to an address on nobody's list, with a test agent key. The vault refuses it in a transaction that succeeds: [`0x9677c7…`](https://explorer-test.qday.info/tx/0x9677c792a25580cb8accf9f8c9806011fceaf72df178a91d1865c5046f7e1361).
+`node test/pay.mjs` sends one payment through the `pay` tool to an address on nobody's list, with a test agent key. The vault refuses it in a transaction that succeeds: [`0x4f4125…`](https://explorer-test.qday.info/tx/0x4f41252f7f982e00a742a36bf165e5b94c0eb1be913ae88715de9ff6b7a935e9).

@@ -396,6 +396,43 @@ export const twinSealVaultAbi = [
   },
   {
     "type": "function",
+    "name": "flagPayee",
+    "inputs": [
+      {
+        "name": "payee",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "hasPaid",
+    "inputs": [
+      {
+        "name": "owner",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "payee",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "isPayee",
     "inputs": [
       {
@@ -1379,6 +1416,11 @@ export const twinSealVaultAbi = [
   {
     "type": "error",
     "name": "MandateExists",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "NeverPaid",
     "inputs": []
   },
   {
