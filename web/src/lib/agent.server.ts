@@ -83,10 +83,13 @@ export interface Outcome {
   payee?: Address;
 }
 
+/** How often a receipt is looked for. viem's default is 4 s; Aevum makes a block about every 1.5 s. */
+const POLL_MS = 1_000;
+
 export function clients(net: Network, account: PrivateKeyAccount) {
   const transport = http();
   return {
-    pub: createPublicClient({ chain: net.chain, transport }),
+    pub: createPublicClient({ chain: net.chain, transport, pollingInterval: POLL_MS }),
     wallet: createWalletClient({ account, chain: net.chain, transport }),
   };
 }
@@ -192,7 +195,7 @@ export async function cancelHeld(net: Network, vault: Address, account: PrivateK
  * so a run that is between its hold and its withdrawal is left alone.
  */
 export async function clearStaleHeld(net: Network, d: TwinSealDeployment, agent: PrivateKeyAccount): Promise<number> {
-  const pub = createPublicClient({ chain: net.chain, transport: http() });
+  const pub = createPublicClient({ chain: net.chain, transport: http(), pollingInterval: POLL_MS });
   const m = await pub.readContract({ address: d.vault, abi: twinSealVaultAbi, functionName: "mandate", args: [d.demo.mandateId] });
   if (m.held < 4) return 0;
   const { logs } = await vaultLog(net, d.vault, d.deployBlock);
@@ -235,7 +238,7 @@ async function recycleNow(net: Network, vault: Address, token: Address, owner: A
   } catch {
     return [];
   }
-  const pub = createPublicClient({ chain: net.chain, transport: http() });
+  const pub = createPublicClient({ chain: net.chain, transport: http(), pollingInterval: POLL_MS });
   const [balance] = await pub.readContract({ address: vault, abi: twinSealVaultAbi, functionName: "account", args: [owner] });
   if (balance >= low) return [];
   const sent: Hex[] = [];
@@ -305,7 +308,7 @@ export function demoHealth(net: Network, d: TwinSealDeployment, agent: PrivateKe
 }
 
 async function readHealth(net: Network, d: TwinSealDeployment, agent: PrivateKeyAccount): Promise<DemoHealth> {
-  const pub = createPublicClient({ chain: net.chain, transport: http() });
+  const pub = createPublicClient({ chain: net.chain, transport: http(), pollingInterval: POLL_MS });
   const shops = Object.entries(d.demo.shops);
   const [gasPrice, agentGas, gifts, block, ...shopGas] = await Promise.all([
     pub.getGasPrice(),
@@ -386,7 +389,7 @@ export async function clearSideHeld(
   olderThanSeconds = 240,
   look = 24n,
 ): Promise<number> {
-  const pub = createPublicClient({ chain: net.chain, transport: http() });
+  const pub = createPublicClient({ chain: net.chain, transport: http(), pollingInterval: POLL_MS });
   const [count, block] = await Promise.all([pub.readContract({ address: vault, abi: twinSealVaultAbi, functionName: "pendingCount" }), pub.getBlock()]);
   const ids: bigint[] = [];
   for (let id = count; id > 0n && id > count - look; id--) ids.push(id);

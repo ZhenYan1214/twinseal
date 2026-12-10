@@ -258,8 +258,8 @@ Gas, measured on a local Shanghai EVM with `make e2e`:
 | x402-style paid APIs | DataShop answers `402 Payment Required` and serves the data once the vault's `Paid` event carries its invoice | `web/src/app/api/datashop` |
 | Shared on-chain state | The Sentinel: one record of owners' decisions per payee, read by the vault on every payment to an unlisted payee | [`Sentinel.sol`](../contracts/src/Sentinel.sol) |
 | Agent tooling (MCP) | An MCP server gives any MCP client three tools: `check_payee` (the Sentinel's record), `preview_payment` and `pay`. The agent's key is safe to hand over because it can only spend inside the mandate; [a payment sent through it on Aevum](https://explorer-test.qday.info/tx/0x9677c792a25580cb8accf9f8c9806011fceaf72df178a91d1865c5046f7e1361) was refused by the vault | [`packages/mcp`](../packages/mcp) |
-| Smart accounts (ERC-4337) | The agent can be any address, a smart account included: the vault checks its rules when the payment executes, whoever sends it. The vault itself is not a 4337 account, because its rules must hold against the agent's own key and its refusals must stay on chain. Owners sign with a wallet key today; smart-account owners (ERC-1271) are on the roadmap | `agentPay` |
-| Identity (ERC-8004) | Not used: QDay's registry isn't open in this challenge. Roadmap: name a mandate's agent by its 8004 identity | |
+| Smart accounts (ERC-4337) | The agent can be any address, a smart account included: the vault checks its rules when the payment executes, whoever sends it. The vault itself is not a 4337 account, because its rules must hold against the agent's own key and its refusals must stay on chain. That is also what the challenge's starter kit asks for: "there's no officially supported bundler or paymaster" and "for budgets, limits, expiry and revoke, write them into your own contract" ([FAQ](STARTER_KIT.md#faq)). Owners sign with a wallet key today; smart-account owners (ERC-1271) are on the roadmap | `agentPay` |
+| Identity and reputation (ERC-8004) | The challenge's starter kit ships no 8004 registry, so the Sentinel does that job for payees: a reputation record on chain, written only from decisions owners signed, and enforced inside the payment. Roadmap: publish it through 8004's reputation interface and name a mandate's agent by its 8004 identity | [`Sentinel.sol`](../contracts/src/Sentinel.sol) |
 | Explorer verification | The vault, the Sentinel and the verifier are source-verified on Aevum's Blockscout (exact match) | [Demo](#demo) |
 
 ---
@@ -451,7 +451,7 @@ Before paying, `check(mandateId, payee, amount, ref)` returns what the vault wou
 
 ## Assumptions and limitations
 
-- **The verifier is experimental.** ZKNox marks its ML-DSA-65 contracts as not audited. Mine is a port of it, also not audited.
+- **The verifier is experimental.** ZKNox marks its ML-DSA-65 contracts as not audited. Ours is a port of it, also not audited.
 - **Post-quantum checks are expensive.** One verification is about 1.56M gas of execution (1.7–2.1M for the whole transaction), so we use them only for adding power, never on each payment.
 - **The owner keeps the post-quantum key's backup file and its passphrase.** Losing the browser copy and either of them means no withdrawals and no new mandates (revoking still works). There is deliberately no wallet-only recovery. The page asks for a checked backup before funding; the contract can only check that a key is registered. While in use, the key sits unencrypted in the browser's storage. A real product would add hardware or split-key storage.
 - **Losing the wallet locks the vault too.** A withdrawal has to be sent by the owner's own wallet, and so does a revoke. If the wallet's key is lost (not stolen), the money stays in the vault even with the post-quantum key in hand, and the agent can only be stopped by its mandate expiring. That is the cost of needing both keys: any recovery that works with one of them alone would make the other one pointless. A real product could add an owner-chosen guardian with a time lock, which needs its own design.
@@ -473,6 +473,7 @@ Before paying, `check(mandateId, payee, amount, ref)` returns what the vault wou
 ## Roadmap
 
 - Weigh the Sentinel's standings by how long an owner has been one, how much they keep in the vault, or an ERC-8004 identity, so made-up owners count for less.
+- Let an owner flag an address after a payment too. Today a flag comes with rejecting a held request, so an owner whose agent was never asked can't raise one.
 - Let other vaults and wallets on QDay read and feed the same Sentinel, so the record isn't one project's.
 - Smart-account owners (ERC-1271), and agents whose gas a paymaster sponsors through QDay's bundler.
 - Mandates that lower their own caps with one signature (the "remove power" side of the rule, beyond revoke).
