@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Callout, DocHeader, Feature, Features, Figure, H2 } from "@/components/docs/Doc";
-import { ClockIcon, CrossIcon, ListIcon, PenIcon } from "@/components/Icons";
 import compare from "@/assets/docs/compare.png";
 
 export const metadata: Metadata = { title: "Who it's for" };
@@ -24,18 +23,18 @@ export default function UseCases() {
         budget.
       </p>
       <Features>
-        <Feature icon={<ListIcon size={16} />} tone="good" title="The payee list comes from you">
+        <Feature tone="good" title="The payee list comes from you">
           Never from a page the agent reads. In the demo it&apos;s written into the mandate at setup, so a hacked shop page can change what the agent{" "}
           <em>tries</em> to pay, but not where money can go.
         </Feature>
-        <Feature icon={<PenIcon size={16} />} tone="good" title="Each bill is paid once">
+        <Feature tone="good" title="Each bill is paid once">
           The agent passes the invoice id as <code>ref</code>. The vault tracks it per owner and payee, across all of the owner&apos;s mandates, and refuses a
           second payment as <code>DuplicateRef</code>.
         </Feature>
-        <Feature icon={<ClockIcon size={16} />} tone="warn" title="Big payments wait for you">
+        <Feature tone="warn" title="Big payments wait for you">
           Above the approval threshold a payment is held until you approve it, and small caps bound what a wrong order can cost.
         </Feature>
-        <Feature icon={<CrossIcon size={16} />} tone="bad" title="Not the goal: shopping anywhere">
+        <Feature tone="bad" title="Not the goal: shopping anywhere">
           An agent that buys on any website needs merchant checks and order checks this project doesn&apos;t claim to solve.
         </Feature>
       </Features>

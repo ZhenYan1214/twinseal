@@ -7,7 +7,7 @@ import type { Hex } from "viem";
 import { useAccount, useConfig } from "wagmi";
 import { waitForTransactionReceipt, writeContract } from "wagmi/actions";
 import { useVaultLog } from "@/components/useVaultLog";
-import { CheckIcon, CrossIcon, ExternalIcon, InboxIcon, PowerIcon } from "@/components/Icons";
+import { CheckIcon, CrossIcon, ExternalIcon, PowerIcon } from "@/components/Icons";
 import { explain } from "@/lib/errors";
 import { twinSealOn, REASONS, REASON_TEXT, usd } from "@/lib/twinseal";
 import { twinSealVaultAbi } from "@/lib/twinsealAbi";
@@ -230,7 +230,6 @@ export default function AuditPage() {
           </div>
           {view.pending.length === 0 ? (
             <div className="empty grow">
-              <InboxIcon />
               <span>
                 <b className="empty-title">Nothing waiting for approval</b>
                 Payments above a mandate&apos;s approval line stop here until the owner approves or rejects them.
@@ -365,10 +364,7 @@ export default function AuditPage() {
           </div>
         )}
         {view.feed.length === 0 ? (
-          <div className="empty">
-            <InboxIcon />
-            No events here yet.
-          </div>
+          <div className="empty">No events match this filter yet.</div>
         ) : (
           <div className="table-wrap">
             <table className="table events">
@@ -421,13 +417,14 @@ export default function AuditPage() {
         {view.feed.length > limit && (
           <div className="more-row">
             <button type="button" className="btn sm ghost" onClick={() => setLimit((n) => n + PAGE * 2)}>
-              Show more · {view.feed.length - limit} older
+              Show {Math.min(PAGE * 2, view.feed.length - limit)} older events
             </button>
           </div>
         )}
         <div className="panel-foot">
-          Newest first · {Math.min(limit, view.feed.length)} of {view.feed.length}{log.data ? ` · up to block ${log.data.head}` : ""}
-          {log.isFetching ? " · refreshing…" : ""}
+          Showing the newest {Math.min(limit, view.feed.length)} of {view.feed.length}
+          {log.data ? `, up to block ${log.data.head}` : ""}.
+          {log.isFetching ? " Refreshing…" : ""}
         </div>
       </section>
 

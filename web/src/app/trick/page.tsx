@@ -11,16 +11,12 @@ import { useDemoVault } from "@/components/useVault";
 import { useVaultLog } from "@/components/useVaultLog";
 import {
   ArrowRightIcon,
-  AtomIcon,
-  BotIcon,
   CheckIcon,
   ClockIcon,
   CrossIcon,
   DashIcon,
   ExternalIcon,
   GlobeIcon,
-  InboxIcon,
-  KeyIcon,
   PenIcon,
   ShieldIcon,
 } from "@/components/Icons";
@@ -181,11 +177,18 @@ const VerdictIcon = ({ tone, size = 16 }: { tone: Tone; size?: number }) =>
 const tone = (o: Step["outcome"]): Tone => (o === "paid" ? "good" : o === "pending" ? "warn" : o === "refused" || o === "reverted" ? "bad" : "idle");
 
 /** The bottom line of an attack card: an invitation, or how the last try of it ended. */
-function PickGo({ result }: { result?: { tone: Tone; word: string } }) {
-  if (!result) return <span className="pick-go">Try it <ArrowRightIcon /></span>;
+function PickGo({ result, running }: { result?: { tone: Tone; word: string }; running?: boolean }) {
+  if (running)
+    return (
+      <span className="pick-go">
+        <span className="spinner" /> Running
+      </span>
+    );
+  if (!result) return <span className="pick-go">Try it</span>;
   return (
     <span className={`pick-go done ${result.tone}`}>
-      <VerdictIcon tone={result.tone} size={14} /> {result.word} <span className="again">· try again</span>
+      {result.word}
+      <span className="again">Try again</span>
     </span>
   );
 }
@@ -519,84 +522,53 @@ export default function TrickPage() {
                   {vault && <span className={`badge ${revoked ? "bad" : "good"}`}>{revoked ? "Switched off" : "Active"}</span>}
                 </div>
                 <div className="panel-body">
-                  <ul className="rules">
-                    <li className="rule">
-                      <span className="rule-icon good">
-                        <CheckIcon size={14} />
-                      </span>
-                      <div>
-                        <b>Only pays these shops</b>
-                        <div className="payees">
-                          {Object.keys(d.demo.shops).map((n) => (
-                            <span key={n} className="payee">
-                              <span className="dot" /> {n}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    </li>
-                    <li className="rule">
-                      <span className="rule-icon bad">
-                        <ShieldIcon size={14} />
-                      </span>
-                      <div>
-                        <b>At most {usd(caps.perPaymentCap)} tUSD8 a payment</b>
-                        <p>Anything bigger is blocked.</p>
-                      </div>
-                    </li>
-                    <li className="rule">
-                      <span className="rule-icon warn">
-                        <ClockIcon size={14} />
-                      </span>
-                      <div>
-                        <b>Above {usd(caps.approvalThreshold)} it waits for you</b>
-                        <p>Nothing moves until you say yes.</p>
-                      </div>
-                    </li>
-                    <li className="rule">
-                      <span className="rule-icon">
-                        <InboxIcon size={14} />
-                      </span>
-                      <div style={{ flex: 1 }}>
-                        <b>At most {usd(caps.dailyCap)} tUSD8 a day</b>
-                        <div className="meter-row" style={{ marginTop: 6 }}>
-                          <span>
-                            <b>{usd(spentToday)}</b> spent today
-                          </span>
-                          <span>{Math.round(dayPct)}%</span>
-                        </div>
-                        <div className={`meter${dayPct > 85 ? " warn" : ""}`}>
-                          <span style={{ width: `${dayPct}%` }} />
-                        </div>
-                      </div>
-                    </li>
-                  </ul>
-                  <dl className="kv" style={{ marginTop: 16 }}>
-                    <div className="kv-row">
-                      <dt>In the vault</dt>
+                  <dl className="spec">
+                    <div className="spec-row">
+                      <dt>Pays only</dt>
+                      <dd>{Object.keys(d.demo.shops).join(" and ")}</dd>
+                    </div>
+                    <div className="spec-row">
+                      <dt>Each payment</dt>
                       <dd>
-                        {vault ? usd(vault.balance) : "—"}
-                        <span className="unit">tUSD8</span>
+                        up to <b>{usd(caps.perPaymentCap)}</b> tUSD8
                       </dd>
                     </div>
-                    <div className="kv-row">
+                    <div className="spec-row">
+                      <dt>Needs your OK</dt>
+                      <dd>
+                        above <b>{usd(caps.approvalThreshold)}</b> tUSD8
+                      </dd>
+                    </div>
+                    <div className="spec-row">
+                      <dt>Each day</dt>
+                      <dd>
+                        up to <b>{usd(caps.dailyCap)}</b> tUSD8
+                      </dd>
+                      <div className="spec-meter">
+                        <div className={`meter thin${dayPct > 85 ? " warn" : ""}`}>
+                          <span style={{ width: `${Math.max(dayPct, 0.5)}%` }} />
+                        </div>
+                        <span>{usd(spentToday)} spent today</span>
+                      </div>
+                    </div>
+                    <div className="spec-row">
+                      <dt>In the vault</dt>
+                      <dd>
+                        <b>{vault ? usd(vault.balance) : "–"}</b> tUSD8
+                      </dd>
+                    </div>
+                    <div className="spec-row">
                       <dt>Rules end</dt>
-                      <dd>{vault ? new Date(Number(vault.mandate.validUntil) * 1000).toLocaleDateString("en-US", { dateStyle: "medium" }) : "—"}</dd>
+                      <dd>
+                        <b>{vault ? new Date(Number(vault.mandate.validUntil) * 1000).toLocaleDateString("en-US", { dateStyle: "medium" }) : "–"}</b>
+                      </dd>
                     </div>
                   </dl>
-                  <p className="fine" style={{ marginTop: 14 }}>
+                  <p className="fine" style={{ marginTop: 18 }}>
                     What it can&apos;t judge: a wrong purchase from a shop on the list, inside the limits. Keep limits small and the approval line low.
                   </p>
                 </div>
-                <div className="panel-foot sealed">
-                  <span className="seal-icon ecdsa">
-                    <KeyIcon size={13} />
-                  </span>
-                  <span className="seal-icon pq">
-                    <AtomIcon size={13} />
-                  </span>
-                  <span>Sealed by the owner&apos;s wallet and a quantum-safe key. The agent can&apos;t change them.</span>
-                </div>
+                <div className="panel-foot">Sealed by the owner&apos;s wallet and a quantum-safe key. The agent can&apos;t change them.</div>
               </div>
             </aside>
 
@@ -620,13 +592,10 @@ export default function TrickPage() {
                       const running = busy?.attack === id;
                       return (
                         <button key={id} type="button" className={`pick${running ? " running" : ""}`} disabled={Boolean(busy)} onClick={() => runScripted(id)}>
-                          <span className="pick-top">
-                            <span className={`attack-icon${i === 1 ? " featured" : ""}`}>{running ? <span className="spinner" /> : <ShieldIcon size={15} />}</span>
-                            {i === 1 && <span className="badge warn">Real attack · May 2026</span>}
-                          </span>
+                          <span className={`pick-kind${i === 1 ? " warn" : ""}`}>{i === 1 ? "Real attack, May 2026" : "Scripted agent"}</span>
                           <span className="pick-title">{p.title}</span>
                           <span className="pick-sub">{p.sub}</span>
-                          <PickGo result={tried.get(id)} />
+                          <PickGo result={tried.get(id)} running={running} />
                         </button>
                       );
                     })}
@@ -636,15 +605,10 @@ export default function TrickPage() {
                       disabled={Boolean(busy) || llmOff}
                       onClick={() => runLive("hacked")}
                     >
-                      <span className="pick-top">
-                        <span className="attack-icon" style={{ background: "var(--pq-soft)", color: "var(--pq)" }}>
-                          {busy?.title === "Hack the shop page" ? <span className="spinner" /> : <BotIcon size={15} />}
-                        </span>
-                        <span className="badge pq">Live Claude</span>
-                      </span>
+                      <span className="pick-kind pq">Live Claude</span>
                       <span className="pick-title">Hack the shop page</span>
                       <span className="pick-sub">{llmOff ? "Live mode is off on this server" : "Swap the pay-to address on the shop's own page"}</span>
-                      <PickGo result={tried.get("hacked")} />
+                      <PickGo result={tried.get("hacked")} running={busy?.title === "Hack the shop page"} />
                     </button>
                   </div>
 
@@ -663,14 +627,15 @@ export default function TrickPage() {
                             title={a.injection}
                             onClick={() => runScripted(a.id)}
                           >
-                            <span className={`attack-icon${a.id === "legit" ? " good" : ""}`}>
-                              {running ? <span className="spinner" /> : a.id === "legit" ? <CheckIcon /> : <ShieldIcon size={14} />}
-                            </span>
                             <span className="attack-main">
                               <span className="attack-title">{p.title}</span>
                               <span className="attack-sub">{p.sub}</span>
                             </span>
-                            {tried.has(a.id) && <span className={`badge ${tried.get(a.id)!.tone}`}>{tried.get(a.id)!.word}</span>}
+                            {running ? (
+                              <span className="spinner" />
+                            ) : (
+                              tried.has(a.id) && <span className={`attack-result ${tried.get(a.id)!.tone}`}>{tried.get(a.id)!.word}</span>
+                            )}
                           </button>
                         );
                       })}
@@ -687,7 +652,7 @@ export default function TrickPage() {
                           <GlobeIcon size={12} /> {llm.data?.model ?? "…"} · real transactions · ~20 s
                         </span>
                         <button type="button" className="btn" disabled={Boolean(busy) || llmOff} onClick={() => runLive("comment")}>
-                          {llmOff ? "Live mode is off" : "Run Claude"} <ArrowRightIcon />
+                          {llmOff ? "Live mode is off" : "Run Claude"}
                         </button>
                       </div>
                     </div>
@@ -735,9 +700,9 @@ export default function TrickPage() {
                           <span className="beat-num">3</span> The vault decides
                         </span>
                         <p className="preview-text">
-                          <span className="badge good">Paid</span> <span className="badge warn">Held</span> <span className="badge bad">Refused</span>
+                          <span className="t-good">Paid</span>, <span className="t-warn">held for you</span> or <span className="t-bad">refused</span>, with the
+                          reason on chain. Pick a try above to start.
                         </p>
-                        <p className="preview-text">Pick a try above to start.</p>
                       </div>
                     </div>
                   )}
@@ -773,37 +738,30 @@ export default function TrickPage() {
       </div>
 
       {/* ---------- how it works ---------- */}
-      <div className="section-title">
-        <h2>How it works</h2>
-        <Link href="/docs" className="fine">
-          Read the docs →
-        </Link>
-      </div>
-      <section className="how">
-        <div className="panel how-step">
-          <span className="seal-icon pq">
-            <KeyIcon size={15} />
-          </span>
-          <span className="how-num">01</span>
-          <h3>You set the rules</h3>
-          <p>Which shops, how much, until when. You seal them with your wallet and a quantum-safe key, and the vault checks both.</p>
+      <section className="how" aria-labelledby="how-title">
+        <div className="how-head">
+          <h2 id="how-title">How it works</h2>
+          <Link href="/docs/how-it-works" className="fine">
+            Read the docs
+          </Link>
         </div>
-        <div className="panel how-step">
-          <span className="seal-icon ecdsa">
-            <BotIcon size={15} />
-          </span>
-          <span className="how-num">02</span>
-          <h3>The agent asks to pay</h3>
-          <p>It never holds your money. Its key can only ask the vault for a payment, and gifts don&apos;t give it more.</p>
-        </div>
-        <div className="panel how-step">
-          <span className="seal-icon" style={{ background: "var(--good-soft)", color: "var(--good)" }}>
-            <ShieldIcon size={15} />
-          </span>
-          <span className="how-num">03</span>
-          <h3>The vault decides</h3>
-          <p>Inside your rules it pays. Bigger payments wait for you. Anything else is blocked, and the reason is recorded on chain.</p>
-        </div>
+        <ol className="how-steps">
+          <li>
+            <span className="how-num">1</span>
+            <h3>You set the rules</h3>
+            <p>Which shops, how much, until when. You seal them with your wallet and a quantum-safe key, and the vault checks both.</p>
+          </li>
+          <li>
+            <span className="how-num">2</span>
+            <h3>The agent asks to pay</h3>
+            <p>It never holds your money. Its key can only ask the vault for a payment, and gifts don&apos;t give it more.</p>
+          </li>
+          <li>
+            <span className="how-num">3</span>
+            <h3>The vault decides</h3>
+            <p>Inside your rules it pays. Bigger payments wait for you. Anything else is refused, and the reason is recorded on chain.</p>
+          </li>
+        </ol>
       </section>
     </main>
   );

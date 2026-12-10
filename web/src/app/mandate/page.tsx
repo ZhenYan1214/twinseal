@@ -13,7 +13,7 @@ import { twinSealVaultAbi, mldsaVerifierAbi } from "@/lib/twinsealAbi";
 import { useNetwork } from "@/lib/network";
 import { short } from "@/lib/format";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
-import { AtomIcon, CheckIcon, CrossIcon, KeyIcon } from "@/components/Icons";
+import { CheckIcon, CrossIcon } from "@/components/Icons";
 import { MIN_PASSPHRASE, backupCheckedName, encryptBackup, openBackup, type BackupSecret } from "@/lib/pqBackup";
 import { checkMandate, type MandateField } from "@/lib/mandateChecks";
 
@@ -562,7 +562,7 @@ export default function MandatePage() {
           ) : (
             <div className="wz-stack">
               <button className="btn lg" style={{ alignSelf: "flex-start" }} disabled={!onChain || Boolean(busy)} onClick={makeKey}>
-                <KeyIcon size={14} /> Create my key
+                Create my key
               </button>
               <p className="fine">Two transactions, once (about 9M gas). Next you&apos;ll save an encrypted backup and check it.</p>
             </div>
@@ -663,8 +663,8 @@ export default function MandatePage() {
               <button className="btn lg" disabled={!onChain || !keyMatches || Boolean(busy) || checks.errors.length > 0} onClick={doMandate}>
                 Sign with both keys
               </button>
-              <span className="badge accent"><KeyIcon size={11} /> Wallet</span>
-              <span className="badge pq"><AtomIcon size={11} /> Quantum-safe key</span>
+              <span className="badge accent">Wallet</span>
+              <span className="badge pq">Quantum-safe key</span>
             </div>
             {checks.errors.length > 0 ? (
               <p className="field-hint bad">Fix {checks.errors.length === 1 ? "the field" : `the ${checks.errors.length} fields`} marked in red to sign.</p>

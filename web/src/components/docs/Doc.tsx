@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { links } from "@aevum-kit/aevum";
 import { docByHref } from "@/lib/docsNav";
-import { ArrowRightIcon, CheckIcon, ExternalIcon, InfoIcon, WarnIcon } from "../Icons";
+import { ExternalIcon } from "../Icons";
 
 /** Group, title and lead of a docs page. The title comes from the docs' page list unless `title` is given. */
 export function DocHeader({ href, title, lead }: { href: string; title?: string; lead?: ReactNode }) {
@@ -32,15 +32,10 @@ export function Figure({ src, alt, caption, preload }: { src: StaticImageData; a
   );
 }
 
-const calloutIcon = { note: InfoIcon, tip: CheckIcon, warn: WarnIcon };
 
 export function Callout({ kind = "note", title, children }: { kind?: "note" | "tip" | "warn"; title?: string; children: ReactNode }) {
-  const Icon = calloutIcon[kind];
   return (
     <div className={`doc-callout ${kind}`}>
-      <span className="doc-callout-icon">
-        <Icon size={15} />
-      </span>
       <div>
         {title && <p className="doc-callout-title">{title}</p>}
         <div className="doc-callout-body">{children}</div>
@@ -54,14 +49,17 @@ export function Cards({ children, cols = 2 }: { children: ReactNode; cols?: 2 | 
   return <div className={`doc-cards cols-${cols}`}>{children}</div>;
 }
 
-export function Card({ href, icon, title, children }: { href: string; icon?: ReactNode; title: string; children: ReactNode }) {
+export function Card({ href, title, children }: { href: string; title: string; children: ReactNode }) {
   const external = /^https?:/.test(href);
   const body = (
     <>
-      {icon && <span className="doc-card-icon">{icon}</span>}
       <span className="doc-card-title">
         {title}
-        <span className="doc-card-arrow">{external ? <ExternalIcon size={12} /> : <ArrowRightIcon size={13} />}</span>
+        {external && (
+          <span className="doc-card-arrow">
+            <ExternalIcon size={12} />
+          </span>
+        )}
       </span>
       <span className="doc-card-text">{children}</span>
     </>
@@ -77,15 +75,14 @@ export function Card({ href, icon, title, children }: { href: string; icon?: Rea
   );
 }
 
-/** Rows of icon, title and text: for lists of ideas that are too long for bullets. */
+/** Title-and-text pairs in a ruled grid: for lists of ideas that are too long for bullets. */
 export function Features({ children }: { children: ReactNode }) {
   return <div className="doc-features">{children}</div>;
 }
 
-export function Feature({ icon, title, children, tone }: { icon: ReactNode; title: string; children: ReactNode; tone?: "good" | "warn" | "bad" | "pq" }) {
+export function Feature({ title, children, tone }: { title: string; children: ReactNode; tone?: "good" | "warn" | "bad" | "pq" }) {
   return (
-    <div className="doc-feature">
-      <span className={`doc-feature-icon ${tone ?? ""}`}>{icon}</span>
+    <div className={`doc-feature ${tone ?? ""}`}>
       <div>
         <p className="doc-feature-title">{title}</p>
         <div className="doc-feature-text">{children}</div>

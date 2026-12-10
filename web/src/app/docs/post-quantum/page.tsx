@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Callout, DocHeader, Feature, Features, H2 } from "@/components/docs/Doc";
-import { AtomIcon, ClockIcon, KeyIcon, PowerIcon, ShieldIcon, BoltIcon } from "@/components/Icons";
 
 export const metadata: Metadata = { title: "Post-quantum signing" };
 
@@ -23,10 +22,10 @@ export default function PostQuantum() {
         ), and a vault deployed now holds funds into that window.
       </p>
       <Features>
-        <Feature icon={<ShieldIcon size={16} />} tone="good" title="On the day ECDSA breaks">
+        <Feature tone="good" title="On the day ECDSA breaks">
           An attacker with the owner&apos;s wallet key still can&apos;t withdraw from the vault or give the agent more power.
         </Feature>
-        <Feature icon={<BoltIcon size={16} />} tone="warn" title="What stays ECDSA">
+        <Feature tone="warn" title="What stays ECDSA">
           The agent&apos;s key and approvals. Payments to listed payees inside the caps would still be possible, which is why adding power, not paying, needs
           the second seal.
         </Feature>
@@ -34,17 +33,17 @@ export default function PostQuantum() {
 
       <H2 id="key">The owner&apos;s key</H2>
       <Features>
-        <Feature icon={<KeyIcon size={16} />} tone="pq" title="Made in your browser">
+        <Feature tone="pq" title="Made in your browser">
           Derived from a 32-byte seed generated on the <a href="/mandate">Your mandate</a> page, and it signs there.
         </Feature>
-        <Feature icon={<AtomIcon size={16} />} tone="pq" title="Backed up, encrypted">
+        <Feature tone="pq" title="Backed up, encrypted">
           You download it encrypted with a passphrase (PBKDF2-SHA256, AES-256-GCM) and open it once; the page unlocks funding only after that check.
           Restoring it in another browser is checked against the key on chain.
         </Feature>
-        <Feature icon={<PowerIcon size={14} />} title="If the key is lost">
+        <Feature title="If the key is lost">
           You can still revoke every mandate with the wallet alone, so the agent can be stopped. Withdrawing and sealing new mandates need the key, by design.
         </Feature>
-        <Feature icon={<ClockIcon size={16} />} title="Why no wallet-only recovery">
+        <Feature title="Why no wallet-only recovery">
           It would let a stolen or quantum-broken wallet take the vault, which is exactly what the second seal prevents.
         </Feature>
       </Features>
