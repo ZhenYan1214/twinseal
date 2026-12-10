@@ -13,7 +13,7 @@ export default function PostQuantum() {
 
       <H2 id="why">Why a vault needs it</H2>
       <p>
-        A quantum computer could derive an ECDSA key from its public key, which a wallet reveals with its first transaction. The keys worth that effort are
+        A quantum computer could derive an ECDSA private key from its public key, which a wallet reveals with its first transaction. The keys worth that effort are
         long-lived ones guarding a lot, like the owner&apos;s wallet key, which creates mandates and withdraws the whole balance. NIST plans to deprecate
         ECDSA after 2030 and disallow it after 2035 (
         <a href="https://labs.cloudsecurityalliance.org/research/csa-research-note-nist-ir8547-pqc-transition-20261030-csa-st/" target="_blank" rel="noreferrer">

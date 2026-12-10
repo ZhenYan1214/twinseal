@@ -36,7 +36,7 @@ export default function DocsHome() {
       <H2 id="start">Start here</H2>
       <Cards>
         <Card href="/" title="Try the Playground">
-          Trick the demo agent eleven ways, or watch a live Claude agent fall for a hacked shop page. No wallet needed.
+          Try ten scripted attacks on the demo agent, or watch a live Claude agent fall for a hacked shop page. No wallet needed.
         </Card>
         <Card href="/mandate" title="Seal your own mandate">
           Make a post-quantum key in your browser, fund the vault, and set an agent&apos;s payees and caps.

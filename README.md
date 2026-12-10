@@ -54,7 +54,7 @@
 | **Lobstar Wilde**, Feb 2026 | An agent sent a stranger 1,000× what it meant to, about $250–442k | Refused: not a listed payee. The per-payment cap stops a 1,000× slip |
 | **A stolen agent key** | Whoever has it spends like the agent | Listed payees only, inside the caps, until revoked |
 
-**Why post-quantum:** the owner's wallet key guards the whole balance for years, and NIST plans to deprecate ECDSA after 2030 and disallow it after 2035. So adding power (a mandate, a withdrawal, a key change) also needs an ML-DSA-65 signature, about 1.6M gas, rare. Payments stay cheap (about 130k gas), bounded by the caps. Sources and details: [would it have helped?](docs/DETAILS.md#would-it-have-helped) · [why post-quantum](docs/DETAILS.md#why-post-quantum).
+**Why post-quantum:** the owner's wallet key guards the whole balance for years, and NIST plans to deprecate ECDSA after 2030 and disallow it after 2035. So adding power (a mandate, a withdrawal, a key change) also needs an ML-DSA-65 signature checked on chain, about 1.7–1.9M gas, rare. Payments stay cheap (about 141k gas on Aevum), bounded by the caps. Sources and details: [would it have helped?](docs/DETAILS.md#would-it-have-helped) · [why post-quantum](docs/DETAILS.md#why-post-quantum).
 
 ## Demo
 

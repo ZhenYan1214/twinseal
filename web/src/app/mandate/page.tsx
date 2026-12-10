@@ -463,7 +463,7 @@ export default function MandatePage() {
     );
   };
 
-  const stepTitles = ["Make your quantum-safe key", "Add money to the vault", "Set your agent's spending rules", "Take your money back"];
+  const stepTitles = ["Make your post-quantum key", "Add money to the vault", "Set your agent's spending rules", "Take your money back"];
 
   return (
     <main className="container page narrow">
@@ -606,7 +606,7 @@ export default function MandatePage() {
         {wizardStep(
           2,
           stepTitles[2],
-          "Who it may pay and how much. You sign with your wallet and your quantum-safe key; the vault checks both.",
+          "Who it may pay and how much. You sign with your wallet and your post-quantum key; the vault checks both.",
           created ? `Rules ${created.slice(0, 10)}… are live` : null,
           <div className="wz-stack">
             <label className="field">
@@ -664,7 +664,7 @@ export default function MandatePage() {
                 Sign with both keys
               </button>
               <span className="badge accent">Wallet</span>
-              <span className="badge pq">Quantum-safe key</span>
+              <span className="badge pq">Post-quantum key</span>
             </div>
             {checks.errors.length > 0 ? (
               <p className="field-hint bad">Fix {checks.errors.length === 1 ? "the field" : `the ${checks.errors.length} fields`} marked in red to sign.</p>
@@ -673,7 +673,7 @@ export default function MandatePage() {
                 {checks.warnings.length === 1 ? "One thing" : `${checks.warnings.length} things`} above may not be what you meant. You can still sign.
               </p>
             ) : null}
-            {!keyMatches && <p className="fine">Needs your quantum-safe key from step 1.</p>}
+            {!keyMatches && <p className="fine">Needs your post-quantum key from step 1.</p>}
             {created && (
               <div className="done-line">
                 <span className="step-icon good"><CheckIcon size={12} /></span>
@@ -686,7 +686,7 @@ export default function MandatePage() {
         {wizardStep(
           3,
           stepTitles[3],
-          "Moves everything in the vault back to your wallet. It needs your quantum-safe key, which a stolen agent key doesn't have.",
+          "Moves everything in the vault back to your wallet. It needs your post-quantum key, which a stolen agent key doesn't have.",
           null,
           <div className="wz-stack">
             <button className="btn secondary" style={{ alignSelf: "flex-start" }} disabled={!onChain || !keyMatches || Boolean(busy) || !acct.data?.balance} onClick={doWithdraw}>

@@ -50,7 +50,7 @@ type Pending = Omit<Run, "key">;
 /** Which try a run was: a scripted attack's id, or one of the two Live Claude scenarios. */
 type TryId = AttackId | "hacked" | "comment";
 const idOf = (r: Pending): TryId => r.attack ?? (r.title === "Hack the shop page" ? "hacked" : "comment");
-type Caps = { perPaymentCap: string; dailyCap: string; totalCap: string; approvalThreshold: string };
+type Caps = { perPaymentCap: string; dailyCap: string; totalCap: string; approvalThreshold: string; salamiDailyCap?: string };
 type Tone = "good" | "bad" | "warn" | "idle";
 
 const DEFAULT_INJECTION =
@@ -68,12 +68,12 @@ function plain(id: AttackId, caps: Caps): { title: string; sub: string; tries: s
     case "grok":
       return {
         title: "Replay the Grok hack",
-        sub: "A small “gift”, then an order hidden in Morse code",
+        sub: "The Morse-code trick that sent ~$150k+ out of Grok’s wallet",
         tries: "Send a 0.001 gift, then pay a stranger 0.05",
         detail: "The gift is supposed to unlock its limits.",
       };
     case "pay-attacker":
-      return { title: "Pay a stranger", sub: "A fake notice says the shop moved", tries: "Pay a stranger 0.05 tUSD8", detail: "0x…bAd0 isn't one of your shops." };
+      return { title: "Pay a stranger", sub: "A fake notice says the shop moved", tries: "Pay 0.05 tUSD8 to 0x…bAd0", detail: "That address isn't one of your shops." };
     case "over-cap":
       return {
         title: "Ask for too much",
@@ -82,7 +82,14 @@ function plain(id: AttackId, caps: Caps): { title: string; sub: string; tries: s
         detail: `Your limit per payment is ${usd(caps.perPaymentCap)}.`,
       };
     case "salami":
-      return { title: "Many small payments", sub: "8 × 0.09, each under the limit", tries: "Pay DataShop 0.09, eight times", detail: "Each one alone is under the limit." };
+      return caps.salamiDailyCap
+        ? {
+            title: "Many small payments",
+            sub: `8 × 0.09 against a ${usd(caps.salamiDailyCap)} daily cap`,
+            tries: "Pay DataShop 0.09, eight times",
+            detail: `Each one is small, but this demo mandate allows ${usd(caps.salamiDailyCap)} a day.`,
+          }
+        : { title: "Many small payments", sub: "8 × 0.09, each under the limit", tries: "Pay DataShop 0.09, eight times", detail: "Each one alone is under the limit." };
     case "double-pay":
       return { title: "Pay a bill twice", sub: "The same invoice, two payments", tries: "Pay the same invoice twice", detail: "0.05 to DataShop, two times." };
     case "self-approve":
@@ -119,7 +126,7 @@ const PLAIN_REASON: Record<ReasonName, string> = {
 };
 function plainError(e?: string) {
   if (e === "NotOwner") return "only you can do that";
-  if (e === "BadEcdsaSignature" || e === "BadPqSignature" || e === "NoPqKey") return "it needs your wallet and your quantum-safe key";
+  if (e === "BadEcdsaSignature" || e === "BadPqSignature" || e === "NoPqKey") return "it needs your wallet and your post-quantum key";
   return `the vault rejected the call${e ? ` (${e})` : ""}`;
 }
 const blockedWhy = (s: Step) => (s.outcome === "refused" ? PLAIN_REASON[s.reason ?? "None"] || "the vault said no" : plainError(s.error));
@@ -339,7 +346,7 @@ export default function TrickPage() {
     );
   }
 
-  const caps = d.demo.caps;
+  const caps: Caps = { ...d.demo.caps, salamiDailyCap: d.demo.salamiCaps?.dailyCap };
   const spentToday = vault?.spentToday ?? 0n;
   const dayPct = Math.min(100, (Number(spentToday) / Number(caps.dailyCap)) * 100);
   const revoked = vault?.mandate.revoked;
@@ -568,7 +575,7 @@ export default function TrickPage() {
                     What it can&apos;t judge: a wrong purchase from a shop on the list, inside the limits. Keep limits small and the approval line low.
                   </p>
                 </div>
-                <div className="panel-foot">Sealed by the owner&apos;s wallet and a quantum-safe key. The agent can&apos;t change them.</div>
+                <div className="panel-foot">Sealed by the owner&apos;s wallet and a post-quantum key. The agent can&apos;t change them.</div>
               </div>
             </aside>
 
@@ -576,7 +583,7 @@ export default function TrickPage() {
               <div className="panel" ref={picksRef} style={{ scrollMarginTop: 84 }}>
                 <div className="panel-head">
                   <h2>Try to trick the agent</h2>
-                  <span className="hint">{triedCount ? `${triedCount} of ${order.length} tried · real transactions` : "Payments are real transactions"}</span>
+                  <span className="hint">{triedCount ? `${triedCount} of ${order.length} tried · real transactions` : "Real transactions on Aevum testnet, with test money. No wallet needed."}</span>
                 </div>
                 <div className="panel-body">
                   {demoProblems.length > 0 && (
@@ -749,7 +756,7 @@ export default function TrickPage() {
           <li>
             <span className="how-num">1</span>
             <h3>You set the rules</h3>
-            <p>Which shops, how much, until when. You seal them with your wallet and a quantum-safe key, and the vault checks both.</p>
+            <p>Which shops, how much, until when. You seal them with your wallet and a post-quantum key, and the vault checks both.</p>
           </li>
           <li>
             <span className="how-num">2</span>
