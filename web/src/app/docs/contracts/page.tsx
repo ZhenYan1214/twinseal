@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Addr, Callout, DocHeader, H2, Stats, Tx } from "@/components/docs/Doc";
+import { links } from "@aevum-kit/aevum";
 import { twinSealOn, usd } from "@/lib/twinseal";
 
 export const metadata: Metadata = { title: "Contracts on Aevum" };
@@ -47,9 +48,11 @@ export default function Contracts() {
               </tbody>
             </table>
           </div>
-          <Callout title="Source">
-            Explorer verification on Aevum isn&apos;t working at the moment, so the source isn&apos;t verified there. It&apos;s in the repository at the
-            deployed commit.
+          <Callout title="Verified source">
+            The vault and the verifier are verified on the explorer, matching their source exactly: open the{" "}
+            <a href={`${links.explorer}/address/${d.vault}?tab=contract`} target="_blank" rel="noreferrer">vault&apos;s</a> or the{" "}
+            <a href={`${links.explorer}/address/${d.verifier}?tab=contract`} target="_blank" rel="noreferrer">verifier&apos;s</a> Contract tab to read
+            it. The Keccak helper is hand-written bytecode with no Solidity source; the verifier checks its code hash when it is deployed.
           </Callout>
 
           <H2 id="demo-limits">The demo mandate</H2>

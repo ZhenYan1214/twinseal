@@ -4,7 +4,7 @@
 給之後接手的人（包括換一台電腦的自己）看，一份讀完就能接上。
 
 - 比賽：QDay Aevum Builder Challenge #1（DoraHacks），賽道 **Native AI Assistants**
-- 截止：2026-12-11 16:00 HKT（計畫 12/10 晚上交件）；Demo Day 12/15（前 5 名）
+- 截止：2026-12-11 16:00 HKT（計畫 12/10 晚上交件）；Demo Day 12/14（前 5 名視訊簡報 3–5 分鐘），12/15 14:00 公布得獎
 - Repo：github.com/ZhenYan1214/twinseal（MIT）
 - 最後更新：2026-12-09
 
@@ -295,6 +295,7 @@ AI agent（伺服器端 API route）           ──agentPay──▶  ⑤ 超�
   - 加：連結預覽圖（Open Graph / Twitter card）、禁止被別的網站用 frame 嵌入等安全標頭
 - [ ] 補 agent 錢包：tQDAY（現在約 490 次）和 tUSD8（Grok 重現的「禮物」只剩 47 次，用完後那一步會跳過）
 - [x] 用線上網址重拍截圖
+- [x] 合約原始碼驗證（12/10）：vault、verifier 在 explorer 上 fully verified（forge verify-contract --verifier blockscout）；Keccak helper 是手寫 bytecode，沒有原始碼可驗
 - [ ] Anthropic Console 設花費上限
 - [ ] 錄影（3 分鐘內）；DoraHacks 說明（條列為主）
 - [ ] 12/10 晚上交件；12/11 上午用無痕視窗檢查所有連結

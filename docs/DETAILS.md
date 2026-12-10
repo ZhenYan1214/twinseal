@@ -227,7 +227,7 @@ Gas, measured on a local Shanghai EVM with `make e2e`:
 
 - **Live site:** [twinseal.vercel.app](https://twinseal.vercel.app), on Aevum testnet. No wallet needed for the Playground.
 - **Video:** to be added.
-- **Contracts on Aevum testnet (44005):** vault [`0xD26597A8bc11fa5F88958f88a3C00A9fb35c1F07`](https://explorer-test.qday.info/address/0xD26597A8bc11fa5F88958f88a3C00A9fb35c1F07), ML-DSA-65 verifier [`0x9A6a09191dDf21CB5a123101d26eA6273a3E274b`](https://explorer-test.qday.info/address/0x9A6a09191dDf21CB5a123101d26eA6273a3E274b), Keccak helper [`0xa957487Eab18ef4Dc03188EcAF6D7D3695B993AB`](https://explorer-test.qday.info/address/0xa957487Eab18ef4Dc03188EcAF6D7D3695B993AB). Deployed from block 5,284,074; addresses also in [`deployments/44005.json`](../deployments/44005.json).
+- **Contracts on Aevum testnet (44005):** vault [`0xD26597A8bc11fa5F88958f88a3C00A9fb35c1F07`](https://explorer-test.qday.info/address/0xD26597A8bc11fa5F88958f88a3C00A9fb35c1F07), ML-DSA-65 verifier [`0x9A6a09191dDf21CB5a123101d26eA6273a3E274b`](https://explorer-test.qday.info/address/0x9A6a09191dDf21CB5a123101d26eA6273a3E274b), Keccak helper [`0xa957487Eab18ef4Dc03188EcAF6D7D3695B993AB`](https://explorer-test.qday.info/address/0xa957487Eab18ef4Dc03188EcAF6D7D3695B993AB). The vault and the verifier are source-verified on the explorer (exact match); the helper is hand-written bytecode, checked by code hash in the verifier's constructor. Deployed from block 5,284,074; addresses also in [`deployments/44005.json`](../deployments/44005.json).
 
 The post-quantum path, on Aevum itself. These were the steps closest to the zkEVM's limits, and all of them fit:
 
@@ -378,7 +378,6 @@ Before paying, `previewRef(mandateId, payee, amount, ref)` returns the reason th
 - **The daily cap uses UTC days**, based on block time, so a burst around midnight can spend up to two days' caps.
 - **The refusal counters count requests, retries included**, not separate attackers or separate amounts of money saved.
 - **The public demo's limits are per server instance.** Rate limits and DataShop's records live in memory, and the LLM budget in a file in the server's temp folder, so on a serverless host they reset when an instance starts. The Anthropic key's own spend limit is the hard cap.
-- **Explorer verification on Aevum doesn't work right now**, so the contracts aren't verified there. The source is in this repository at the deployed commit.
 - **zkEVM limits are checked by real transactions only.** Besides gas, Aevum caps the work in one transaction (zkEVM counters), and its public RPC can't estimate them. Key upload (8.87M gas), a proof of possession and a mandate with its ML-DSA-65 check have all gone through on Aevum testnet; a future change to the verifier or the chain's limits would need the same check again.
 - **One token per vault** (tUSD8).
 - **The refusal log only covers attempts made through the vault.** Someone with the agent's key can't move vault funds, but they can send other transactions that the vault never sees. They can also fill the log with refusals, paying gas for each one.
