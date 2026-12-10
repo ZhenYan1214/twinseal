@@ -67,9 +67,11 @@
   .out.y { color: var(--warn); border-color: var(--warn-line); background: var(--warn-soft); }
   .out.r { color: var(--bad); border-color: var(--bad-line); background: var(--bad-soft); }
 
-  .stubs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; height: 46px; }
+  .stubs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; height: 46px; }
   .stubs div { border-left: 2px dashed var(--border-2); margin-left: 50%; }
-  .libs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+  .libs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; }
+  .lib.sn { border-color: var(--brand-line); }
+  .lib.sn b { color: var(--brand); }
   .lib { border: 1px solid var(--border-2); border-radius: 18px; background: var(--surface); padding: 20px 24px; }
   .lib .t { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
   .lib b { font-size: 20px; font-weight: 700; }
@@ -84,8 +86,8 @@
     <div class="head" style="margin-bottom: 56px">
       <div>
         <div class="eyebrow">System architecture</div>
-        <h2>One contract holds the money <em>and checks every rule.</em></h2>
-        <p style="max-width: 980px">Keys stay where they belong. The agent can only ask; the vault decides, on chain, every time.</p>
+        <h2>One vault holds the money <em>and checks every rule.</em></h2>
+        <p style="max-width: 980px">Keys stay where they belong. The agent can only ask; the vault decides, on chain, every time, and reads what other owners decided.</p>
       </div>
       <div class="legend">
         <div><i class="c-seal"></i>adds power · wallet + ML-DSA-65</div>
@@ -146,7 +148,7 @@
         <span class="tag good"><span class="dot"></span>refusals don't revert</span></div>
       <div class="pipe">
         <div class="chk"><span class="i">01</span><b>Mandate live</b><small>not revoked or expired</small></div>
-        <div class="chk"><span class="i">02</span><b>Payee listed</b><small>set by the owner</small></div>
+        <div class="chk"><span class="i">02</span><b>Payee allowed</b><small>listed or vouched, not flagged</small></div>
         <div class="chk"><span class="i">03</span><b>Within caps</b><small>payment · day · total</small></div>
         <div class="chk"><span class="i">04</span><b>Invoice unpaid</b><small>per owner and payee</small></div>
         <div class="chk"><span class="i">05</span><b>Approval line</b><small>above it, hold</small></div>
@@ -159,14 +161,15 @@
       </div>
     </div>
 
-    <div class="stubs"><div></div><div></div><div></div></div>
+    <div class="stubs"><div></div><div></div><div></div><div></div></div>
     <div class="libs">
-      <div class="lib pq"><div class="t"><b>ML-DSA-65 verifier</b><span class="g">≈1.56M gas</span></div><p>ZKNox's Solidity verifier, ported to Shanghai. Runs only when power is added.</p></div>
-      <div class="lib"><div class="t"><b>Post-quantum key store</b><span class="g">once per owner</span></div><p>Each owner's public key, stored as SSTORE2 data with a Keccak helper.</p></div>
+      <div class="lib sn"><div class="t"><b>Sentinel</b><span class="g">shared by all owners</span></div><p>Vouches and flags per payee, written only from decisions owners signed. Read on every payment to an unlisted payee.</p></div>
+      <div class="lib pq"><div class="t"><b>ML-DSA-65 verifier</b><span class="g">1.7–2.1M gas a seal</span></div><p>ZKNox's Solidity verifier, ported to Shanghai. Runs only when power is added.</p></div>
+      <div class="lib"><div class="t"><b>PQ key store</b><span class="g">once per owner</span></div><p>Each owner's public key, stored as SSTORE2 data with a Keccak helper.</p></div>
       <div class="lib"><div class="t"><b>tUSD8</b><span class="g">6 decimals</span></div><p>Aevum's test stablecoin. The only token the vault holds.</p></div>
     </div>
 
-    <div class="foot"><span><b>41</b> vault tests + <b>7</b> invariants · <b>26</b> verifier tests · Shanghai opcode check in CI · EIP-712 bound to chain and vault</span><span>github.com/ZhenYan1214/twinseal</span></div>
+    <div class="foot"><span><b>60</b> vault tests + <b>8</b> invariants · <b>26</b> verifier tests · Shanghai opcode check in CI · EIP-712 bound to chain and vault</span><span>github.com/ZhenYan1214/twinseal</span></div>
   </div>
 </body>
 </html>

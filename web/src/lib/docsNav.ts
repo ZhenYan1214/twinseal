@@ -35,7 +35,7 @@ export const docGroups: DocGroup[] = [
   {
     label: "Build",
     pages: [
-      { href: "/docs/sdk", title: "SDK", blurb: "Pay from a mandate, check a payment, look up a payee, give Claude its tools.", keywords: "javascript typescript claude tool payFromMandate verifyPayment payeeStatus check_payee" },
+      { href: "/docs/sdk", title: "SDK", blurb: "Pay from a mandate, check a payment, look up a payee, give Claude its tools, or serve them over MCP.", keywords: "javascript typescript claude tool payFromMandate verifyPayment payeeStatus check_payee mcp server" },
       { href: "/docs/contracts", title: "Contracts on Aevum", blurb: "Addresses, demo limits and real transactions.", keywords: "address vault sentinel verifier tUSD8 explorer" },
       { href: "/docs/api", title: "HTTP API", blurb: "The demo server's routes.", keywords: "route endpoint datashop 402 shared" },
       { href: "/docs/run", title: "Run it yourself", blurb: "A local chain with Aevum's rules, or your own testnet deploy.", keywords: "install anvil foundry deploy make" },

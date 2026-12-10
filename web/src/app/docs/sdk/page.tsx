@@ -57,6 +57,21 @@ const v = await verifyPayment(publicClient, {
 if (!v.paid) return reply402(v.why); // "refused: this payee is not on the mandate's list", …
 `;
 
+const mcpConfig = `
+{
+  "mcpServers": {
+    "twinseal": {
+      "command": "node",
+      "args": ["/path/to/twinseal/packages/mcp/src/server.js"],
+      "env": {
+        "TWINSEAL_MANDATE_ID": "0x…",
+        "TWINSEAL_AGENT_KEY": "0x… (the agent's test key)"
+      }
+    }
+  }
+}
+`.trim();
+
 export default function Sdk() {
   return (
     <>
@@ -109,6 +124,25 @@ export default function Sdk() {
           is a full run against a shop page that carries an injection.
         </li>
       </ul>
+
+      <H2 id="mcp">MCP server</H2>
+      <p>
+        <a href={`${repoUrl}/tree/main/packages/mcp`} target="_blank" rel="noreferrer">
+          @twinseal/mcp
+        </a>{" "}
+        serves the same calls to Claude Desktop, Claude Code, Cursor or any other MCP client, as three tools: <code>check_payee</code>,{" "}
+        <code>preview_payment</code> and <code>pay</code>. With no configuration it reads the vault on Aevum testnet, so <code>check_payee</code>{" "}
+        works at once. A mandate id adds <code>preview_payment</code>; the agent&apos;s key adds <code>pay</code>.
+      </p>
+      <CodeBlock title="claude_desktop_config.json" code={mcpConfig} />
+      <p>
+        The agent&apos;s key can only spend inside the mandate its owner sealed, which is why it is safe to hand to an assistant.{" "}
+        <a href="https://explorer-test.qday.info/tx/0x9677c792a25580cb8accf9f8c9806011fceaf72df178a91d1865c5046f7e1361" target="_blank" rel="noreferrer">
+          A payment sent through the <code>pay</code> tool
+        </a>{" "}
+        to an address on nobody&apos;s list was refused by the vault. <code>pnpm --filter @twinseal/mcp test</code> runs 9 checks against Aevum testnet
+        and sends nothing.
+      </p>
 
       <H2 id="tests">Tests</H2>
       <CodeBlock title="terminal" code={`make anvil && make deploy-local     # a local chain with the demo mandate\npnpm --filter @twinseal/sdk test     # 17 checks`} />

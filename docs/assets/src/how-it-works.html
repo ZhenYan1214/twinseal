@@ -44,7 +44,7 @@
       <div>
         <div class="eyebrow">How it works</div>
         <h2>The agent asks. <em>The vault decides.</em></h2>
-        <p>The agent never holds the money. Every payment goes through the vault, which checks the mandate you signed, every time, whatever the agent was told.</p>
+        <p>The agent never holds the money. Every payment goes through the vault, which checks the mandate you signed and what other owners decided, every time, whatever the agent was told.</p>
       </div>
       <img class="logo" src="../logo.svg" alt="" />
     </div>
@@ -62,7 +62,7 @@
         <h3>Checks the mandate you sealed</h3>
         <div class="checks">
           <div class="check"><i></i>Mandate live: not revoked, not expired</div>
-          <div class="check"><i></i>Payee is on your list</div>
+          <div class="check"><i></i>Payee is on your list, or other owners vouch for it and none flag it</div>
           <div class="check"><i></i>Within per-payment, daily and total caps</div>
           <div class="check"><i></i>This invoice not already paid</div>
           <div class="check"><i></i>Above your approval line? Hold it</div>
@@ -70,9 +70,9 @@
       </div>
       <div class="arrow"><svg viewBox="0 0 48 20"><path d="M0 10h42M34 3l8 7-8 7" stroke="#5a5b66" stroke-width="2" fill="none" /></svg></div>
       <div class="outs">
-        <div class="out good"><b>Paid</b><span>A listed payee, inside the caps. Emits <span class="mono">Paid</span>.</span></div>
-        <div class="out warn"><b>Waits for you</b><span>Above the approval line. You approve or reject with one click.</span></div>
-        <div class="out bad"><b>Refused</b><span>Anything else. Nothing moves, and <span class="mono">Refused(reason)</span> stays on chain.</span></div>
+        <div class="out good"><b>Paid</b><span>A listed payee, or a shop enough owners vouch for, inside the caps. Emits <span class="mono">Paid</span>.</span></div>
+        <div class="out warn"><b>Waits for you</b><span>Above the approval line, or an address nobody has decided about. Approve, reject, or reject and flag.</span></div>
+        <div class="out bad"><b>Refused</b><span>Anything else, including an address another owner flagged. Nothing moves, and <span class="mono">Refused(reason)</span> stays on chain.</span></div>
       </div>
     </div>
 
