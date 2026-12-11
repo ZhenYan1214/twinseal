@@ -1,5 +1,6 @@
+import { rpc } from "@/lib/rpc.server";
 import { NextResponse } from "next/server";
-import { createPublicClient, getAddress, http, isAddress, parseUnits, type Address, type Hex } from "viem";
+import { createPublicClient, getAddress, isAddress, parseUnits, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
 import { defaultNetwork, networkByChainId, type Network } from "@/lib/env";
 import { PAYEE_STATUS, twinSealOn, type PayeeStatus, type TwinSealDeployment } from "@/lib/twinseal";
@@ -57,7 +58,7 @@ function cast(net: Network, d: TwinSealDeployment) {
 }
 
 async function recordOf(net: Network, sentinel: Address, payee: Address): Promise<PayeeRecord> {
-  const pub = createPublicClient({ chain: net.chain, transport: http() });
+  const pub = createPublicClient({ chain: net.chain, transport: rpc() });
   const [r, status] = await Promise.all([
     pub.readContract({ address: sentinel, abi: sentinelAbi, functionName: "record", args: [payee] }),
     pub.readContract({ address: sentinel, abi: sentinelAbi, functionName: "status", args: [payee] }),
@@ -89,7 +90,7 @@ export async function POST(req: Request) {
 
   const { vault, demo } = d;
   const { alice, bob, keys, sentinel } = c;
-  const pub = createPublicClient({ chain: net.chain, transport: http() });
+  const pub = createPublicClient({ chain: net.chain, transport: rpc() });
   const step = body.step;
   const steps: Step[] = [];
 

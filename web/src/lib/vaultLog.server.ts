@@ -1,7 +1,8 @@
 // Server only: the vault's event log, read once and shared by every visitor.
+import { rpc } from "@/lib/rpc.server";
 import { MAX_LOG_RANGE } from "@aevum-kit/aevum";
 import { unstable_cache } from "next/cache";
-import { createPublicClient, http, type Address, type Hex, type PublicClient } from "viem";
+import { createPublicClient, type Address, type Hex, type PublicClient } from "viem";
 import { networkByChainId, type Network } from "./env";
 
 /** One vault log, in a form JSON can carry (the block number as a string). The browser decodes it with the ABI. */
@@ -93,7 +94,7 @@ const closedChunk = unstable_cache(
   async (chainId: number, vault: Address, from: number, to: number): Promise<RawLog[]> => {
     const net = networkByChainId(chainId);
     if (!net) throw new Error(`unknown chain ${chainId}`);
-    const pub = createPublicClient({ chain: net.chain, transport: http() }) as PublicClient;
+    const pub = createPublicClient({ chain: net.chain, transport: rpc() }) as PublicClient;
     return walk(pub, vault, BigInt(from), BigInt(to), PARALLEL / CHUNKS_AT_ONCE);
   },
   ["vault-log-chunk-v1"],
@@ -102,7 +103,7 @@ const closedChunk = unstable_cache(
 
 async function refresh(key: string, net: Network, vault: Address, deployBlock?: number): Promise<Cache> {
   const started = Date.now();
-  const pub = createPublicClient({ chain: net.chain, transport: http() }) as PublicClient;
+  const pub = createPublicClient({ chain: net.chain, transport: rpc() }) as PublicClient;
   const head = await pub.getBlockNumber();
   const prev = caches.get(key);
   // a restarted local chain goes back to a lower block: start over

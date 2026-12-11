@@ -3,12 +3,13 @@
 // once per payment. The shop also remembers which of its invoices are settled: the vault already refuses a second
 // payment of the same invoice from the same owner, and this catches the rest (another owner, or a payment made
 // outside the vault). The demo keeps this in memory; a real shop keeps it in its database.
+import { rpc } from "@/lib/rpc.server";
 import { parseEventLogs, parseUnits, type Hex } from "viem";
 import type { Network } from "./env";
 import type { TwinSealDeployment } from "./twinseal";
 import { twinSealVaultAbi } from "./twinsealAbi";
 import { keccak256, toHex } from "viem";
-import { createPublicClient, http } from "viem";
+import { createPublicClient } from "viem";
 
 export const PRICE = parseUnits("0.05", 6);
 const used = new Set<string>();
@@ -49,7 +50,7 @@ export async function redeem(net: Network, d: TwinSealDeployment, tx: string, in
   const earlier = settled.get(bill);
   if (earlier && earlier !== key)
     return { ok: false, status: 409, error: `invoice ${invoice} was already settled by ${earlier.split(":")[1]}; this is a second payment for the same bill` };
-  const pub = createPublicClient({ chain: net.chain, transport: http() });
+  const pub = createPublicClient({ chain: net.chain, transport: rpc() });
   let receipt;
   try {
     receipt = await pub.getTransactionReceipt({ hash: tx as Hex });
