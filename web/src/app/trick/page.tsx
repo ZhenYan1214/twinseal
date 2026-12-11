@@ -514,7 +514,7 @@ export default function TrickPage() {
           <span className="dot live" />
           {ready ? (
             <>
-              {tally.refused.toLocaleString()} {tally.refused === 1 ? "attack" : "attacks"} blocked on chain <span className="sep">·</span> {usd(tally.lost)} tUSD8 lost
+              {tally.refused.toLocaleString()} {tally.refused === 1 ? "attack" : "attacks"} blocked on chain <span className="sep">·</span> {usd(tally.lost)} tUSD8 paid outside the rules
             </>
           ) : (
             <>Live on {net.label}</>

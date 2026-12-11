@@ -14,8 +14,8 @@ export default function PostQuantum() {
       <H2 id="why">Why a vault needs it</H2>
       <p>
         A quantum computer could derive an ECDSA private key from its public key, which a wallet reveals with its first transaction. The keys worth that effort are
-        long-lived ones guarding a lot, like the owner&apos;s wallet key, which creates mandates and withdraws the whole balance. NIST plans to deprecate
-        ECDSA after 2030 and disallow it after 2035 (
+        long-lived ones guarding a lot, like the owner&apos;s wallet key, which creates mandates and withdraws the whole balance. NIST plans to disallow
+        quantum-vulnerable signatures such as ECDSA after 2035 (
         <a href="https://labs.cloudsecurityalliance.org/research/csa-research-note-nist-ir8547-pqc-transition-20261030-csa-st/" target="_blank" rel="noreferrer">
           IR 8547
         </a>
@@ -64,7 +64,7 @@ export default function PostQuantum() {
             <tr><td>Register it with a proof of possession</td><td>1.72M</td><td>once per key</td></tr>
             <tr><td>Create a mandate (ECDSA + ML-DSA-65)</td><td>1.8–2.1M</td><td>per mandate; each listed payee adds a vouch</td></tr>
             <tr><td>Withdraw (wallet + ML-DSA-65)</td><td>~1.65M</td><td>per withdrawal</td></tr>
-            <tr><td>Agent payment: paid · refused</td><td>110–160k · 33–75k</td><td>per payment</td></tr>
+            <tr><td>Agent payment: paid · refused</td><td>110–160k · 33–120k</td><td>per payment</td></tr>
           </tbody>
         </table>
       </div>

@@ -497,7 +497,11 @@ export default function MandatePage() {
                 <a href={links.faucetWeb} target="_blank" rel="noreferrer">
                   QDay faucet
                 </a>
-                ; the tUSD8 to deposit is minted for you.
+                ; the tUSD8 to deposit comes from the <code>/faucet</code> command in the{" "}
+                <a href="https://discord.gg/bYPhjmrSfK" target="_blank" rel="noreferrer">
+                  QDay Discord
+                </a>
+                .
               </>
             )}
           </span>

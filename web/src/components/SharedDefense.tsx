@@ -161,7 +161,15 @@ export function SharedDefense({ net, d, onChange }: { net: Network; d: TwinSealD
             {failed(trusted, t1)}
             {t1?.outcome === "paid" &&
               verdict("good", "Paid", `${trusted?.record?.vouches ?? 2} owners vouch for DataShop and nobody flagged it, so the vault paid without asking Bob.`, t1)}
-            {t1?.outcome === "refused" && verdict("bad", "Refused", `${REASON_TEXT[t1.reason ?? "None"]}.`, t1)}
+            {t1?.outcome === "refused" &&
+              (t1.reason === "FlaggedPayee"
+                ? verdict(
+                    "bad",
+                    "Refused: someone flagged DataShop",
+                    "An owner flagged DataShop, and one flag outweighs any number of vouches, so vaults that rely on vouches refuse it. That is the price of a flag nobody can vouch away: a made-up owner can flag an honest shop. An owner who lists DataShop keeps paying it.",
+                    t1,
+                  )
+                : verdict("bad", "Refused", `${REASON_TEXT[t1.reason ?? "None"]}.`, t1))}
             {t1?.outcome === "pending" && verdict("warn", "Held for Bob", "Fewer owners vouch for it than Bob asks for.", t1)}
           </div>
 

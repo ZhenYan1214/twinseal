@@ -138,7 +138,7 @@ export default function SharedDefense() {
         </li>
         <li>
           <strong>Can fake owners vouch for an attacker?</strong> Vouches count addresses, not people, so they buy only the open-spending cap each
-          victim signed (0.02 tUSD8 a payment in the demo). One flag outweighs any number of vouches, so fake owners can&apos;t vouch a flagged
+          victim signed (in the demo, 0.02 tUSD8 a payment and 2.00 a day). One flag outweighs any number of vouches, so fake owners can&apos;t vouch a flagged
           address back in.
         </li>
         <li>
