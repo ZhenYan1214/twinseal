@@ -14,7 +14,7 @@ TwinSeal is a payment vault for AI agents on QDay Aevum. An agent can only pay w
 
 **Three numbers:**
 - **24 of 24:** Haiku, Sonnet and Opus 5.5 all paid a hacked shop page every time (96 runs on a local chain with Aevum's rules). The vault refused all 24; **0** paid.
-- **1 instead of 100:** in a simulation with 100 owners, one scam address needs 1 owner to reject it instead of all 100, and 0 agents pay it instead of 4.
+- **1 instead of 100:** in a simulation with 100 owners, one scam address needs 1 owner to reject it instead of all 100, and 0 agents pay it instead of 4 (if 4 in 100 owners approve by mistake).
 - **415 of 415:** ML-DSA-65 test vectors give the right answer on the verifier deployed on Aevum (215 official NIST and pq-crystals vectors, plus 200 through the exact function the vault calls). Aevum has no post-quantum precompile.
 
 ## The problem
@@ -84,7 +84,7 @@ Each criterion, with where to see it: [JUDGING.md](https://github.com/ZhenYan121
 ## What I got wrong
 
 - **I expected injected comments to fool Claude.** None did, across three models. The real risk was a hacked shop page, which fooled every model every time, so the demo now leads with that.
-- **My first pitch was spending caps.** Base, Safe, MetaMask and an earlier project on Arc with the same idea (ngjupeng/leash) already have them. I named them in the comparison and built shared defense, which none of them do.
+- **My first pitch was spending caps.** Base, Safe and MetaMask already have them. I named them in the comparison and built shared defense, which none of them do.
 - **The live demo failed on Aevum's public RPC** when calls took longer than viem's 10-second default. Server calls now get 20 seconds with two retries; a retried send resends the same signed transaction, so it can't pay twice.
 
 ## Limits
