@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="330" viewBox="0 0 760 330" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<title>Scam campaigns against 100 owners: vaults that decide alone vs. TwinSeal with the Sentinel</title>
+<rect width="760" height="330" rx="12" fill="#ffffff"/>
+<text x="24" y="34" font-size="17" font-weight="600" fill="#191919">Scam campaigns against 100 owners</text>
+<rect x="24" y="48" width="12" height="12" rx="3" fill="#f47230"/><text x="42" y="58" font-size="13" fill="#191919">Vaults decide alone</text>
+<rect x="190" y="48" width="12" height="12" rx="3" fill="#257de0"/><text x="208" y="58" font-size="13" fill="#191919">TwinSeal, with the Sentinel</text>
+<line x1="290" x2="290" y1="70" y2="290" stroke="#e6e6e6" stroke-width="1"/><text x="290" y="306" font-size="11" fill="#666666" text-anchor="middle">0</text>
+<line x1="390" x2="390" y1="70" y2="290" stroke="#e6e6e6" stroke-width="1"/><text x="390" y="306" font-size="11" fill="#666666" text-anchor="middle">25</text>
+<line x1="490" x2="490" y1="70" y2="290" stroke="#e6e6e6" stroke-width="1"/><text x="490" y="306" font-size="11" fill="#666666" text-anchor="middle">50</text>
+<line x1="590" x2="590" y1="70" y2="290" stroke="#e6e6e6" stroke-width="1"/><text x="590" y="306" font-size="11" fill="#666666" text-anchor="middle">75</text>
+<line x1="690" x2="690" y1="70" y2="290" stroke="#e6e6e6" stroke-width="1"/><text x="690" y="306" font-size="11" fill="#666666" text-anchor="middle">100</text>
+<text x="24" y="92" font-size="13" font-weight="600" fill="#191919">Owners asked to approve the scam</text>
+<text x="24" y="109" font-size="11" fill="#666666">Campaign 1 · one scam address, 100 agents</text>
+<path d="M290 78h396a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-396z" fill="#f47230"/>
+<text x="696" y="90" font-size="12" font-weight="600" fill="#191919">100</text>
+<path d="M290 96h0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-0z" fill="#257de0"/>
+<text x="300" y="108" font-size="12" font-weight="600" fill="#191919">1</text>
+<text x="24" y="164" font-size="13" font-weight="600" fill="#191919">Agents that paid the scam</text>
+<text x="24" y="181" font-size="11" fill="#666666">Campaign 1 · 4 owners in 100 approve by mistake</text>
+<path d="M290 150h12a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-12z" fill="#f47230"/>
+<text x="312" y="162" font-size="12" font-weight="600" fill="#191919">4</text>
+<line x1="290" x2="290" y1="168" y2="184" stroke="#257de0" stroke-width="2"/>
+<text x="296" y="180" font-size="12" font-weight="600" fill="#191919">0</text>
+<text x="24" y="236" font-size="13" font-weight="600" fill="#191919">Agents that paid the taken-over shop</text>
+<text x="24" y="253" font-size="11" fill="#666666">Campaign 2 · 90 agents relied on vouches</text>
+<path d="M290 222h356a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-356z" fill="#f47230"/>
+<text x="656" y="234" font-size="12" font-weight="600" fill="#191919">90</text>
+<line x1="290" x2="290" y1="240" y2="256" stroke="#257de0" stroke-width="2"/>
+<text x="296" y="252" font-size="12" font-weight="600" fill="#191919">0</text>
+<line x1="290" x2="290" y1="70" y2="290" stroke="#999999" stroke-width="1"/>
+<text x="736" y="322" font-size="11" fill="#666666" text-anchor="end">forge test --match-contract Campaign -vv · contracts/test/Campaign.t.sol</text>
+</svg>
