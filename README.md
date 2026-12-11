@@ -14,6 +14,7 @@
 
 <p align="center">
   <a href="https://twinseal.vercel.app"><b>Live demo</b></a> &nbsp;·&nbsp;
+  <a href="https://youtu.be/3_GXAVRfYuE"><b>Video</b></a> &nbsp;·&nbsp;
   <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
   <a href="docs/DETAILS.md"><b>Full write-up</b></a> &nbsp;·&nbsp;
   <a href="docs/llm-injection-results.md">Live-model results</a> &nbsp;·&nbsp;
@@ -99,7 +100,7 @@ The same scene on Aevum testnet, with two owners:
 | | |
 |---|---|
 | Live site | **[twinseal.vercel.app](https://twinseal.vercel.app)** · no wallet needed |
-| Video (3 min) | to be added |
+| Video (2:40) | **[youtu.be/3_GXAVRfYuE](https://youtu.be/3_GXAVRfYuE)** |
 | Contracts on Aevum (chain 44005); all source verified except the hand-written Keccak helper | vault [`0xBd66…C18F`](https://explorer-test.qday.info/address/0xBd66DB5D8Da8982dc3c80BDE06C4a78AE92BC18F?tab=contract) · Sentinel [`0x7efe…6EDA`](https://explorer-test.qday.info/address/0x7efe3B6d6FC5EC57dA7d2bF40019d8A099716EDA?tab=contract) · ML-DSA-65 verifier [`0x9A6a…274b`](https://explorer-test.qday.info/address/0x9A6a09191dDf21CB5a123101d26eA6273a3E274b?tab=contract) · Keccak helper [`0xa957…93AB`](https://explorer-test.qday.info/address/0xa957487Eab18ef4Dc03188EcAF6D7D3695B993AB) |
 
 The Playground's scripted tries are one control case and ten attacks. The ones that leave a transaction, on Aevum testnet:

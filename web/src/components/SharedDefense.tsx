@@ -143,7 +143,7 @@ export function SharedDefense({ net, d, onChange }: { net: Network; d: TwinSealD
             <b>{usd(open.openCap)}</b> tUSD8, once <b>{open.openTrust}</b> owners vouch for it.
           </p>
         </div>
-        <span className="badge accent">Only on TwinSeal</span>
+        <span className="badge accent">New in TwinSeal</span>
       </div>
       <div className="panel-body">
         <div className="sd-grid">

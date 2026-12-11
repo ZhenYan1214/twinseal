@@ -1,0 +1,64 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="base.css" />
+<style>
+  .split { display: grid; grid-template-columns: 1.35fr 1fr; gap: 22px; }
+  .panel { border: 1px solid var(--border-2); border-radius: 20px; background: var(--surface); padding: 28px 30px; }
+  .panel h3 { font-size: 24px; font-weight: 700; }
+  .panel > p { color: var(--text-3); font-size: 16px; margin-top: 6px; line-height: 1.5; }
+  .bars { margin-top: 22px; display: grid; grid-template-columns: 300px 1fr 128px; gap: 13px 16px; align-items: center; }
+  .bars .l { font-size: 16px; color: var(--text-2); line-height: 1.25; }
+  .bars .l small { display: block; font-size: 13px; color: var(--text-4); }
+  .bar { height: 14px; border-radius: 7px; background: var(--surface-3); position: relative; }
+  .bar i { position: absolute; top: 0; height: 100%; border-radius: 7px; }
+  .bars b { font-family: var(--mono); font-size: 14.5px; font-weight: 500; text-align: right; color: var(--text); }
+  .grp { grid-column: 1 / -1; font-size: 13.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); margin-top: 8px; }
+  .fact { border: 1px solid var(--border); background: var(--surface-2); border-radius: 14px; padding: 18px 20px; margin-top: 14px; }
+  .fact h4 { font-size: 19px; font-weight: 700; }
+  .fact p { font-size: 15.5px; color: var(--text-3); margin-top: 6px; line-height: 1.45; }
+  .fact .k { font-family: var(--mono); font-size: 13px; color: var(--pq); letter-spacing: .02em; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="head">
+      <div>
+        <div class="eyebrow">Built for Aevum</div>
+        <h2>Cheap to pay. <em>Sealed to grant power.</em></h2>
+        <p>Measured from the transactions on Aevum testnet. The expensive ML-DSA-65 check runs only when an owner adds power, never on a payment.</p>
+      </div>
+      <img class="logo" src="../logo.svg" alt="" />
+    </div>
+
+    <div class="split">
+      <div class="panel">
+        <h3>Gas per step on Aevum</h3>
+        <p>Bars on one scale, up to 2.1M gas.</p>
+        <div class="bars">
+          <div class="grp">Every payment · agent key only</div>
+          <span class="l">Refused, with its reason</span><div class="bar"><i style="left:1.6%;width:4.1%;background:var(--bad)"></i></div><b>33k–120k</b>
+          <span class="l">Paid to a listed shop</span><div class="bar"><i style="left:5.2%;width:1.9%;background:var(--good)"></i></div><b>110k–150k</b>
+          <span class="l">Paid to a shop others vouch for<small>reads the Sentinel</small></span><div class="bar"><i style="left:0;width:7.7%;background:var(--good)"></i></div><b>≈161k</b>
+          <span class="l">Held for the owner</span><div class="bar"><i style="left:9%;width:2.2%;background:var(--warn)"></i></div><b>190k–235k</b>
+          <div class="grp">Owner decisions · wallet only</div>
+          <span class="l">Reject and flag</span><div class="bar"><i style="left:0;width:5.7%;background:var(--bad)"></i></div><b>≈119k</b>
+          <span class="l">Approve a held payment</span><div class="bar"><i style="left:0;width:11%;background:var(--good)"></i></div><b>≈232k</b>
+          <div class="grp">Adds power · wallet + ML-DSA-65</div>
+          <span class="l">Create a mandate<small>one ML-DSA-65 check on chain</small></span><div class="bar"><i style="left:81%;width:19%;background:var(--pq)"></i></div><b>1.7M–2.1M</b>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>What it took on Aevum</h3>
+        <div class="fact"><div class="k">no PQ precompile</div><h4>ZKNox's verifier, ported to Shanghai</h4><p>The ML-DSA-65 verifier targeted Osaka opcodes; it was ported to Aevum's Shanghai EVM, checked in CI for unsupported opcodes, and covered by 26 verifier tests.</p></div>
+        <div class="fact"><div class="k">zkEVM counters</div><h4>The heaviest steps fit in one transaction</h4><p>Key upload (8.87M gas, ~40 KB), proof of possession and a sealed mandate all went through on Aevum testnet.</p></div>
+        <div class="fact"><div class="k">tUSD8 · EIP-712</div><h4>Aevum's own stablecoin and domain</h4><p>The vault holds only tUSD8. Every seal is bound to chain 44005 and the vault, with a nonce.</p></div>
+      </div>
+    </div>
+
+    <div class="foot"><span>Gas from Aevum testnet transactions listed in <b>docs/DETAILS.md</b></span><span>github.com/ZhenYan1214/twinseal</span></div>
+  </div>
+</body>
+</html>

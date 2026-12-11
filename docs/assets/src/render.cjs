@@ -101,7 +101,7 @@ async function shots(browser) {
   // screenshots first: the banner shows one of them
   if (process.argv.includes("--shots")) await shots(browser);
   const only = process.env.ONLY ? process.env.ONLY.split(",") : null;
-  for (const name of ["banner", "shared-defense", "problem", "how-it-works", "architecture", "security", "results", "compare"]) if (!only || only.includes(name)) await card(browser, `${name}.html`, `${name}.png`);
+  for (const name of ["banner", "shared-defense", "problem", "how-it-works", "architecture", "security", "results", "compare", "onchain", "gas"]) if (!only || only.includes(name)) await card(browser, `${name}.html`, `${name}.png`);
   await browser.close();
 })().catch((e) => {
   console.error(e);
