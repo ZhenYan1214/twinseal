@@ -1,0 +1,72 @@
+{
+  "chainId": 44005,
+  "identityRegistry": "0xF45E7f39Caba1d2055f613970575a7e7069636Be",
+  "agentRegistry": "eip155:44005:0xF45E7f39Caba1d2055f613970575a7e7069636Be",
+  "registryVersion": "2.0.0",
+  "agents": {
+    "demoAgent": {
+      "txs": {
+        "register": {
+          "hash": "0x55ab9e954fef7b5314f98e75296dbe7378ba929bf0093c6a325da6d9a6b2f411",
+          "block": 5387211,
+          "gasUsed": "1073564",
+          "explorer": "https://explorer-test.qday.info/tx/0x55ab9e954fef7b5314f98e75296dbe7378ba929bf0093c6a325da6d9a6b2f411"
+        },
+        "setAgentURI": {
+          "hash": "0xcc880620102ee0f886532c7737efbb0d5e480a18276e439606c1deabafc8628d",
+          "block": 5387221,
+          "gasUsed": "248754",
+          "explorer": "https://explorer-test.qday.info/tx/0xcc880620102ee0f886532c7737efbb0d5e480a18276e439606c1deabafc8628d"
+        }
+      },
+      "agentId": 1885,
+      "owner": "0x03d70575b505C02300A20eea7756BB86aB5034BD",
+      "agentWallet": "0x03d70575b505C02300A20eea7756BB86aB5034BD",
+      "agentURI": "data:application/json;base64,eyJ0eXBlIjoiaHR0cHM6Ly9laXBzLmV0aGVyZXVtLm9yZy9FSVBTL2VpcC04MDA0I3JlZ2lzdHJhdGlvbi12MSIsIm5hbWUiOiJUd2luU2VhbCBkZW1vIGFnZW50IiwiZGVzY3JpcHRpb24iOiJQYXlzIGZvciBkYXRhIG9uIFFEYXkgQWV2dW0gb25seSB0aHJvdWdoIGEgVHdpblNlYWwgbWFuZGF0ZTogaXRzIGtleSBjYW4gYXNrIHRoZSB2YXVsdCAoYWdlbnRQYXkpIHRvIHBheSBhIGxpc3RlZCBwYXllZSB3aXRoaW4gdGhlIG93bmVyJ3MgY2FwcywgYW5kIG5vdGhpbmcgZWxzZS4gVGhlIHZhdWx0IGFuc3dlcnMgcGFpZCwgaGVsZCBmb3IgdGhlIG93bmVyLCBvciByZWZ1c2VkIHdpdGggYSByZWFzb24uIiwiaW1hZ2UiOiJodHRwczovL3R3aW5zZWFsLnZlcmNlbC5hcHAvaWNvbi5zdmciLCJzZXJ2aWNlcyI6W3sibmFtZSI6IndlYiIsImVuZHBvaW50IjoiaHR0cHM6Ly90d2luc2VhbC52ZXJjZWwuYXBwIn0seyJuYW1lIjoiQTJBIiwiZW5kcG9pbnQiOiJodHRwczovL3R3aW5zZWFsLnZlcmNlbC5hcHAvLndlbGwta25vd24vYWdlbnQtY2FyZC5qc29uIiwidmVyc2lvbiI6IjAuMy4wIn0seyJuYW1lIjoiYWdlbnRXYWxsZXQiLCJlbmRwb2ludCI6ImVpcDE1NTo0NDAwNToweDAzZDcwNTc1YjUwNUMwMjMwMEEyMGVlYTc3NTZCQjg2YUI1MDM0QkQifSx7Im5hbWUiOiJ2YXVsdCIsImVuZHBvaW50IjoiZWlwMTU1OjQ0MDA1OjB4QmQ2NkRCNUQ4RGE4OTgyZGMzYzgwQkRFMDZDNGE3OEFFOTJCQzE4RiJ9XSwieDQwMlN1cHBvcnQiOnRydWUsImFjdGl2ZSI6dHJ1ZSwicmVnaXN0cmF0aW9ucyI6W3siYWdlbnRJZCI6MTg4NSwiYWdlbnRSZWdpc3RyeSI6ImVpcDE1NTo0NDAwNToweEY0NUU3ZjM5Q2FiYTFkMjA1NWY2MTM5NzA1NzVhN2U3MDY5NjM2QmUifV0sInN1cHBvcnRlZFRydXN0IjpbInJlcHV0YXRpb24iXX0=",
+      "events": [
+        "Transfer",
+        "Registered",
+        "MetadataSet",
+        "MetadataSet",
+        "MetadataSet",
+        "MetadataSet"
+      ],
+      "verified": {
+        "tokenURIMatches": true,
+        "owner": "0x03d70575b505C02300A20eea7756BB86aB5034BD",
+        "agentWallet": "0x03d70575b505C02300A20eea7756BB86aB5034BD",
+        "vaultMetadata": "0xBd66DB5D8Da8982dc3c80BDE06C4a78AE92BC18F"
+      },
+      "token": "https://explorer-test.qday.info/token/0xF45E7f39Caba1d2055f613970575a7e7069636Be/instance/1885"
+    },
+    "service": {
+      "txs": {
+        "register": {
+          "hash": "0xc855076214f1231610771531b8e4d67367ac8e9c96533c90600031d9302c3891",
+          "block": 5387216,
+          "gasUsed": "221318",
+          "explorer": "https://explorer-test.qday.info/tx/0xc855076214f1231610771531b8e4d67367ac8e9c96533c90600031d9302c3891"
+        }
+      },
+      "agentId": 1886,
+      "owner": "0x03d70575b505C02300A20eea7756BB86aB5034BD",
+      "agentWallet": "0x03d70575b505C02300A20eea7756BB86aB5034BD",
+      "agentURI": "https://twinseal.vercel.app/.well-known/agent-registration.json",
+      "events": [
+        "Transfer",
+        "Registered",
+        "MetadataSet",
+        "MetadataSet",
+        "MetadataSet"
+      ],
+      "verified": {
+        "tokenURIMatches": true,
+        "owner": "0x03d70575b505C02300A20eea7756BB86aB5034BD",
+        "agentWallet": "0x03d70575b505C02300A20eea7756BB86aB5034BD",
+        "vaultMetadata": "0xBd66DB5D8Da8982dc3c80BDE06C4a78AE92BC18F"
+      },
+      "token": "https://explorer-test.qday.info/token/0xF45E7f39Caba1d2055f613970575a7e7069636Be/instance/1886"
+    }
+  },
+  "updatedAt": "2026-12-11T07:42:12.119Z"
+}

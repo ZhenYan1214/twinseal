@@ -19,7 +19,8 @@
     "setup-challenge": "node scripts/setup-challenge.mjs",
     "web-env": "node scripts/web-env.mjs",
     "check-wallets": "node scripts/check-wallets.mjs",
-    "nist-onchain": "node scripts/nist-onchain.mjs"
+    "nist-onchain": "node scripts/nist-onchain.mjs",
+    "register-8004": "node scripts/register-8004.mjs"
   },
   "dependencies": {
     "@noble/hashes": "^2.0.1",

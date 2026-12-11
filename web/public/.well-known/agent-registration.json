@@ -1,0 +1,70 @@
+{
+  "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+  "name": "TwinSeal",
+  "description": "Spending mandates for AI agents on QDay Aevum testnet (chain 44005). An owner seals a mandate with ECDSA and ML-DSA-65 (post-quantum, verified in Solidity): payees, caps per payment, per day and in total, an approval line and an expiry. The agent's key can only ask; the vault answers paid, held for the owner, or refused with a reason. A shared Sentinel makes one owner's flag protect every owner's agent.",
+  "image": "https://twinseal.vercel.app/icon.svg",
+  "services": [
+    {
+      "name": "web",
+      "endpoint": "https://twinseal.vercel.app"
+    },
+    {
+      "name": "A2A",
+      "endpoint": "https://twinseal.vercel.app/.well-known/agent-card.json",
+      "version": "0.3.0"
+    },
+    {
+      "name": "MCP",
+      "endpoint": "https://github.com/ZhenYan1214/twinseal/tree/main/packages/mcp",
+      "version": "stdio",
+      "mcpTools": [
+        "check_payee",
+        "preview_payment",
+        "pay"
+      ]
+    },
+    {
+      "name": "x402",
+      "endpoint": "https://twinseal.vercel.app/api/datashop"
+    },
+    {
+      "name": "docs",
+      "endpoint": "https://twinseal.vercel.app/llms.txt"
+    },
+    {
+      "name": "agentWallet",
+      "endpoint": "eip155:44005:0x03d70575b505C02300A20eea7756BB86aB5034BD"
+    },
+    {
+      "name": "vault",
+      "endpoint": "eip155:44005:0xBd66DB5D8Da8982dc3c80BDE06C4a78AE92BC18F"
+    },
+    {
+      "name": "sentinel",
+      "endpoint": "eip155:44005:0x7efe3B6d6FC5EC57dA7d2bF40019d8A099716EDA"
+    }
+  ],
+  "x402Support": true,
+  "active": true,
+  "registrations": [
+    {
+      "agentId": 1886,
+      "agentRegistry": "eip155:44005:0xF45E7f39Caba1d2055f613970575a7e7069636Be"
+    }
+  ],
+  "supportedTrust": [
+    "reputation"
+  ],
+  "x-twinseal": {
+    "chainId": 44005,
+    "vault": "0xBd66DB5D8Da8982dc3c80BDE06C4a78AE92BC18F",
+    "sentinel": "0x7efe3B6d6FC5EC57dA7d2bF40019d8A099716EDA",
+    "pqVerifier": "0x9A6a09191dDf21CB5a123101d26eA6273a3E274b",
+    "token": "0x456569838f1d43009A91ebA4263147Afd7233483",
+    "demoAgent": {
+      "agentId": 1885,
+      "agentRegistry": "eip155:44005:0xF45E7f39Caba1d2055f613970575a7e7069636Be",
+      "address": "0x03d70575b505C02300A20eea7756BB86aB5034BD"
+    }
+  }
+}
