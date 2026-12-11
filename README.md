@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/tests-82_%2B_8_invariants_%2B_26_verifier-a8dcc0?style=flat-square&labelColor=222426" alt="Test counts" />
   <img src="https://img.shields.io/badge/coverage-100%25_lines-a8dcc0?style=flat-square&labelColor=222426" alt="Line coverage 100%" />
   <img src="https://img.shields.io/badge/mutants_killed-25%2F25-a8dcc0?style=flat-square&labelColor=222426" alt="25 of 25 mutants killed" />
-  <img src="https://img.shields.io/badge/NIST_vectors_on_Aevum-215%2F215-9fd3d0?style=flat-square&labelColor=222426" alt="215 of 215 official ML-DSA-65 vectors correct on the deployed verifier" />
+  <img src="https://img.shields.io/badge/ML--DSA_vectors_on_Aevum-415%2F415-9fd3d0?style=flat-square&labelColor=222426" alt="415 of 415 ML-DSA-65 vectors correct on the deployed verifier" />
   <img src="https://img.shields.io/badge/license-MIT-a29e96?style=flat-square&labelColor=222426" alt="MIT license" />
 </p>
 
@@ -90,7 +90,7 @@ Every row here and below is re-checked from the chain by `node tools/verify-clai
 | Does it depend on how good the model is? | Haiku, Sonnet and Opus 5.5, 96 runs: no model followed an injected comment, and **every model paid a hacked shop page, 24 of 24**. The vault refused all 24; **0 paid** | [Model benchmark](docs/llm-benchmark.md) |
 | Can someone with the agent's key get money out? | Try it: the [challenge agent's](#steal-from-our-agent) private key is public, and its vault holds real tUSD8 | [twinseal.vercel.app/challenge](https://twinseal.vercel.app/challenge) |
 | How well are the contracts tested? | 100% line coverage, **25 of 25 hand-written bugs caught** by the tests, Slither in CI with every finding triaged | [Assurance](docs/assurance.md) · `node tools/mutation-test.mjs` |
-| Is the on-chain post-quantum check really ML-DSA-65? | **215 of 215** official vectors (NIST ACVP and the pq-crystals reference KAT) give the right answer on the verifier deployed on Aevum: every valid signature accepted, every tampered one rejected | [Assurance §4](docs/assurance.md#4-official-ml-dsa-65-vectors-against-the-deployed-verifier) · `pnpm --filter @twinseal/pq nist-onchain` |
+| Is the on-chain post-quantum check really ML-DSA-65? | **415 of 415** vectors give the right answer on the verifier deployed on Aevum: the 215 official ones (NIST ACVP and the pq-crystals reference KAT) and 200 through the exact entry point the vault calls. Every valid signature accepted, every tampered one rejected | [Assurance §4](docs/assurance.md#4-ml-dsa-65-vectors-against-the-deployed-verifier) · `pnpm --filter @twinseal/pq nist-onchain` |
 | Is every transaction in this README what it says? | One command re-reads each one from Aevum | `node tools/verify-claims.mjs` |
 
 <p align="center"><img src="docs/assets/llm-benchmark.svg" alt="Three Claude models: no injected comment worked, every hacked shop page fooled every model (24 of 24), and the vault paid out 0 of 24 unintended payments" width="80%" /></p>
