@@ -149,7 +149,7 @@ For a payee that is not on the mandate's list, the vault decides in this order:
 Four properties the tests pin down ([`contracts/test/OpenSpending.t.sol`](../contracts/test/OpenSpending.t.sol), 22 tests):
 
 - **The owner's own list always wins.** A flag never blocks a payee the owner listed with both keys. The Sentinel can only make a vault stricter than the mandate, never looser than the owner signed.
-- **A new address gains nothing.** An address nobody vouches for is never paid unasked, whatever the amount, so an attacker who is flagged and switches to a fresh address is back to being held. A plain blocklist doesn't have this property.
+- **A new address gains nothing.** An address nobody vouches for is never paid unasked, whatever the amount, so an attacker who is flagged and switches to a fresh address is back to being held. A plain blocklist doesn't have this property, and a threat feed such as Blockaid or Chainabuse is checked off chain, where a hijacked agent can skip it; this check runs inside `agentPay`.
 - **One approval doesn't open everyone's vault.** An owner who approves a payee vouches once; another owner who asks for two vouches is still asked.
 - **An approval never overrides a flag.** If a payee is flagged while a payment to it waits, approving that payment pays nothing.
 
@@ -157,7 +157,7 @@ What it costs: a payment to an unlisted payee reads the Sentinel (about 161,000 
 
 ### At scale: three scam campaigns against 100 owners
 
-[`contracts/test/Campaign.t.sol`](../contracts/test/Campaign.t.sol) runs each campaign twice on the real contracts: with the Sentinel, and with vaults that decide alone (same caps, same approval queue, nothing shared). It assumes 4 owners in 100 approve a scam when asked. Full method: [campaign results](campaign-results.md).
+[`contracts/test/Campaign.t.sol`](../contracts/test/Campaign.t.sol) simulates each campaign twice on the real contracts: with the Sentinel, and with vaults that decide alone (same caps, same approval queue, nothing shared). It assumes 4 owners in 100 approve a scam when asked. Full method: [campaign results](campaign-results.md).
 
 | Campaign | Vaults decide alone | With the Sentinel |
 |---|---|---|

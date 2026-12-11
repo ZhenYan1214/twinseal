@@ -12,8 +12,8 @@ TwinSeal is a vault on QDay Aevum that pays only what its owner sealed, with a w
 - **Contracts on Aevum (chain 44005), source-verified:** vault [0xBd66DB5D8Da8982dc3c80BDE06C4a78AE92BC18F](https://explorer-test.qday.info/address/0xBd66DB5D8Da8982dc3c80BDE06C4a78AE92BC18F?tab=contract) · Sentinel [0x7efe3B6d6FC5EC57dA7d2bF40019d8A099716EDA](https://explorer-test.qday.info/address/0x7efe3B6d6FC5EC57dA7d2bF40019d8A099716EDA?tab=contract) · ML-DSA-65 verifier [0x9A6a09191dDf21CB5a123101d26eA6273a3E274b](https://explorer-test.qday.info/address/0x9A6a09191dDf21CB5a123101d26eA6273a3E274b?tab=contract)
 
 **In four numbers:**
-- **24 of 24:** a hacked shop page fooled every Claude model we ran (Haiku, Sonnet and Opus 5.5) every time. The vault refused all 24 payments; **0.00 tUSD8** was lost.
-- **1 instead of 100:** a scam address sent to 100 agents. Vaults that decide alone ask all 100 owners, and the 4 who click Approve by mistake pay. With TwinSeal, the first owner's flag answers for everyone: **1 owner asked, 0 paid**.
+- **1 instead of 100:** one owner's "no" becomes every owner's "no". Shown live on Aevum in 7 transactions (below), then simulated at scale on the real contracts: a scam address reaches 100 owners' agents one after another. Vaults that decide alone ask all 100 owners, and if 4 in 100 click Approve by mistake, 4 pay. With TwinSeal the first owner's flag answers for everyone: **1 owner asked, 0 paid**.
+- **24 of 24:** the mandate catches what the model can't. A hacked shop page fooled every Claude model we ran (Haiku, Sonnet and Opus 5.5) every time; the vault refused all 24 payments and **0.00 tUSD8** was lost.
 - **25 of 25:** bugs planted in the contracts, one at a time, that the tests caught. Line coverage is 100%.
 - **1.7–2.1M gas:** the ML-DSA-65 seal on Aevum, with no post-quantum precompile. It runs only when power is added, never on a payment.
 
@@ -43,10 +43,11 @@ In May 2026 an attacker sent Grok's wallet agent an NFT "gift", then an order hi
 
 - **A flag travels.** Alice rejects and flags a scam address; Bob's vault refuses it at once (`Refused · FlaggedPayee`). Bob is never asked.
 - **Trust travels too.** A shop that enough owners listed or approved can be paid by an agent whose owner never listed it, inside a small cap that owner signed.
-- **Measured at scale** ([campaigns](https://github.com/ZhenYan1214/twinseal/blob/main/docs/campaign-results.md), a Foundry test anyone can run): after one owner reports a trusted shop that was taken over, **0 of 90** agents pay it again, against 90 of 90 when vaults decide alone. Two fake owners vouching for an attacker get it at most 0.02 per victim, and only until the first report.
+- **Simulated at scale** ([campaigns](https://github.com/ZhenYan1214/twinseal/blob/main/docs/campaign-results.md), a Foundry test anyone can run): after one owner reports a trusted shop that was taken over, **0 of 90** agents pay it again, against 90 of 90 when vaults decide alone. Two fake owners vouching for an attacker get it at most 0.02 per victim, and only until the first report.
 
 ![Scam campaigns against 100 owners](https://raw.githubusercontent.com/ZhenYan1214/twinseal/main/docs/assets/campaign.png)
 
+- **Why not a blocklist** (Blockaid, Chainabuse)? Threat feeds are advisory and checked off chain, so a hijacked agent simply skips them. TwinSeal's check runs inside `agentPay`, where the agent can't skip it, and it works the other way round too: an address nobody vouches for is held, so a scammer who switches to a fresh address gains nothing.
 - **Rules that resist gaming:** one flag outweighs any number of vouches, so fake owners can't vouch a scam back in. An address nobody vouches for is never paid unasked, so switching to a fresh address gains nothing. The owner's own list always wins.
 
 ## Evidence
@@ -119,7 +120,7 @@ Adding power (a mandate, a withdrawal, a key change) takes the wallet and the po
 ## What I got wrong
 
 - **I expected injected comments to fool Claude.** They fooled no model, in 60 runs. The real risk was a hacked shop page, which fooled it every time, so the demo and the numbers now lead with that.
-- **My first pitch was spending caps.** Then I found a near-identical vault on Arc (ngjupeng/leash) and the same caps in Base, Safe and MetaMask. I renamed the project, named those projects in the comparison, and built shared defense, which none of them do.
+- **My first pitch was spending caps.** Then I found the same caps in Base, Safe, MetaMask and other agent vaults. So I named them in the comparison and built what none of them do: shared defense.
 - **The live demo failed on Aevum's public RPC.** Calls sometimes took longer than viem's 10-second default, so demo steps failed. Server calls now get 20 seconds per try with two retries; a retried send resends the same signed transaction, so it can't pay twice.
 
 ## Limits

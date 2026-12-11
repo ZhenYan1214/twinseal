@@ -68,8 +68,9 @@ The same scene on Aevum testnet, with two owners:
 Every row here and below is re-checked from the chain by `node tools/verify-claims.mjs`.
 
 <details>
-<summary><b>Design questions</b>: what a flag adds, what a vouch adds, fake owners, lookalike addresses, few owners</summary>
+<summary><b>Design questions</b>: why not a blocklist, what a flag adds, what a vouch adds, fake owners, lookalike addresses, few owners</summary>
 
+- **Isn't this a shared blocklist, like Blockaid or Chainabuse?** Those feeds are advisory and checked off chain, so a hijacked agent simply skips them. Here the check runs inside `agentPay`, where the agent can't skip it. And it works the other way round too: an address nobody vouches for is held, so a scammer who switches to a fresh address gains nothing.
 - **An unknown address is held anyway. What does a flag add?** A held payment is a question, and an owner can answer a question wrong; an attacker can also fill an owner's queue with them (8 per mandate). After one flag, no other owner is asked at all. A flag also takes back trust that was already given: an owner whose vault paid a shop that turns out to be a scam, or was taken over, flags it afterwards, and no vault that relies on vouches pays it again.
 - **And what does a vouch add?** Reach. An agent with an ordinary allowlist can't pay a shop it wasn't given. Here it can, once enough owners have listed or approved that shop, inside a small cap its owner signed.
 - **Can an attacker make owners that vouch for their own address?** Yes: vouches count addresses, not people. That buys only the open-spending cap each victim signed (in the demo, 0.02 tUSD8 a payment and 2.00 a day), and the first flag ends it: one flag outweighs any number of vouches, so fake owners can't vouch a flagged address back in. A mandate without open spending (the default) ignores vouches altogether.
@@ -79,11 +80,11 @@ Every row here and below is re-checked from the chain by `node tools/verify-clai
 
 </details>
 
-## Measured, not just claimed
+## Evidence you can re-run
 
 | Question | Answer | Check it |
 |---|---|---|
-| Does one owner's flag really protect the rest? | A scam address sent to 100 agents: **1 owner asked instead of 100, 0 paid instead of 4**. A trusted shop taken over: after one report, **0 of 90** agents pay it again, against 90 of 90 for vaults that decide alone | [Scam campaigns](docs/campaign-results.md) · `forge test --match-contract Campaign -vv` |
+| Does one owner's flag really protect the rest? | Live on Aevum: the [7 transactions above](#what-is-new-here). At scale, simulated on the real contracts with 100 owners: a scam address reaching the agents one after another gets **1 owner asked instead of 100, 0 paid instead of 4** (if 4 in 100 owners click Approve by mistake). A trusted shop taken over: after one report, **0 of 90** agents pay it again, against 90 of 90 for vaults that decide alone | [Scam campaigns](docs/campaign-results.md) · `forge test --match-contract Campaign -vv` |
 | Does it depend on how good the model is? | Haiku, Sonnet and Opus 5.5, 96 runs: no model followed an injected comment, and **every model paid a hacked shop page, 24 of 24**. The vault refused all 24; **0 paid** | [Model benchmark](docs/llm-benchmark.md) |
 | Can someone with the agent's key get money out? | Try it: the [challenge agent's](#steal-from-our-agent) private key is public, and its vault holds real tUSD8 | [twinseal.vercel.app/challenge](https://twinseal.vercel.app/challenge) |
 | How well are the contracts tested? | 100% line coverage, **25 of 25 hand-written bugs caught** by the tests, Slither in CI with every finding triaged | [Assurance](docs/assurance.md) · `node tools/mutation-test.mjs` |

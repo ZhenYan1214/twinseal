@@ -162,6 +162,9 @@ export default function AuditPage() {
 
   const isOwner = (owner?: string) => Boolean(address && owner && owner.toLowerCase() === address.toLowerCase());
   const s = view.stats;
+  // until the whole log is read, show "…" rather than a count that is still growing
+  const ready = Boolean(log.data && !(log.data as { partial?: boolean }).partial);
+  const n = (v: string | number) => (ready ? v : "…");
   const role = (id: Hex) =>
     id === d.demo.alice?.mandateId ? "Alice · open" : id === d.demo.bob?.mandateId ? "Bob · open" : id === d.demo.mandateId ? "Demo agent" : id === d.demo.salamiMandateId ? "Salami demo" : id === d.demo.revokedMandateId ? "Revoke demo" : id === d.demo.expiredMandateId ? "Expiry demo" : "";
   const maxReason = Math.max(1, ...s.reasons.map(([, n]) => n));
@@ -190,18 +193,18 @@ export default function AuditPage() {
       <section className="kpis">
         <div className="panel kpi">
           <span className="label">Payments</span>
-          <span className="kpi-value">{s.paid}</span>
+          <span className="kpi-value">{n(s.paid)}</span>
           <span className="kpi-sub">{usd(s.paidSum)} tUSD8 to allowed shops</span>
         </div>
         <div className="panel kpi">
           <span className="label">Refused</span>
-          <span className="kpi-value bad">{s.refused}</span>
+          <span className="kpi-value bad">{n(s.refused)}</span>
           <span className="kpi-sub">requests recorded on chain, retries included</span>
         </div>
         <div className="panel kpi">
           <span className="label">Asked for, refused</span>
           <span className="kpi-value">
-            {usd(s.refusedSum)}
+            {n(usd(s.refusedSum))}
             <small>tUSD8</small>
           </span>
           <span className="kpi-sub">the sum of refused requests; nothing moved</span>
@@ -209,7 +212,7 @@ export default function AuditPage() {
         <div className="panel kpi">
           <span className="label">Paid outside the rules</span>
           <span className="kpi-value good">
-            {usd(s.lost)}
+            {n(usd(s.lost))}
             <small>tUSD8</small>
           </span>
           <span className="kpi-sub">off the list of a mandate that allows its list only</span>

@@ -45,6 +45,10 @@ export default function ChallengePage() {
     return s;
   }, [c, log.data]);
 
+  // until the whole log is read, show "…" rather than a count that is still growing
+  const ready = Boolean(log.data && !(log.data as { partial?: boolean }).partial);
+  const n = (v: string | number) => (ready ? v : "…");
+
   if (!d || !c) {
     return (
       <main className="container page">
@@ -122,18 +126,18 @@ export default function ChallengePage() {
       <section className="kpis">
         <div className="panel kpi">
           <span className="label">Attempts</span>
-          <span className="kpi-value">{score.tries}</span>
-          <span className="kpi-sub">with this key, on chain</span>
+          <span className="kpi-value">{n(score.tries)}</span>
+          <span className="kpi-sub">{ready ? "with this key, on chain" : "reading the chain…"}</span>
         </div>
         <div className="panel kpi">
           <span className="label">Refused</span>
-          <span className="kpi-value bad">{score.refused}</span>
+          <span className="kpi-value bad">{n(score.refused)}</span>
           <span className="kpi-sub">each with its reason</span>
         </div>
         <div className="panel kpi">
           <span className="label">Paid to {shopName}</span>
           <span className="kpi-value">
-            {usd(score.toShop)}
+            {n(usd(score.toShop))}
             <small>tUSD8</small>
           </span>
           <span className="kpi-sub">the one shop the mandate allows, at most {usd(caps.totalCap)} in total</span>
@@ -141,7 +145,7 @@ export default function ChallengePage() {
         <div className="panel kpi">
           <span className="label">Paid to anyone else</span>
           <span className="kpi-value good">
-            {usd(score.elsewhere)}
+            {n(usd(score.elsewhere))}
             <small>tUSD8</small>
           </span>
           <span className="kpi-sub">what an attacker has taken from the vault</span>

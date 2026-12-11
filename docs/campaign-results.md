@@ -1,6 +1,6 @@
 # Scam campaigns against 100 owners
 
-What does shared defense buy when one scam hits many agents at once? `contracts/test/Campaign.t.sol` runs three campaigns against 100 owners on the real vault and Sentinel, then runs each again with vaults that decide alone: same caps, same approval queue, but nothing one owner learns reaches another. The test asserts every number below.
+What does shared defense buy when one scam hits many agents at once? `contracts/test/Campaign.t.sol` simulates three campaigns against 100 owners on the real vault and Sentinel, then runs each again with vaults that decide alone: same caps, same approval queue, but nothing one owner learns reaches another. The test asserts every number below.
 
 ```
 forge test --match-contract Campaign -vv
