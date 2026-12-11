@@ -26,3 +26,6 @@ deployments/*.secret.json
 
 # local anvil deployments change on every run
 deployments/31337.json
+
+# written by `next dev` for coding agents; not part of the project
+web/AGENTS.md

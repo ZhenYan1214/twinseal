@@ -225,7 +225,8 @@ make dev            # http://localhost:3000
 | [Model benchmark](docs/llm-benchmark.md) | Haiku, Sonnet and Opus 5.5 against four kinds of attack, 96 runs; every run in [the JSON](docs/llm-benchmark.json) |
 | [Scam campaigns](docs/campaign-results.md) | Three campaigns against 100 owners, with and without shared defense |
 | [Assurance](docs/assurance.md) | Slither triage, coverage, and mutation testing |
-| [Live-model results](docs/llm-injection-results.md) | Method and results of the Claude injection runs; full transcripts in [the JSON](docs/llm-injection-results.json) |
+| [First live-model run](docs/llm-injection-results.md) | The earlier 20-run test with Opus 5.5 alone, before the benchmark; transcripts in [the JSON](docs/llm-injection-results.json) |
+| [Security](SECURITY.md) | What is in scope, the published challenge key, and how to report a vulnerability |
 | [Verifier port](contracts/lib/ETHDILITHIUM/PORTING.md) | What changed from ZKNox's verifier, and what was checked on Aevum |
 
 **Limits, briefly:** the vault checks where money goes and how much, not whether a purchase is wise. Vouches and flags count owner addresses, not people, so open spending keeps its own small caps and one flag is enough to stop it. The verifier is not audited. Details in [assumptions and limitations](docs/DETAILS.md#assumptions-and-limitations).
