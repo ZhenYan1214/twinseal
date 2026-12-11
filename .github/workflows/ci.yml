@@ -34,6 +34,26 @@ jobs:
       - name: ML-DSA-65 verifier tests (NIST KAT and ACVP)
         run: cd contracts/lib/ETHDILITHIUM && forge test --match-path "test/dilithium65*" --gas-limit 18446744073709551615
 
+  # Static analysis of the deployed contracts (TwinSealVault, Sentinel). Every finding Slither 0.11.6 reports
+  # today is triaged in docs/assurance.md; contracts/slither.config.json excludes only those detectors.
+  # Slither exits non-zero on any finding left (fail_on: pedantic), so a new finding turns CI red.
+  slither:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.8.5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Slither (pinned)
+        run: python -m pip install slither-analyzer==0.11.6 crytic-compile==0.4.2
+      - name: Slither (fails on any untriaged finding)
+        run: cd contracts && slither . --config-file slither.config.json
+
   web:
     runs-on: ubuntu-latest
     steps:
@@ -45,4 +65,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r typecheck
+      - name: SDK unit tests (lookalike payees)
+        run: pnpm --filter @twinseal/sdk test:unit
       - run: pnpm build

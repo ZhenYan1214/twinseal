@@ -1,0 +1,5 @@
+{
+  "filter_paths": "lib/|test/|src/mocks/",
+  "detectors_to_exclude": "incorrect-equality,shadowing-local,calls-loop,reentrancy-benign,reentrancy-events,timestamp,cyclomatic-complexity",
+  "fail_on": "pedantic"
+}
