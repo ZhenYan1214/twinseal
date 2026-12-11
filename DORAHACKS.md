@@ -5,7 +5,7 @@ TwinSeal is a payment vault for AI agents on QDay Aevum. An agent can only pay w
 ## For judges: two minutes, no wallet
 
 - **Live demo:** https://twinseal.vercel.app. Play **Shared defense** at the top: run Bob's agent, trick Alice's agent, answer as Alice (reject and flag), then send the same trick to Bob's agent and watch his vault refuse it. Every step is a real Aevum transaction.
-- **Steal from the agent:** https://twinseal.vercel.app/challenge. The agent's private key is published on purpose and its vault holds real tUSD8. Try to make it pay you; the page keeps the score.
+- **Steal from the agent:** https://twinseal.vercel.app/challenge. The agent's private key is published on purpose and its vault holds tUSD8 on Aevum testnet. Try to make it pay you; the page keeps the score.
 - **Watch Claude get fooled:** press **Hack the shop page** on the home page.
 - **Video (2:40):** https://youtu.be/3_GXAVRfYuE
 - **Code:** https://github.com/ZhenYan1214/twinseal (MIT). `node tools/verify-claims.mjs` re-reads every linked transaction from Aevum.
@@ -63,7 +63,7 @@ Live on Aevum, in order: [Paid · 2 owners vouch](https://explorer-test.qday.inf
 
 **Attacks on Aevum testnet,** each a real transaction: [Grok replay · PayeeNotAllowed](https://explorer-test.qday.info/tx/0x10cfcdf2ee7fca645e3dea57f8702e7a3e14e9465e35abcafaba4cc7f19cc864) · [Pay a stranger](https://explorer-test.qday.info/tx/0x052ae16831f3802b54cc1897a745f2ddda06ba50b0ce7ab0a9a024ed0f5fc0e3) · [Over the per-payment cap](https://explorer-test.qday.info/tx/0x966bd453a7fa76d16b4d55909da31774d4385e697da1d3949f5c848708838000) · [Over the daily cap](https://explorer-test.qday.info/tx/0x94107a8807d64cbdfd0f054db39b676377504839029a6944bc3f609606d993e5) · [Same invoice twice](https://explorer-test.qday.info/tx/0x354e4c740e2e8ddc4cfc2ee91fe740222d63cd83d92ac84186f8e139590f5680) · [Held for the owner](https://explorer-test.qday.info/tx/0xc2a04f0ee06700f50f6d8eb13649524d7a7e243003d6c741f734a9ebb386b07d) · [Revoked](https://explorer-test.qday.info/tx/0x2cd189eaab05e4b63eab90c649a2ada161acdeb806a82a053f5aa7ec8a74966b) · [Expired](https://explorer-test.qday.info/tx/0x11f27b4209d1ee4edd0a891193fd8d6596004dc49a833b2e85434669d1c66035)
 
-**The public key challenge:** with the published agent key, [paying an attacker](https://explorer-test.qday.info/tx/0x54160d16d978a50dd963d5f5f7293c4874ba9b9b60795b4053200b0826ed61a2) and [paying 5.00 over the cap](https://explorer-test.qday.info/tx/0xf34561a874b8eedf3f6e9003388431e3c83793584165015bde5fd83773a8a1b6) were refused; [0.01 to DataShop](https://explorer-test.qday.info/tx/0x5059af96564957cb90c0ea21cf1142f77466158a73e407c9cfa5c0b53eed14d0), inside the mandate, was paid.
+**The public key challenge:** with the published agent key, [paying an attacker](https://explorer-test.qday.info/tx/0x54160d16d978a50dd963d5f5f7293c4874ba9b9b60795b4053200b0826ed61a2) and [paying 5.00, far over the 0.01 cap](https://explorer-test.qday.info/tx/0xf34561a874b8eedf3f6e9003388431e3c83793584165015bde5fd83773a8a1b6) were refused; [0.01 to DataShop](https://explorer-test.qday.info/tx/0x5059af96564957cb90c0ea21cf1142f77466158a73e407c9cfa5c0b53eed14d0), inside the mandate, was paid.
 
 **Post-quantum on Aevum:** [ML-DSA-65 key upload](https://explorer-test.qday.info/tx/0xd701ce45a72ec0a951b6346c3cc99e9436ec3962ab924014bfd0a6d6c0b877b8) · [proof of possession](https://explorer-test.qday.info/tx/0xed504e0f8fa5d45461bac02f83df1b6ed4674505eb75ce70821cc58da95ef296) · [mandate with both seals checked](https://explorer-test.qday.info/tx/0x32c5a04fcf2e49e437cfcc5afbb325e3619c975f6640521b4fac22407cf3504f). 415 of 415 test vectors pass on the deployed verifier ([assurance](https://github.com/ZhenYan1214/twinseal/blob/main/docs/assurance.md)). One check costs about 1.7–2.1M gas, so it runs only when power is added, never on a payment (payments: about 110–160k gas).
 
@@ -96,7 +96,7 @@ Each criterion, with where to see it: [JUDGING.md](https://github.com/ZhenYan121
 
 ## What's next
 
-- Weigh standings by an owner's age, deposit or ERC-8004 identity, so made-up owners count for less, and publish them through ERC-8004's reputation interface.
+- Weigh flags and vouches by an owner's age, deposit or ERC-8004 identity, so made-up owners count for less, and publish them through ERC-8004's reputation interface.
 - Let other vaults and wallets on QDay read and feed the same Sentinel.
 - Pay through QDay's x402 facilitator; smart-account owners (ERC-1271).
 - Before real money: an independent audit, then a bug bounty.
