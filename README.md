@@ -39,7 +39,7 @@
 
 ## What is new here
 
-Every other spending limit protects one wallet at a time. A scam that fails against one owner is simply tried on the next, and each owner has to catch it alone. TwinSeal vaults share what their owners decide, on chain:
+Today's agent spending limits (Base, Safe, MetaMask, Circle, Leash) each protect one wallet. A scam that fails against one owner is simply tried on the next, and each owner has to catch it alone. TwinSeal vaults share what their owners decide, on chain:
 
 | An owner does this | Every other owner's vault |
 |---|---|
@@ -48,14 +48,6 @@ Every other spending limit protects one wallet at a time. A scam that fails agai
 | Nothing yet: an address nobody has decided about | Holds the payment for the owner. A fresh address is never paid unasked |
 
 The owner's own list always wins, and sharing is off unless the owner signs it into the mandate. How it works, and what it can't do: [shared defense](docs/DETAILS.md#shared-defense).
-
-**What a careful reader asks**
-
-- **An unknown address is held anyway. What does a flag add?** A held payment is a question, and an owner can answer a question wrong; an attacker can also fill an owner's queue with them (8 per mandate). After one flag, no other owner is asked at all. A flag also takes back trust that was already given: an owner whose vault paid a shop that turns out to be a scam, or was taken over, flags it afterwards, and no vault that relies on vouches pays it again.
-- **And what does a vouch add?** Reach. An agent with an ordinary allowlist can't pay a shop it wasn't given. Here it can, once enough owners have listed or approved that shop, inside a small cap its owner signed.
-- **Can an attacker make owners that vouch for their own address?** Yes: vouches count addresses, not people. That buys only the open-spending cap each victim signed (in the demo, 0.02 tUSD8 a payment and 2.00 a day), and the first flag ends it: one flag outweighs any number of vouches, so fake owners can't vouch a flagged address back in. A mandate without open spending (the default) ignores vouches altogether.
-- **Can a fake owner flag an honest shop?** Yes. One flag outweighs any number of vouches, so a made-up owner can stop agents from paying a shop through open spending, the trade-off for making a flag impossible to vouch away. It never touches a shop an owner listed: that owner's agent keeps paying it, and an owner who wants it back adds it to their list. Weighting standings by deposit, age or identity is on the roadmap.
-- **Does it work with few owners?** With nobody else, the vault is an ordinary strict mandate: listed payees are paid, the rest is held or refused. Each owner who joins adds shops agents can reach and addresses they refuse. Alice and Bob are demo owners; anyone can join from the site's [Your mandate](https://twinseal.vercel.app/mandate) page, or through the SDK and the MCP server.
 
 The same scene on Aevum testnet, with two owners:
 
@@ -68,6 +60,17 @@ The same scene on Aevum testnet, with two owners:
 | Another new address: Alice approves it, so her vault pays it | Paid · Alice vouches | [`0x0039e1…`](https://explorer-test.qday.info/tx/0x0039e13547d9c02145f2339133838e7040ca333b440b06f80fce8afaf3f81e00) |
 | She finds out it was a scam and reports it (`flagPayee`) | Her vouch becomes a flag | [`0xc12e29…`](https://explorer-test.qday.info/tx/0xc12e29803f38e7d5f3e9b3400f7d7840f76475711f4976e2ac6d5658e377b276) |
 | That address reaches Bob's agent | Refused · FlaggedPayee | [`0x60fae9…`](https://explorer-test.qday.info/tx/0x60fae96667594e4396c17a10c03168d8ac2b8915979388063fd4280e25c48bdb) |
+
+<details>
+<summary><b>Design questions</b>: what a flag adds, what a vouch adds, fake owners, few owners</summary>
+
+- **An unknown address is held anyway. What does a flag add?** A held payment is a question, and an owner can answer a question wrong; an attacker can also fill an owner's queue with them (8 per mandate). After one flag, no other owner is asked at all. A flag also takes back trust that was already given: an owner whose vault paid a shop that turns out to be a scam, or was taken over, flags it afterwards, and no vault that relies on vouches pays it again.
+- **And what does a vouch add?** Reach. An agent with an ordinary allowlist can't pay a shop it wasn't given. Here it can, once enough owners have listed or approved that shop, inside a small cap its owner signed.
+- **Can an attacker make owners that vouch for their own address?** Yes: vouches count addresses, not people. That buys only the open-spending cap each victim signed (in the demo, 0.02 tUSD8 a payment and 2.00 a day), and the first flag ends it: one flag outweighs any number of vouches, so fake owners can't vouch a flagged address back in. A mandate without open spending (the default) ignores vouches altogether.
+- **Can a fake owner flag an honest shop?** Yes. One flag outweighs any number of vouches, so a made-up owner can stop agents from paying a shop through open spending, the trade-off for making a flag impossible to vouch away. It never touches a shop an owner listed: that owner's agent keeps paying it, and an owner who wants it back adds it to their list. Weighting standings by deposit, age or identity is on the roadmap.
+- **Does it work with few owners?** With nobody else, the vault is an ordinary strict mandate: listed payees are paid, the rest is held or refused. Each owner who joins adds shops agents can reach and addresses they refuse. Alice and Bob are demo owners; anyone can join from the site's [Your mandate](https://twinseal.vercel.app/mandate) page, or through the SDK and the MCP server.
+
+</details>
 
 ## Why it matters
 

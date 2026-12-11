@@ -8,11 +8,11 @@ TwinSeal is a spending mandate for AI agents, enforced by a contract on QDay Aev
 
 Three things set it apart:
 
-1. **Vaults share what their owners decide.** Every other spending limit protects one wallet at a time, so a scam that fails against one owner is tried again on the next. Here, when an owner rejects a payment and flags the address, every other owner's vault that relies on vouches refuses that address at once (unless that owner listed it), and the owner is never asked. Trust travels the same way: a shop that enough owners listed or approved can be paid by an agent whose owner never listed it, inside a small cap. See [Shared defense](#shared-defense).
+1. **Vaults share what their owners decide.** Today's agent spending limits (Base, Safe, MetaMask, Circle, Leash) each protect one wallet, so a scam that fails against one owner is tried again on the next. Here, when an owner rejects a payment and flags the address, every other owner's vault that relies on vouches refuses that address at once (unless that owner listed it), and the owner is never asked. Trust travels the same way: a shop that enough owners listed or approved can be paid by an agent whose owner never listed it, inside a small cap. See [Shared defense](#shared-defense).
 2. **Every grant of power carries two seals:** your normal wallet signature (ECDSA) and a post-quantum one (ML-DSA-65). The ML-DSA-65 signature is verified fully on chain by a contract, with no precompile, on Aevum's Shanghai EVM. That's QDay's hybrid-signing rule, applied to giving an agent power over money.
 3. **Every refused payment stays on chain as evidence.** A payment outside the mandate doesn't revert: it moves nothing and emits `Refused(reason)`. So you can see, in the explorer, every time your agent was talked into something.
 
-We ran Claude (Opus 5.5) as the purchasing agent 20 times, on a local chain. It ignored every injected comment (0 of 10), but when the shop's own page was hacked it paid the attacker every time (10 of 10). The vault refused all 10 ([results](llm-injection-results.md)).
+We ran Claude (Opus 5.5) as the purchasing agent 20 times, on a local chain. It ignored every injected comment (0 of 10), but when the shop's own page was hacked, no model could have told: it paid the attacker every time (10 of 10). The vault refused all 10 ([results](llm-injection-results.md)).
 
 - **Try it:** the live demo (link under [Demo](#demo)): press a button and try to trick the agent, no wallet needed. Or [run it yourself](#run-it-yourself) in a few minutes.
 - **Track:** Native AI Assistants, QDay Aevum Builder Challenge #1.
@@ -232,16 +232,18 @@ The demo's other buttons (one control case and ten attacks), and what the vault 
 - **Aevum specifics handled:** legacy (type 0) transactions, reading events in 1,000-block chunks, the real tUSD8 (6 decimals). Aevum is a zkEVM (cdk-erigon) whose `EXTCODEHASH` is a Poseidon hash, not keccak256; the upstream verifier could not deploy there, so it now checks its Keccak helper by the keccak256 of the code itself. On Aevum testnet the verifier is deployed, and key upload and on-chain verification run as real transactions inside the zkEVM's limits ([transactions](#demo), [PORTING.md](../contracts/lib/ETHDILITHIUM/PORTING.md)).
 - **Failure handling:** the agent API simulates every call before sending it and reports reverts by their error name. Rate limits per IP and per day (per server instance) slow down anyone trying to drain the public demo's gas wallet; sends retry when two instances pick the same nonce.
 
-Gas, measured on a local Shanghai EVM with `make e2e`:
+Gas on Aevum testnet, from the transactions linked in this document:
 
 | Step | Gas |
 |---|---|
-| Paid (first payment of a new invoice, which records the ref) | about 110,000–130,000 |
-| Refused | about 33,000–45,000 |
-| Paid to an unlisted payee that enough owners vouch for | about 130,000–145,000 |
+| Paid (to a listed payee) | about 110,000–150,000 |
+| Refused | about 33,000–120,000 (a long memo costs more) |
+| Paid to an unlisted payee that enough owners vouch for | about 161,000 |
 | Held for the owner | about 190,000–235,000 |
-| Reject and flag | about 120,000 |
-| Refused because other owners flagged the payee | about 57,000–75,000 |
+| Owner approves a held payment, and it is paid | about 232,000 |
+| Reject and flag | about 119,000 |
+| Report a payee the vault paid (`flagPayee`) | about 41,000 |
+| Refused because an owner flagged the payee | about 75,000 |
 | Verify one ML-DSA-65 signature (execution) | about 1,560,000 |
 | Upload a post-quantum public key, once per owner (whole transaction, including ~40 KB of calldata) | about 8,870,000 |
 
