@@ -59,6 +59,25 @@ export const aevumDeployment = {
       "openTrust": "2"
     }
   },
+  "challenge": {
+    "agent": "0x47FA9F9C5F44C2243986cE35C640143a1f91b07f",
+    "agentPrivateKey": "0x71947bf2f4e83e92ffaf6d0ccdb1715523aa7d231a4f8ca238f53153bad2b5ea",
+    "mandateId": "0xbffa6d3e770dca76fdefaba982d9254f9b8b0ecfec6c4b5118f95aaee6b2f7f8",
+    "owner": "0x2ccb42B46e63BdA5eecc216bFDFC7a4a26A2e841",
+    "payees": [
+      "0xf0B3713b66D22bEf87A94e273653CB964957Be39"
+    ],
+    "caps": {
+      "perPaymentCap": "10000",
+      "dailyCap": "50000",
+      "totalCap": "200000",
+      "approvalThreshold": "10000",
+      "openCap": "0",
+      "openDailyCap": "0",
+      "openTrust": "0"
+    },
+    "validUntil": 1804746211
+  },
   "txs": {
     "f1600Helper": "0x0e04d79a2d781fe8ca3db680d010779a2f7a01e76c7cba6d57ba116a27d19757",
     "pqVerifier": "0x9658b7ad9d3783886050c2803dbe0dab1a8cc0d6040fa3869b70c5280d76ff3c",
@@ -82,6 +101,8 @@ export const aevumDeployment = {
     "setPqKeyBob": "0xd9ba40d06b5212087dcafb560eb92fafb8c356fde9c6f1133715c165707860cf",
     "approveBob": "0xf792f2c9f025b710a9df153dc047acb9e4fe29de40e18b8106ca4a47307bacce",
     "depositBob": "0x2a4e7654179a3dce57b2efca70e6376ae5791ff0f86e9c05fbb9b831ba4cf404",
-    "createMandateBob": "0x93100aec38565f6549764844df9b834895efb97dc95f6bf8cb77b5aca2aad6cc"
+    "createMandateBob": "0x93100aec38565f6549764844df9b834895efb97dc95f6bf8cb77b5aca2aad6cc",
+    "createMandateChallenge": "0x7945830e4305f293cd3b1f053b9d6bf7244f8bf16130daf55e9071675ca35386",
+    "gasChallengeAgent": "0xc76ad3cb2c14706f4267e3cb68fa1a0bffb2782d3ce40357f30e6926b5383b9c"
   }
 } as const;

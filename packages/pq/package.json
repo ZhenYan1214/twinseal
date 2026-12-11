@@ -16,6 +16,7 @@
     "deploy:local": "node scripts/deploy.mjs",
     "deploy": "node scripts/deploy.mjs",
     "setup-demo": "node scripts/setup-demo.mjs",
+    "setup-challenge": "node scripts/setup-challenge.mjs",
     "web-env": "node scripts/web-env.mjs",
     "check-wallets": "node scripts/check-wallets.mjs"
   },

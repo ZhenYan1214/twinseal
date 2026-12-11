@@ -38,6 +38,16 @@ export interface TwinSealDeployment {
     bob?: SideOwner;
     openCaps?: OpenCaps;
   };
+  /** The public challenge: an agent whose private key is published on purpose, with a small mandate. */
+  challenge?: {
+    agent: Address;
+    agentPrivateKey: Hex;
+    mandateId: Hex;
+    owner: Address;
+    payees: readonly Address[];
+    caps: OpenCaps;
+    validUntil: number;
+  };
 }
 
 function parse(raw: string | undefined): TwinSealDeployment | undefined {

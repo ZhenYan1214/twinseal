@@ -37,7 +37,7 @@ for (const [chainId, key] of Object.entries(NETWORK_OF)) {
   const d = readDeployment(chainId);
   if (!d.vault || !d.demo) continue;
   found.push(key.toLowerCase());
-  const pub = { vault: d.vault, sentinel: d.sentinel, verifier: d.pqVerifier, token: d.token, deployBlock: d.deployBlock, demo: d.demo, txs: d.txs };
+  const pub = { vault: d.vault, sentinel: d.sentinel, verifier: d.pqVerifier, token: d.token, deployBlock: d.deployBlock, demo: d.demo, challenge: d.challenge, txs: d.txs };
   if (key === "AEVUM") {
     writeFileSync(
       join(root, "web/src/lib/deployment.aevum.ts"),
