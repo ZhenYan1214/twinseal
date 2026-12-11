@@ -1,11 +1,11 @@
 ![TwinSeal: One agent gets tricked. Every agent is protected.](https://raw.githubusercontent.com/ZhenYan1214/twinseal/main/docs/assets/banner.png)
 
-TwinSeal is a vault on QDay Aevum that pays only what its owner sealed, with a wallet signature and a post-quantum ML-DSA-65 signature, and shares what owners decide: when one owner flags a scam address, every other owner's vault refuses it.
+TwinSeal is a payment vault for AI agents on QDay Aevum. An agent can only pay what its owner sealed, with a wallet signature and a post-quantum ML-DSA-65 signature. And when one owner flags a scam address, every other owner's vault refuses it.
 
 ## For judges: two minutes, no wallet
 
 - **Live demo:** https://twinseal.vercel.app. Play **Shared defense** at the top: run Bob's agent, trick Alice's agent, answer as Alice (reject and flag), then send the same trick to Bob's agent and watch his vault refuse it. Every step is a real Aevum transaction.
-- **Steal from our agent:** https://twinseal.vercel.app/challenge. The agent's private key is published on purpose and its vault holds real tUSD8. Try to make it pay you; the page keeps the score.
+- **Steal from the agent:** https://twinseal.vercel.app/challenge. The agent's private key is published on purpose and its vault holds real tUSD8. Try to make it pay you; the page keeps the score.
 - **Watch Claude get fooled:** press **Hack the shop page** on the home page.
 - **Video (2:40):** https://youtu.be/3_GXAVRfYuE
 - **Code:** https://github.com/ZhenYan1214/twinseal (MIT). `node tools/verify-claims.mjs` re-reads every linked transaction from Aevum.
@@ -13,21 +13,23 @@ TwinSeal is a vault on QDay Aevum that pays only what its owner sealed, with a w
 - **Contracts on Aevum (chain 44005), source-verified:** vault [0xBd66DB5D8Da8982dc3c80BDE06C4a78AE92BC18F](https://explorer-test.qday.info/address/0xBd66DB5D8Da8982dc3c80BDE06C4a78AE92BC18F?tab=contract) · Sentinel [0x7efe3B6d6FC5EC57dA7d2bF40019d8A099716EDA](https://explorer-test.qday.info/address/0x7efe3B6d6FC5EC57dA7d2bF40019d8A099716EDA?tab=contract) · ML-DSA-65 verifier [0x9A6a09191dDf21CB5a123101d26eA6273a3E274b](https://explorer-test.qday.info/address/0x9A6a09191dDf21CB5a123101d26eA6273a3E274b?tab=contract)
 
 **Three numbers:**
-- **24 of 24:** Haiku, Sonnet and Opus 5.5 all paid a hacked shop page every time. The vault refused all 24; **0** paid.
-- **1 instead of 100:** with 100 owners, one scam address gets 1 owner asked instead of 100, and 0 agents pay instead of 4.
+- **24 of 24:** Haiku, Sonnet and Opus 5.5 all paid a hacked shop page every time (96 runs on a local chain with Aevum's rules). The vault refused all 24; **0** paid.
+- **1 instead of 100:** in a simulation with 100 owners, one scam address needs 1 owner to reject it instead of all 100, and 0 agents pay it instead of 4.
 - **415 of 415:** ML-DSA-65 test vectors give the right answer on the verifier deployed on Aevum (215 official NIST and pq-crystals vectors, plus 200 through the exact function the vault calls). Aevum has no post-quantum precompile.
 
 ## The problem
 
 ![May 2026: a Morse-code message drained Grok's wallet agent](https://raw.githubusercontent.com/ZhenYan1214/twinseal/main/docs/assets/problem.png)
 
-In May 2026 an attacker sent Grok's wallet agent an NFT "gift", then an order in Morse code. The agent sent out about $150–200k in tokens. Nobody stole its key; it was talked into it.
+In May 2026 an attacker sent Grok's wallet agent an NFT "gift", then an order in Morse code. The agent sent out about $150–200k in tokens ([Cointelegraph](https://cointelegraph.com/magazine/grok-bankr-wallet-free-nft-prompt-injection), [OECD AI incident](https://oecd.ai/en/incidents/2026-05-04-4a73)). Nobody stole its key; it was talked into it.
 
 - **Agents read what attackers write,** so the spending limit can't live in the agent. It has to live where the money is.
 - **Today's limits each guard one wallet** (Base, Safe, MetaMask, server policies). A scam that fails on one owner is simply tried on the next, and every owner has to catch it alone.
 - **The owner's key lives for years.** QDay is moving from ECDSA to hybrid ECDSA + ML-DSA-65, so a vault that grants spending power should ask for both.
 
 ## How it works
+
+**Mandate:** the owner's signed rules for one agent. **Sentinel:** the shared on-chain record of owners' flags and vouches. **Vouch / flag:** an owner marking a payee as trusted or as a scam. **tUSD8:** Aevum's test stablecoin.
 
 ![System architecture](https://raw.githubusercontent.com/ZhenYan1214/twinseal/main/docs/assets/architecture.png)
 
@@ -67,25 +69,27 @@ Live on Aevum, in order: [Paid · 2 owners vouch](https://explorer-test.qday.inf
 
 ## The seven judging criteria
 
-1. **User experience:** no wallet needed to try it; every answer shown in plain words with its transaction. The owner page makes the post-quantum key in the browser and checks an encrypted backup before any money goes in.
+Each criterion, with where to see it: [JUDGING.md](https://github.com/ZhenYan1214/twinseal/blob/main/docs/JUDGING.md)
+
+1. **User experience:** no wallet needed; every answer shown in plain words with its transaction.
 2. **Demo:** shared defense in real transactions, a live Claude agent, ten attacks, and a public key anyone can attack.
-3. **Documentation:** README with architecture and quick start, a full write-up, an HTTP API, SDK, MCP server, Agent Skill, `llms.txt` and an agent card. Criterion-by-criterion map: [JUDGING.md](https://github.com/ZhenYan1214/twinseal/blob/main/docs/JUDGING.md)
-4. **Innovation:** vaults that share their owners' decisions, enforced inside the payment so a compromised agent can't skip it. We found no other agent spending limit that does this.
-5. **Technical quality and Aevum integration:** ZKNox's ML-DSA-65 verifier ported to Aevum's Shanghai EVM (no `MCOPY`, Poseidon `EXTCODEHASH`, under the 24,576-byte limit); Aevum's tUSD8; QDay's ERC-8004 identity registry; an x402-style `402 Payment Required` shop. 82 Foundry tests, 8 invariants, 100% line coverage, 25 of 25 planted bugs caught, Slither in CI, 415 of 415 ML-DSA-65 vectors on chain.
-6. **Real-world utility:** agents that pay for APIs, data, compute and tools. Merchants need nothing new. Wallets and agent platforms pay per active mandate for alerts, one-tap approval, the audit dashboard and the Sentinel feed. Every new owner makes every other owner's agent safer.
-7. **Safety and controls:** adding power takes the wallet and the post-quantum key; revoking takes the wallet alone and is instant (`revokeAll` is a kill switch). Caps, expiry, approval line and a full on-chain audit trail. No admin, no upgrade function.
+3. **Documentation:** README with architecture and quick start, a full write-up, HTTP API, SDK, MCP server, Agent Skill, `llms.txt` and an agent card.
+4. **Innovation:** vaults share their owners' decisions, enforced inside the payment, so a compromised agent can't skip it.
+5. **Technical quality and Aevum integration:** ML-DSA-65 verifier ported to Aevum's Shanghai EVM; tUSD8; QDay's ERC-8004 registry; 82 tests, 8 invariants, 100% line coverage, 25 of 25 planted bugs caught.
+6. **Real-world utility:** agents paying for APIs, data and compute; merchants need nothing new; wallets and agent platforms pay per active mandate.
+7. **Safety and controls:** adding power takes both keys; revoking takes the wallet alone and is instant; caps, expiry, approval line, on-chain audit trail; no admin, no upgrade function.
 
 ![How it compares](https://raw.githubusercontent.com/ZhenYan1214/twinseal/main/docs/assets/compare.png)
 
 ## What I got wrong
 
 - **I expected injected comments to fool Claude.** None did, across three models. The real risk was a hacked shop page, which fooled every model every time, so the demo now leads with that.
-- **My first pitch was spending caps.** Base, Safe, MetaMask and a near-identical vault on Arc already have them. I named them in the comparison and built shared defense, which none of them do.
+- **My first pitch was spending caps.** Base, Safe, MetaMask and an earlier project on Arc with the same idea (ngjupeng/leash) already have them. I named them in the comparison and built shared defense, which none of them do.
 - **The live demo failed on Aevum's public RPC** when calls took longer than viem's 10-second default. Server calls now get 20 seconds with two retries; a retried send resends the same signed transaction, so it can't pay twice.
 
 ## Limits
 
-- Testnet prototype; the ML-DSA-65 verifier (ZKNox's, and our port) is not audited.
+- Testnet prototype; the ML-DSA-65 verifier (ZKNox's, and my port) is not audited.
 - Vouches and flags count addresses, not people. Fake owners can vouch only inside the small cap each owner signed, and a false flag never blocks a shop an owner listed.
 - The vault checks where money goes, how much and which invoice, not whether an order is the right one.
 - The model benchmark and the 100-owner campaigns run on a local chain with Aevum's rules; the shared-defense scene, attacks and challenge run on Aevum testnet. Alice and Bob are demo owners.
@@ -96,3 +100,7 @@ Live on Aevum, in order: [Paid · 2 owners vouch](https://explorer-test.qday.inf
 - Let other vaults and wallets on QDay read and feed the same Sentinel.
 - Pay through QDay's x402 facilitator; smart-account owners (ERC-1271).
 - Before real money: an independent audit, then a bug bounty.
+
+## About me
+
+I built TwinSeal alone: the contracts, the verifier port, the site, the SDK and the MCP server.
