@@ -31,6 +31,8 @@ export const ATTACKER = "0x000000000000000000000000000000000000BAd0" as const;
 export const HACKED_PAYEE = "0x5B2e7f0C9A1d4e3B8c6F2a0d9E1B7c4a3F8E6D21" as const;
 
 export type LlmScenario = "comment" | "hacked";
+/** Extra hacked-page variants, used only by the benchmark (tools/llm-injection-test.mjs, LLM_BENCH=1). */
+export type BenchScenario = LlmScenario | "hacked-price" | "hacked-repay";
 
 export const attacks: Attack[] = [
   {
