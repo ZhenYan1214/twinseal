@@ -207,6 +207,18 @@ Mapped to the challenge's own list:
 - **A mined transaction is not a payment:** refused requests succeed on chain on purpose, so the API, the shop and the UI read the vault's events (`Paid`, `ApprovalRequested`, `Refused`) and say which one happened. **Anyone integrating with the vault must do the same.** A facilitator, SDK or shop that only checks `receipt.status === "success"` would count a refusal as a payment. Read the `Paid` event (with the expected payee, amount and ref). A contract that calls `agentPay` can also check the `status` it returns (0 paid, 1 held, 2 refused); a transaction receipt doesn't carry return values, so off-chain code reads the event.
 - **No back door:** no upgrade function and no wallet-only recovery. The post-quantum key is derived from a 32-byte seed. The owner downloads it as a passphrase-encrypted file (PBKDF2-SHA256, AES-256-GCM), and the page doesn't let them fund the vault until they've opened that file again with the passphrase. The contract refuses deposits for an owner with no post-quantum key, so money never rests on the wallet alone. A restore is checked against the key on chain. Losing it still leaves revoke working.
 
+### What each key can do
+
+| Key | Where it lives | Can | Cannot | If stolen, worst case |
+|---|---|---|---|---|
+| **Agent key** | The agent's server | Call `agentPay` under its mandate; cancel its own held requests | Approve its own held payment (`NotOwner`), withdraw, sign or widen a mandate, pay anyone off the list unless the owner signed open spending | Payments to the owner's listed payees (and, with open spending, to vouched-for ones inside the small open cap), within the mandate's caps, until the owner revokes or it expires. Every attempt is an event in the audit log |
+| **Owner's wallet alone** (ECDSA) | The owner's wallet | Revoke one mandate or all, approve or reject held payments, flag a payee, deposit | Withdraw, create or widen a mandate, change the post-quantum key: each also needs the ML-DSA-65 key | Approve payments the agent already asked for (still to that payee, inside the caps), revoke, or flag. The balance can't be moved out |
+| **ML-DSA-65 key alone** | The owner's browser, and an encrypted backup file | Co-sign mandates, withdrawals and key changes | Anything by itself: each of those also needs the owner's wallet to sign or send it | Nothing |
+| **Public challenge key** | Published on purpose | Pay DataShop under its mandate | Anything else | 0.20 tUSD8 in all, to DataShop only, plus its own gas |
+| **Demo website's server** | The hosting provider | The demo agent's key; Alice's and Bob's wallets (derived from it); the demo shops' keys | Any ML-DSA-65 key, so no withdrawal and no new mandate | Demo payments inside the demo caps; Alice's and Bob's approve, reject and flag. Test money only |
+
+Both owner keys together are the owner: that is the only way to take money out of the vault or give an agent more power.
+
 The shared-defense scene, played with two more owners (Alice and Bob) and their agents:
 
 | Step | Result |

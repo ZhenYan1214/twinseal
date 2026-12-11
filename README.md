@@ -19,6 +19,7 @@
   <a href="https://youtu.be/3_GXAVRfYuE"><b>Video</b></a> &nbsp;·&nbsp;
   <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
   <a href="docs/DETAILS.md"><b>Full write-up</b></a> &nbsp;·&nbsp;
+  <a href="docs/JUDGING.md">Judging criteria</a> &nbsp;·&nbsp;
   <a href="#steal-from-our-agent"><b>Steal from our agent</b></a> &nbsp;·&nbsp;
   <a href="docs/llm-benchmark.md">Model benchmark</a> &nbsp;·&nbsp;
   <a href="contracts/lib/ETHDILITHIUM/PORTING.md">Verifier port</a>
@@ -112,6 +113,21 @@ Every row here and below is re-checked from the chain by `node tools/verify-clai
 
 <p align="center"><img src="docs/assets/security.png" alt="Security model: adding power takes the wallet and the post-quantum key; removing it takes the wallet alone; the agent can only pay inside the mandate" width="100%" /></p>
 
+<details>
+<summary><b>What each key can do</b>, and the worst case if it is stolen</summary>
+
+| Key | Where it lives | Can | Cannot | If stolen, worst case |
+|---|---|---|---|---|
+| **Agent key** | The agent's server | Call `agentPay` under its mandate; cancel its own held requests | Approve its own held payment (`NotOwner`), withdraw, sign or widen a mandate, pay anyone off the list unless the owner signed open spending | Payments to the owner's listed payees (and, with open spending, to vouched-for ones inside the small open cap), within the mandate's caps, until the owner revokes or it expires. Every attempt is an event in the audit log |
+| **Owner's wallet alone** (ECDSA) | The owner's wallet | Revoke one mandate or all, approve or reject held payments, flag a payee, deposit | Withdraw, create or widen a mandate, change the post-quantum key: each also needs the ML-DSA-65 key | Approve payments the agent already asked for (still to that payee, inside the caps), revoke, or flag. The balance can't be moved out |
+| **ML-DSA-65 key alone** | The owner's browser, and an encrypted backup file | Co-sign mandates, withdrawals and key changes | Anything by itself: each of those also needs the owner's wallet to sign or send it | Nothing |
+| **Public challenge key** | Published on purpose | Pay DataShop under its mandate | Anything else | 0.20 tUSD8 in all, to DataShop only, plus its own gas |
+| **Demo website's server** | The hosting provider | The demo agent's key; Alice's and Bob's wallets (derived from it); the demo shops' keys | Any ML-DSA-65 key, so no withdrawal and no new mandate | Demo payments inside the demo caps; Alice's and Bob's approve, reject and flag. Test money only |
+
+Both owner keys together are the owner: that is the only way to take money out of the vault or give an agent more power.
+
+</details>
+
 <p align="center"><img src="docs/assets/compare.png" alt="How it compares with Base Spend Permissions, Safe, MetaMask ERC-7715, Circle and Turnkey, and Leash" width="100%" /></p>
 
 ## Demo
@@ -202,6 +218,7 @@ make dev            # http://localhost:3000
 | | |
 |---|---|
 | [Full write-up](docs/DETAILS.md) | Problem, design, shared defense, platform integration, safety, gas, business model, limits, roadmap |
+| [Judging criteria](docs/JUDGING.md) | The challenge's seven criteria, each mapped to where it can be seen and checked |
 | [Model benchmark](docs/llm-benchmark.md) | Haiku, Sonnet and Opus 5.5 against four kinds of attack, 96 runs; every run in [the JSON](docs/llm-benchmark.json) |
 | [Scam campaigns](docs/campaign-results.md) | Three campaigns against 100 owners, with and without shared defense |
 | [Assurance](docs/assurance.md) | Slither triage, coverage, and mutation testing |

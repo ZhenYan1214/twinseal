@@ -17,6 +17,18 @@ TwinSeal is a vault on QDay Aevum that pays only what its owner sealed, with a w
 - **25 of 25:** bugs planted in the contracts, one at a time, that the tests caught. Line coverage is 100%.
 - **1.7–2.1M gas:** the ML-DSA-65 seal on Aevum, with no post-quantum precompile. It runs only when power is added, never on a payment.
 
+**Where each judging criterion is answered** (full map with links: [JUDGING.md](https://github.com/ZhenYan1214/twinseal/blob/main/docs/JUDGING.md)):
+
+| Criterion | In short |
+|---|---|
+| User experience | No wallet: a three-step scene on the home page, every answer in plain words with its transaction |
+| Demo | 22 linked Aevum transactions, re-checked by one command; a live Claude agent; a public key to attack |
+| Documentation | Architecture, every environment variable, API examples, SDK, MCP server, Agent Skill, limits, roadmap |
+| Innovation | Shared defense: one owner's flag protects every owner's vault, enforced inside the payment |
+| Technical quality | Scoped mandates as session keys, Aevum's zkEVM specifics, 82 tests + 8 invariants, 100% line coverage, 25/25 planted bugs caught |
+| Real-world utility | Agents paying APIs, data and compute; per-mandate pricing; every new owner makes the rest safer |
+| Safety and controls | Two keys to add power, one to remove it; caps, approval, instant revoke, every refusal on chain |
+
 ## The problem
 
 ![May 2026: a Morse-code message drained Grok's wallet agent](https://raw.githubusercontent.com/ZhenYan1214/twinseal/main/docs/assets/problem.png)
@@ -80,6 +92,18 @@ Spending caps, allowlists and revoke are not new, and TwinSeal doesn't claim the
 
 ![Security model](https://raw.githubusercontent.com/ZhenYan1214/twinseal/main/docs/assets/security.png)
 
+**What each key can do, and the worst case if it is stolen:**
+
+| Key | Where it lives | Can | Cannot | If stolen, worst case |
+|---|---|---|---|---|
+| **Agent key** | The agent's server | Call `agentPay` under its mandate; cancel its own held requests | Approve its own held payment (`NotOwner`), withdraw, sign or widen a mandate, pay anyone off the list unless the owner signed open spending | Payments to the owner's listed payees (and, with open spending, to vouched-for ones inside the small open cap), within the mandate's caps, until the owner revokes or it expires. Every attempt is an event in the audit log |
+| **Owner's wallet alone** (ECDSA) | The owner's wallet | Revoke one mandate or all, approve or reject held payments, flag a payee, deposit | Withdraw, create or widen a mandate, change the post-quantum key: each also needs the ML-DSA-65 key | Approve payments the agent already asked for (still to that payee, inside the caps), revoke, or flag. The balance can't be moved out |
+| **ML-DSA-65 key alone** | The owner's browser, and an encrypted backup file | Co-sign mandates, withdrawals and key changes | Anything by itself: each of those also needs the owner's wallet to sign or send it | Nothing |
+| **Public challenge key** | Published on purpose | Pay DataShop under its mandate | Anything else | 0.20 tUSD8 in all, to DataShop only, plus its own gas |
+| **Demo website's server** | The hosting provider | The demo agent's key; Alice's and Bob's wallets (derived from it); the demo shops' keys | Any ML-DSA-65 key, so no withdrawal and no new mandate | Demo payments inside the demo caps; Alice's and Bob's approve, reject and flag. Test money only |
+
+Both owner keys together are the owner: that is the only way to take money out of the vault or give an agent more power.
+
 Adding power (a mandate, a withdrawal, a key change) takes the wallet and the post-quantum key. Removing it (revoke one or all, reject, flag) takes the wallet alone and is instant. The agent's key can only pay inside the mandate. Every signature is EIP-712, bound to chain 44005 and the vault, with a nonce. There is no admin, no upgrade function and no wallet-only recovery.
 
 ## Technical quality and Aevum integration
@@ -114,6 +138,7 @@ Adding power (a mandate, a withdrawal, a key change) takes the wallet and the po
 - The verifier port to Shanghai: https://github.com/ZhenYan1214/twinseal/blob/main/contracts/lib/ETHDILITHIUM/PORTING.md
 - Model benchmark (96 runs, three models): https://github.com/ZhenYan1214/twinseal/blob/main/docs/llm-benchmark.md
 - Scam campaigns against 100 owners: https://github.com/ZhenYan1214/twinseal/blob/main/docs/campaign-results.md
+- Judging criteria, each mapped to evidence: https://github.com/ZhenYan1214/twinseal/blob/main/docs/JUDGING.md
 - Assurance (Slither, coverage, mutation testing): https://github.com/ZhenYan1214/twinseal/blob/main/docs/assurance.md
 - Agent Skill for Claude: https://github.com/ZhenYan1214/twinseal/blob/main/skills/twinseal-payments/SKILL.md · for any agent: https://twinseal.vercel.app/llms.txt
 
