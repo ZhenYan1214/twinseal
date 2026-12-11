@@ -12,6 +12,7 @@
     "dev": "pnpm --filter web dev",
     "build": "pnpm --filter web build",
     "typecheck": "pnpm -r typecheck",
+    "verify": "node tools/verify-claims.mjs README.md docs/DETAILS.md",
     "check:shanghai": "node tools/check-shanghai.mjs contracts/out && node tools/check-shanghai.mjs contracts/lib/ETHDILITHIUM/out"
   },
   "pnpm": {

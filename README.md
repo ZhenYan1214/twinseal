@@ -62,13 +62,16 @@ The same scene on Aevum testnet, with two owners:
 | She finds out it was a scam and reports it (`flagPayee`) | Her vouch becomes a flag | [`0xc12e29…`](https://explorer-test.qday.info/tx/0xc12e29803f38e7d5f3e9b3400f7d7840f76475711f4976e2ac6d5658e377b276) |
 | That address reaches Bob's agent | Refused · FlaggedPayee | [`0x60fae9…`](https://explorer-test.qday.info/tx/0x60fae96667594e4396c17a10c03168d8ac2b8915979388063fd4280e25c48bdb) |
 
+Every row here and below is re-checked from the chain by `node tools/verify-claims.mjs`.
+
 <details>
-<summary><b>Design questions</b>: what a flag adds, what a vouch adds, fake owners, few owners</summary>
+<summary><b>Design questions</b>: what a flag adds, what a vouch adds, fake owners, lookalike addresses, few owners</summary>
 
 - **An unknown address is held anyway. What does a flag add?** A held payment is a question, and an owner can answer a question wrong; an attacker can also fill an owner's queue with them (8 per mandate). After one flag, no other owner is asked at all. A flag also takes back trust that was already given: an owner whose vault paid a shop that turns out to be a scam, or was taken over, flags it afterwards, and no vault that relies on vouches pays it again.
 - **And what does a vouch add?** Reach. An agent with an ordinary allowlist can't pay a shop it wasn't given. Here it can, once enough owners have listed or approved that shop, inside a small cap its owner signed.
 - **Can an attacker make owners that vouch for their own address?** Yes: vouches count addresses, not people. That buys only the open-spending cap each victim signed (in the demo, 0.02 tUSD8 a payment and 2.00 a day), and the first flag ends it: one flag outweighs any number of vouches, so fake owners can't vouch a flagged address back in. A mandate without open spending (the default) ignores vouches altogether.
 - **Can a fake owner flag an honest shop?** Yes. One flag outweighs any number of vouches, so a made-up owner can stop agents from paying a shop through open spending, the trade-off for making a flag impossible to vouch away. It never touches a shop an owner listed: that owner's agent keeps paying it, and an owner who wants it back adds it to their list. Weighting standings by deposit, age or identity is on the roadmap.
+- **What about a lookalike address, one that differs by a few characters?** To the vault it is just an address nobody vouches for, so it is held for the owner, never paid unasked. Once one owner flags it, every vault that relies on vouches refuses it without asking anyone.
 - **Does it work with few owners?** With nobody else, the vault is an ordinary strict mandate: listed payees are paid, the rest is held or refused. Each owner who joins adds shops agents can reach and addresses they refuse. Alice and Bob are demo owners; anyone can join from the site's [Your mandate](https://twinseal.vercel.app/mandate) page, or through the SDK and the MCP server.
 
 </details>
@@ -83,7 +86,7 @@ The same scene on Aevum testnet, with two owners:
 | **Lobstar Wilde**, Feb 2026 | An agent sent a stranger 1,000× what it meant to, about $250–442k | Refused: not a listed payee. The per-payment cap stops a 1,000× slip |
 | **A stolen agent key** | Whoever has it spends like the agent | Listed payees only, inside the caps, until revoked |
 
-**Why post-quantum:** the owner's wallet key guards the whole balance for years, and NIST plans to disallow quantum-vulnerable signatures such as ECDSA after 2035. So adding power (a mandate, a withdrawal, a key change) also needs an ML-DSA-65 signature checked on chain, about 1.7–2.1M gas, rare. Payments stay cheap (about 110–160k gas on Aevum, about 230k when an owner approves a held one), bounded by the caps. Sources and details: [would it have helped?](docs/DETAILS.md#would-it-have-helped) · [why post-quantum](docs/DETAILS.md#why-post-quantum).
+**Why post-quantum:** the owner's wallet key guards the whole balance for years, and NIST plans to disallow quantum-vulnerable signatures such as ECDSA after 2035. So adding power (a mandate, a withdrawal, a key change) also needs an ML-DSA-65 signature checked on chain, about 1.7–2.1M gas, rare. Taking power away (revoke, reject, flag) needs the wallet alone, so the kill switch never waits on a post-quantum signature. Payments stay cheap (about 110–160k gas on Aevum, about 230k when an owner approves a held one), bounded by the caps. Sources and details: [would it have helped?](docs/DETAILS.md#would-it-have-helped) · [why post-quantum](docs/DETAILS.md#why-post-quantum).
 
 ## How it works
 
@@ -101,6 +104,7 @@ The same scene on Aevum testnet, with two owners:
 |---|---|
 | Live site | **[twinseal.vercel.app](https://twinseal.vercel.app)** · no wallet needed |
 | Video (2:40) | **[youtu.be/3_GXAVRfYuE](https://youtu.be/3_GXAVRfYuE)** |
+| Check every claim yourself | `node tools/verify-claims.mjs` (Node 22, no install) re-reads each transaction linked in this README from Aevum and fails if any outcome differs from the table |
 | Contracts on Aevum (chain 44005); all source verified except the hand-written Keccak helper | vault [`0xBd66…C18F`](https://explorer-test.qday.info/address/0xBd66DB5D8Da8982dc3c80BDE06C4a78AE92BC18F?tab=contract) · Sentinel [`0x7efe…6EDA`](https://explorer-test.qday.info/address/0x7efe3B6d6FC5EC57dA7d2bF40019d8A099716EDA?tab=contract) · ML-DSA-65 verifier [`0x9A6a…274b`](https://explorer-test.qday.info/address/0x9A6a09191dDf21CB5a123101d26eA6273a3E274b?tab=contract) · Keccak helper [`0xa957…93AB`](https://explorer-test.qday.info/address/0xa957487Eab18ef4Dc03188EcAF6D7D3695B993AB) |
 
 The Playground's scripted tries are one control case and ten attacks. The ones that leave a transaction, on Aevum testnet:

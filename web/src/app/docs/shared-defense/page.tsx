@@ -148,6 +148,11 @@ export default function SharedDefense() {
           or identity is on the roadmap.
         </li>
         <li>
+          <strong>What about a lookalike address, one that differs by a few characters?</strong> To the vault it is just an address nobody vouches
+          for, so it is held for the owner, never paid unasked. Once one owner flags it, every vault that relies on vouches refuses it without
+          asking anyone.
+        </li>
+        <li>
           <strong>Does it work with few owners?</strong> With nobody else, the vault is an ordinary strict mandate: listed payees are paid, the rest
           is held or refused. Each owner who joins adds shops agents can reach and addresses they refuse.
         </li>
