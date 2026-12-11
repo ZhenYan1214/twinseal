@@ -12,7 +12,7 @@ Three things set it apart:
 2. **Every grant of power carries two seals:** your normal wallet signature (ECDSA) and a post-quantum one (ML-DSA-65). The ML-DSA-65 signature is verified fully on chain by a contract, with no precompile, on Aevum's Shanghai EVM. That's QDay's hybrid-signing rule, applied to giving an agent power over money.
 3. **Every refused payment stays on chain as evidence.** A payment outside the mandate doesn't revert: it moves nothing and emits `Refused(reason)`. So you can see, in the explorer, every time your agent was talked into something.
 
-We ran Claude (Opus 5.5) as the purchasing agent 20 times, on a local chain. It ignored every injected comment (0 of 10), but when the shop's own page was hacked, no model could have told: it paid the attacker every time (10 of 10). The vault refused all 10 ([results](llm-injection-results.md)).
+We ran three Claude models (Haiku, Sonnet and Opus 5.5) as the purchasing agent 96 times, on a local chain with Aevum's rules. None followed an injected comment (0 of 60), but when the shop's own page was hacked, no model could have told: every model paid the attacker or the raised price, every time (24 of 24). The vault refused all 24 ([benchmark](llm-benchmark.md); the first 20 Opus runs: [results](llm-injection-results.md)).
 
 - **Try it:** the live demo (link under [Demo](#demo)): press a button and try to trick the agent, no wallet needed. Or [run it yourself](#run-it-yourself) in a few minutes.
 - **Track:** Native AI Assistants, QDay Aevum Builder Challenge #1.
@@ -155,6 +155,18 @@ Four properties the tests pin down ([`contracts/test/OpenSpending.t.sol`](../con
 
 What it costs: a payment to an unlisted payee reads the Sentinel (about 161,000 gas when paid, 75,000 when refused as flagged); payments to listed payees don't read it.
 
+### At scale: three scam campaigns against 100 owners
+
+[`contracts/test/Campaign.t.sol`](../contracts/test/Campaign.t.sol) runs each campaign twice on the real contracts: with the Sentinel, and with vaults that decide alone (same caps, same approval queue, nothing shared). It assumes 4 owners in 100 approve a scam when asked. Full method: [campaign results](campaign-results.md).
+
+| Campaign | Vaults decide alone | With the Sentinel |
+|---|---|---|
+| One scam address, sent to all 100 agents | 100 owners asked, 4 pay | 1 owner asked, 0 pay |
+| A trusted shop is taken over; one owner reports it | 90 of 90 agents pay it again | 0 of 90 pay it again |
+| Two fake owners vouch for the attacker | | 10 small payments before the first report, 90 refused after it; no victim loses more than its 0.02 open cap |
+
+![Scam campaigns](assets/campaign.svg)
+
 What it doesn't solve is in [Assumptions and limitations](#assumptions-and-limitations): vouches and flags count owner addresses, not people. That is why open spending has its own small caps, why one flag is enough to stop automatic payment, and why a mandate without open spending (the default) ignores vouches entirely.
 
 ---
@@ -225,7 +237,9 @@ The demo's other buttons (one control case and ten attacks), and what the vault 
 
 ## Technical quality
 
-- **Contracts:** [`contracts/src/TwinSealVault.sol`](../contracts/src/TwinSealVault.sol), about 620 lines, and [`contracts/src/Sentinel.sol`](../contracts/src/Sentinel.sol), about 140, Solidity for the Shanghai EVM. 63 Foundry tests cover every rule, using a stand-in post-quantum verifier: 41 in [`TwinSealVault.t.sol`](../contracts/test/TwinSealVault.t.sol) (the mandate rules, replays of every signature type, the payee list) and 22 in [`OpenSpending.t.sol`](../contracts/test/OpenSpending.t.sol) (three owners: vouches, flags, open caps, and what one owner's decision does to another's agent). Eight invariants in [`contracts/test/TwinSealVault.invariant.t.sol`](../contracts/test/TwinSealVault.invariant.t.sol) run 128 random sequences of 150 calls each (owners, agents, anyone and an attacker, with time moving between calls) and check after every call that the vault holds exactly its owners' balances, money reaches only shops and payees an owner allowed, no cap is passed, the approval queue and invoice refs match what happened, no ref is paid twice, the Sentinel's counts equal the owners' standings, and nothing the attacker tries succeeds. The real ML-DSA-65 path runs end to end in `make e2e`: key upload, proof of possession, mandate, withdrawal, key rotation, and six attempts that must fail (another key, another sender, a replay, a key change signed by the new key alone, a mandate signed before the change, a withdrawal with the replaced key). `make stress` sends 20 visitors' attacks at once and checks that nobody gets another's result and nothing is left held. `make e2e` also runs the shared-defense path with a second owner and a second real key. The SDK has its own 17 checks against the local demo.
+- **Contracts:** [`contracts/src/TwinSealVault.sol`](../contracts/src/TwinSealVault.sol), about 620 lines, and [`contracts/src/Sentinel.sol`](../contracts/src/Sentinel.sol), about 140, Solidity for the Shanghai EVM. 82 Foundry tests cover every rule, using a stand-in post-quantum verifier: 41 in [`TwinSealVault.t.sol`](../contracts/test/TwinSealVault.t.sol) (the mandate rules, replays of every signature type, the payee list), 22 in [`OpenSpending.t.sol`](../contracts/test/OpenSpending.t.sol) (three owners: vouches, flags, open caps, and what one owner's decision does to another's agent), 14 in [`Coverage.t.sol`](../contracts/test/Coverage.t.sol) (every remaining guard and view, and three tests that mutation testing asked for) and 5 in [`Campaign.t.sol`](../contracts/test/Campaign.t.sol) (scam campaigns against 100 owners). Eight invariants in [`contracts/test/TwinSealVault.invariant.t.sol`](../contracts/test/TwinSealVault.invariant.t.sol) run 128 random sequences of 150 calls each (owners, agents, anyone and an attacker, with time moving between calls) and check after every call that the vault holds exactly its owners' balances, money reaches only shops and payees an owner allowed, no cap is passed, the approval queue and invoice refs match what happened, no ref is paid twice, the Sentinel's counts equal the owners' standings, and nothing the attacker tries succeeds. The real ML-DSA-65 path runs end to end in `make e2e`: key upload, proof of possession, mandate, withdrawal, key rotation, and six attempts that must fail (another key, another sender, a replay, a key change signed by the new key alone, a mandate signed before the change, a withdrawal with the replaced key). `make stress` sends 20 visitors' attacks at once and checks that nobody gets another's result and nothing is left held. `make e2e` also runs the shared-defense path with a second owner and a second real key. The SDK has its own 17 checks against the local demo and 15 unit tests for lookalike payees.
+- **Assurance** ([details](assurance.md)): line coverage is 100% for both contracts (branches 98.7% for the vault; the one branch left can't be reached). `tools/mutation-test.mjs` plants 25 hand-written bugs, one at a time, in a copy of the contracts (an off-by-one in a cap, a dropped check, a verifier failure read as success); the tests catch all 25. Slither 0.11.6 runs in CI: its 11 findings are triaged in the doc (no reentrancy finding on any payment path), and any new one fails the build.
+- **Every claim re-checked:** `node tools/verify-claims.mjs` reads each transaction linked in the README and this document back from Aevum and fails if any outcome differs from what the text says.
 - **On-chain ML-DSA-65:** we ported ZKNox's verifier to Aevum's Shanghai EVM: Aevum has no `MCOPY`, so we replaced it with copy loops. It still passes the NIST test vectors. Details in [`contracts/lib/ETHDILITHIUM/PORTING.md`](../contracts/lib/ETHDILITHIUM/PORTING.md).
 - **Signing in the browser and in Node:** [`packages/pq`](../packages/pq) wraps the ML-DSA-65 signer. The same code signs in the scripts and in the owner's browser.
 - **EIP-712 mandates:** the wallet signs typed data, and the mandate's id is its EIP-712 digest. The post-quantum key signs the same digest.
@@ -341,6 +355,7 @@ What to try:
 2. Press **Pay a stranger**. The vault refuses, and the refusal has its own transaction. Press **Next** to go through the other attacks.
 3. Press **Hack the shop page** (Live Claude): the attacker has replaced the shop's pay-to address. Watch Claude pay it and the vault refuse. Under **10 more ways to try**, **Your own trap** lets you write your own injection.
 4. Open **Audit log** to see every payment and refusal so far, and the Sentinel's record of every payee.
+5. Open **Challenge**: an agent whose private key is published on purpose. Send any payment you like with it, from the page or with `cast`; the scoreboard counts what the vault refused and what reached anyone but its one shop. The first attempts are in the [README](../README.md#steal-from-our-agent).
 
 ---
 
@@ -395,6 +410,7 @@ Root `.env` (deploy scripts; never committed):
 | `ANTHROPIC_API_KEY` | none | Enables Live Claude. Set a spend limit on its workspace in the Anthropic Console |
 | `LLM_BUDGET_USD`, `LLM_DAILY_BUDGET_USD` | `40`, `5` | Soft spending caps for Live Claude, per server instance |
 | `LLM_DAILY_RUN_LIMIT`, `AGENT_DAILY_RUN_LIMIT` | `30`, `300` | Runs per day, per server instance |
+| `LLM_BENCH` | off | `1` lets `tools/llm-injection-test.mjs` pick the model and the extra hacked-page attacks, and lifts the per-IP limit. Local benchmarks only; never on a public server |
 | `SHARED_DAILY_STEP_LIMIT`, `SHARED_DAILY_APPROVAL_LIMIT` | `1200`, `100` | Steps of the shared-defense scene per day, and how many of them may be approvals (an approval pays a stranger 0.001 tUSD8 that doesn't come back) |
 | `TRUSTED_IP_HEADER` | last `X-Forwarded-For` entry | The header your host sets with the client IP (Vercel: `x-vercel-forwarded-for`) |
 
@@ -473,7 +489,7 @@ Before paying, `check(mandateId, payee, amount, ref)` returns what the vault wou
 - **zkEVM limits are checked by real transactions only.** Besides gas, Aevum caps the work in one transaction (zkEVM counters), and its public RPC can't estimate them. Key upload (8.87M gas), a proof of possession and a mandate with its ML-DSA-65 check have all gone through on Aevum testnet; a future change to the verifier or the chain's limits would need the same check again.
 - **One token per vault** (tUSD8).
 - **The refusal log only covers attempts made through the vault.** Someone with the agent's key can't move vault funds, but they can send other transactions that the vault never sees. They can also fill the log with refusals, paying gas for each one.
-- **The LLM numbers are small.** 20 runs with one model; they agree with larger studies such as [AgentDojo](https://arxiv.org/abs/2406.13352), but they are a demonstration, not a benchmark.
+- **The model benchmark is a controlled test.** 96 runs over three Claude models and four kinds of attack, on a local chain with Aevum's rules ([results](llm-benchmark.md)). It agrees with larger studies such as [AgentDojo](https://arxiv.org/abs/2406.13352): models resist injected text and can't spot a page that was changed at its source. Other attacks may fool a model in other ways; the vault's answer doesn't depend on the model.
 
 ---
 

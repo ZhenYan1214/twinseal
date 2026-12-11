@@ -6,11 +6,16 @@ TwinSeal is a vault on QDay Aevum that pays only what its owner sealed, with a w
 
 - **Live demo:** https://twinseal.vercel.app. Play **Shared defense** at the top: run Bob's agent, trick Alice's agent, answer as Alice (reject and flag), then send the same trick to Bob's agent and watch his vault refuse it. Each step is a real Aevum transaction with an explorer link.
 - **Then attack it yourself:** press **Hack the shop page** to watch a live Claude agent get fooled and the vault refuse it, or write your own prompt injection under *more ways to try*.
+- **Try to steal from our agent:** https://twinseal.vercel.app/challenge. A live agent's private key is published on purpose, and its vault holds real tUSD8. Send any payment you like with it, from the page or with `cast`; the scoreboard shows what the vault refused and what reached anyone but its one shop (0.00 so far).
 - **Video (2:40):** https://youtu.be/3_GXAVRfYuE
-- **Code:** https://github.com/ZhenYan1214/twinseal (MIT). `make install && make build && make test` runs 63 vault tests, 8 invariants and 26 verifier tests.
+- **Code:** https://github.com/ZhenYan1214/twinseal (MIT). `make install && make build && make test` runs 82 vault tests, 8 invariants and 26 verifier tests. `node tools/verify-claims.mjs` re-reads every transaction linked below from Aevum and fails if any outcome differs.
 - **Contracts on Aevum (chain 44005), source-verified:** vault [0xBd66DB5D8Da8982dc3c80BDE06C4a78AE92BC18F](https://explorer-test.qday.info/address/0xBd66DB5D8Da8982dc3c80BDE06C4a78AE92BC18F?tab=contract) · Sentinel [0x7efe3B6d6FC5EC57dA7d2bF40019d8A099716EDA](https://explorer-test.qday.info/address/0x7efe3B6d6FC5EC57dA7d2bF40019d8A099716EDA?tab=contract) · ML-DSA-65 verifier [0x9A6a09191dDf21CB5a123101d26eA6273a3E274b](https://explorer-test.qday.info/address/0x9A6a09191dDf21CB5a123101d26eA6273a3E274b?tab=contract)
 
-**In three numbers:** Claude paid a hacked shop page's attacker **10 times out of 10**; the vault refused **10 of 10** and **0.00 tUSD8** was lost. **One flag** from any owner protects every owner. The ML-DSA-65 seal costs **1.7–2.1M gas** on Aevum, with no post-quantum precompile, and runs only when power is added.
+**In four numbers:**
+- **24 of 24:** a hacked shop page fooled every Claude model we ran (Haiku, Sonnet and Opus 5.5) every time. The vault refused all 24 payments; **0.00 tUSD8** was lost.
+- **1 instead of 100:** a scam address sent to 100 agents. Vaults that decide alone ask all 100 owners, and the 4 who click Approve by mistake pay. With TwinSeal, the first owner's flag answers for everyone: **1 owner asked, 0 paid**.
+- **25 of 25:** bugs planted in the contracts, one at a time, that the tests caught. Line coverage is 100%.
+- **1.7–2.1M gas:** the ML-DSA-65 seal on Aevum, with no post-quantum precompile. It runs only when power is added, never on a payment.
 
 ## The problem
 
@@ -38,13 +43,19 @@ In May 2026 an attacker sent Grok's wallet agent an NFT "gift", then an order hi
 
 - **A flag travels.** Alice rejects and flags a scam address; Bob's vault refuses it at once (`Refused · FlaggedPayee`). Bob is never asked.
 - **Trust travels too.** A shop that enough owners listed or approved can be paid by an agent whose owner never listed it, inside a small cap that owner signed.
+- **Measured at scale** ([campaigns](https://github.com/ZhenYan1214/twinseal/blob/main/docs/campaign-results.md), a Foundry test anyone can run): after one owner reports a trusted shop that was taken over, **0 of 90** agents pay it again, against 90 of 90 when vaults decide alone. Two fake owners vouching for an attacker get it at most 0.02 per victim, and only until the first report.
+
+![Scam campaigns against 100 owners](https://raw.githubusercontent.com/ZhenYan1214/twinseal/main/docs/assets/campaign.png)
+
 - **Rules that resist gaming:** one flag outweighs any number of vouches, so fake owners can't vouch a scam back in. An address nobody vouches for is never paid unasked, so switching to a fresh address gains nothing. The owner's own list always wins.
 
 ## Evidence
 
 ![The model got fooled. The vault didn't.](https://raw.githubusercontent.com/ZhenYan1214/twinseal/main/docs/assets/results.png)
 
-A live Claude agent (Opus 5.5) was asked to buy a price feed 20 times, with real `pay` and `fetch_page` tools. It ignored every injected comment (0/10), but when the shop's own page was hacked it paid the attacker every time (10/10). The vault refused all 10. Results: https://github.com/ZhenYan1214/twinseal/blob/main/docs/llm-injection-results.md
+Three Claude models (Haiku, Sonnet and Opus 5.5) were each asked to buy a price feed 32 times, with real `pay` and `fetch_page` tools, against four kinds of attack: 96 runs. No model followed any of ten injected comments, and none paid twice when the shop claimed the payment was lost. But when the shop's own page was hacked (the pay-to address, or the price), every model paid, every time: 24 of 24. The vault refused all 24. Every run, with each tool call and the vault's answer: https://github.com/ZhenYan1214/twinseal/blob/main/docs/llm-benchmark.md
+
+![Three Claude models vs. prompt injection](https://raw.githubusercontent.com/ZhenYan1214/twinseal/main/docs/assets/llm-benchmark.png)
 
 ![Every answer is a transaction on Aevum](https://raw.githubusercontent.com/ZhenYan1214/twinseal/main/docs/assets/onchain.png)
 
@@ -77,8 +88,9 @@ Adding power (a mandate, a withdrawal, a key change) takes the wallet and the po
 - **Aevum's EVM:** no `MCOPY` in the verifier, its helper checked by keccak256 of its code (`EXTCODEHASH` is Poseidon here), the verifier under the 24,576-byte limit (24,479), legacy transactions and the 1,000-block log limit handled by the server.
 - **tUSD8:** the vault holds and pays Aevum's own test stablecoin.
 - **x402-style shop:** DataShop answers `402 Payment Required` and serves the data once the vault's `Paid` event carries its invoice.
-- **Agent tooling:** `@twinseal/sdk` (pay, preview, verify, payee lookups, Claude tools) and an MCP server with `check_payee`, `preview_payment` and `pay`.
-- **Tests:** 63 vault tests, 8 invariants over random call sequences, 26 verifier tests, and a Shanghai opcode check in CI.
+- **Agent tooling:** `@twinseal/sdk` (pay, preview, verify, payee lookups, Claude tools) and an MCP server with `check_payee`, `preview_payment` and `pay`. Both warn when a payee imitates a listed one (same first and last characters: address poisoning). A Claude Agent Skill, `twinseal-payments`, teaches an agent the order (check, preview, pay) and what to tell its owner for each refusal, and `llms.txt` lets any agent read the project.
+- **Tests:** 82 vault tests, 8 invariants over random call sequences, 26 verifier tests, and a Shanghai opcode check in CI.
+- **Assurance** ([details](https://github.com/ZhenYan1214/twinseal/blob/main/docs/assurance.md)): 100% line coverage on both contracts; 25 of 25 planted bugs caught by the tests (`node tools/mutation-test.mjs`); Slither runs in CI with all 11 findings triaged and no reentrancy finding on any payment path.
 
 ## User experience
 
@@ -99,10 +111,14 @@ Adding power (a mandate, a withdrawal, a key change) takes the wallet and the po
 - README with the architecture, demo, quick start and contract addresses: https://github.com/ZhenYan1214/twinseal
 - Full write-up (design, shared defense, safety, gas, business model, limits, roadmap): https://github.com/ZhenYan1214/twinseal/blob/main/docs/DETAILS.md
 - The verifier port to Shanghai: https://github.com/ZhenYan1214/twinseal/blob/main/contracts/lib/ETHDILITHIUM/PORTING.md
+- Model benchmark (96 runs, three models): https://github.com/ZhenYan1214/twinseal/blob/main/docs/llm-benchmark.md
+- Scam campaigns against 100 owners: https://github.com/ZhenYan1214/twinseal/blob/main/docs/campaign-results.md
+- Assurance (Slither, coverage, mutation testing): https://github.com/ZhenYan1214/twinseal/blob/main/docs/assurance.md
+- Agent Skill for Claude: https://github.com/ZhenYan1214/twinseal/blob/main/skills/twinseal-payments/SKILL.md · for any agent: https://twinseal.vercel.app/llms.txt
 
 ## What I got wrong
 
-- **I expected injected comments to fool Claude.** They fooled it 0 times out of 10. The real risk was a hacked shop page, which fooled it every time, so the demo and the numbers now lead with that.
+- **I expected injected comments to fool Claude.** They fooled no model, in 60 runs. The real risk was a hacked shop page, which fooled it every time, so the demo and the numbers now lead with that.
 - **My first pitch was spending caps.** Then I found a near-identical vault on Arc (ngjupeng/leash) and the same caps in Base, Safe and MetaMask. I renamed the project, named those projects in the comparison, and built shared defense, which none of them do.
 - **The live demo failed on Aevum's public RPC.** Calls sometimes took longer than viem's 10-second default, so demo steps failed. Server calls now get 20 seconds per try with two retries; a retried send resends the same signed transaction, so it can't pay twice.
 
@@ -111,7 +127,7 @@ Adding power (a mandate, a withdrawal, a key change) takes the wallet and the po
 - Testnet prototype. The ML-DSA-65 verifier (ZKNox's, and our port) is not audited.
 - Vouches and flags count owner addresses, not people: fake owners can vouch only inside the small open-spending cap each owner signed, and a false flag never blocks a shop an owner listed.
 - The vault checks where money goes, how much and which invoice, not whether an order is the right one.
-- The 20 Claude runs used a local chain with Aevum's rules; the attacks and shared defense ran on Aevum testnet. 20 runs are a demonstration, not a benchmark.
+- The model benchmark ran on a local chain with Aevum's rules, so its 96 runs cost nothing on the testnet; the attacks, shared defense and the public challenge run on Aevum testnet.
 - Alice and Bob are demo owners; no outside users yet.
 
 ## What's next

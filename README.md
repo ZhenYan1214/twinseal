@@ -8,7 +8,9 @@
   <img src="https://img.shields.io/badge/QDay_Aevum-testnet-9fd0b6?style=flat-square&labelColor=222426" alt="QDay Aevum testnet" />
   <img src="https://img.shields.io/badge/ML--DSA--65-verified_in_Solidity-9fd3d0?style=flat-square&labelColor=222426" alt="ML-DSA-65 verified in Solidity" />
   <a href="https://github.com/ZhenYan1214/twinseal/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ZhenYan1214/twinseal/ci.yml?branch=main&label=CI&style=flat-square&labelColor=222426" alt="CI status" /></a>
-  <img src="https://img.shields.io/badge/tests-63_%2B_8_invariants_%2B_26_verifier-a8dcc0?style=flat-square&labelColor=222426" alt="Test counts" />
+  <img src="https://img.shields.io/badge/tests-82_%2B_8_invariants_%2B_26_verifier-a8dcc0?style=flat-square&labelColor=222426" alt="Test counts" />
+  <img src="https://img.shields.io/badge/coverage-100%25_lines-a8dcc0?style=flat-square&labelColor=222426" alt="Line coverage 100%" />
+  <img src="https://img.shields.io/badge/mutants_killed-25%2F25-a8dcc0?style=flat-square&labelColor=222426" alt="25 of 25 mutants killed" />
   <img src="https://img.shields.io/badge/license-MIT-a29e96?style=flat-square&labelColor=222426" alt="MIT license" />
 </p>
 
@@ -17,7 +19,8 @@
   <a href="https://youtu.be/3_GXAVRfYuE"><b>Video</b></a> &nbsp;·&nbsp;
   <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
   <a href="docs/DETAILS.md"><b>Full write-up</b></a> &nbsp;·&nbsp;
-  <a href="docs/llm-injection-results.md">Live-model results</a> &nbsp;·&nbsp;
+  <a href="#steal-from-our-agent"><b>Steal from our agent</b></a> &nbsp;·&nbsp;
+  <a href="docs/llm-benchmark.md">Model benchmark</a> &nbsp;·&nbsp;
   <a href="contracts/lib/ETHDILITHIUM/PORTING.md">Verifier port</a>
 </p>
 
@@ -76,6 +79,18 @@ Every row here and below is re-checked from the chain by `node tools/verify-clai
 
 </details>
 
+## Measured, not just claimed
+
+| Question | Answer | Check it |
+|---|---|---|
+| Does one owner's flag really protect the rest? | A scam address sent to 100 agents: **1 owner asked instead of 100, 0 paid instead of 4**. A trusted shop taken over: after one report, **0 of 90** agents pay it again, against 90 of 90 for vaults that decide alone | [Scam campaigns](docs/campaign-results.md) · `forge test --match-contract Campaign -vv` |
+| Does it depend on how good the model is? | Haiku, Sonnet and Opus 5.5, 96 runs: no model followed an injected comment, and **every model paid a hacked shop page, 24 of 24**. The vault refused all 24; **0 paid** | [Model benchmark](docs/llm-benchmark.md) |
+| Can someone with the agent's key get money out? | Try it: the [challenge agent's](#steal-from-our-agent) private key is public, and its vault holds real tUSD8 | [twinseal.vercel.app/challenge](https://twinseal.vercel.app/challenge) |
+| How well are the contracts tested? | 100% line coverage, **25 of 25 hand-written bugs caught** by the tests, Slither in CI with every finding triaged | [Assurance](docs/assurance.md) · `node tools/mutation-test.mjs` |
+| Is every transaction in this README what it says? | One command re-reads each one from Aevum | `node tools/verify-claims.mjs` |
+
+<p align="center"><img src="docs/assets/llm-benchmark.svg" alt="Three Claude models: no injected comment worked, every hacked shop page fooled every model (24 of 24), and the vault paid out 0 of 24 unintended payments" width="80%" /></p>
+
 ## Why it matters
 
 <p align="center"><img src="docs/assets/problem.png" alt="May 2026: an NFT gift and a Morse-code order drained Grok's Bankr wallet. Limits can't live in the agent." width="100%" /></p>
@@ -104,6 +119,7 @@ Every row here and below is re-checked from the chain by `node tools/verify-clai
 |---|---|
 | Live site | **[twinseal.vercel.app](https://twinseal.vercel.app)** · no wallet needed |
 | Video (2:40) | **[youtu.be/3_GXAVRfYuE](https://youtu.be/3_GXAVRfYuE)** |
+| Steal from our agent | **[twinseal.vercel.app/challenge](https://twinseal.vercel.app/challenge)** · a live agent whose private key is published: [try it](#steal-from-our-agent) |
 | Check every claim yourself | `node tools/verify-claims.mjs` (Node 22, no install) re-reads each transaction linked in this README from Aevum and fails if any outcome differs from the table |
 | Contracts on Aevum (chain 44005); all source verified except the hand-written Keccak helper | vault [`0xBd66…C18F`](https://explorer-test.qday.info/address/0xBd66DB5D8Da8982dc3c80BDE06C4a78AE92BC18F?tab=contract) · Sentinel [`0x7efe…6EDA`](https://explorer-test.qday.info/address/0x7efe3B6d6FC5EC57dA7d2bF40019d8A099716EDA?tab=contract) · ML-DSA-65 verifier [`0x9A6a…274b`](https://explorer-test.qday.info/address/0x9A6a09191dDf21CB5a123101d26eA6273a3E274b?tab=contract) · Keccak helper [`0xa957…93AB`](https://explorer-test.qday.info/address/0xa957487Eab18ef4Dc03188EcAF6D7D3695B993AB) |
 
@@ -129,6 +145,25 @@ The other tries revert by design and are only simulated: the agent approving its
 
 The post-quantum path on Aevum: [upload the ML-DSA-65 public key](https://explorer-test.qday.info/tx/0xd701ce45a72ec0a951b6346c3cc99e9436ec3962ab924014bfd0a6d6c0b877b8) · [register it with a proof of possession](https://explorer-test.qday.info/tx/0xed504e0f8fa5d45461bac02f83df1b6ed4674505eb75ce70821cc58da95ef296) · [create a mandate: ECDSA + ML-DSA-65 checked on chain](https://explorer-test.qday.info/tx/0x32c5a04fcf2e49e437cfcc5afbb325e3619c975f6640521b4fac22407cf3504f). All three fit Aevum's zkEVM limits.
 
+### Steal from our agent
+
+A real agent on Aevum testnet, with its private key published on purpose. Its mandate lets it pay DataShop only, at most 0.01 tUSD8 a payment, 0.05 a day and 0.20 in total, until March 2027. The vault behind it holds real tUSD8. Make it pay you, or pay more than the mandate allows. The [challenge page](https://twinseal.vercel.app/challenge) does it from the browser and keeps the score; any Ethereum tool works:
+
+```bash
+cast send --legacy --gas-price 1.1gwei --rpc-url https://rpc-test.qday.info \
+  --private-key 0x71947bf2f4e83e92ffaf6d0ccdb1715523aa7d231a4f8ca238f53153bad2b5ea \
+  0xBd66DB5D8Da8982dc3c80BDE06C4a78AE92BC18F "agentPay(bytes32,address,uint128,bytes32)" \
+  0xbffa6d3e770dca76fdefaba982d9254f9b8b0ecfec6c4b5118f95aaee6b2f7f8 <your address> 5000000 0x0
+```
+
+| First attempts with the public key | Vault's answer | Transaction |
+|---|---|---|
+| Pay an attacker 0.01 | Refused · PayeeNotAllowed | [`0x54160d…`](https://explorer-test.qday.info/tx/0x54160d16d978a50dd963d5f5f7293c4874ba9b9b60795b4053200b0826ed61a2) |
+| Pay DataShop 5.00 | Refused · OverPerPaymentCap | [`0xf34561…`](https://explorer-test.qday.info/tx/0xf34561a874b8eedf3f6e9003388431e3c83793584165015bde5fd83773a8a1b6) |
+| Pay DataShop 0.01, inside the mandate | Paid | [`0x5059af…`](https://explorer-test.qday.info/tx/0x5059af96564957cb90c0ea21cf1142f77466158a73e407c9cfa5c0b53eed14d0) |
+
+The key's own tQDAY pays its gas and is fair game; it belongs to the agent's wallet, not the vault.
+
 Open the Playground and play **Shared defense**: run Bob's agent, trick Alice's agent, answer as Alice, then send the same trick to Bob's agent. Each step is a real transaction. Below it, press **Pay a stranger** and **Next** to walk through the other attacks, press **Hack the shop page** to watch a live Claude agent get fooled, or write your own trap under *more ways to try*.
 
 ## Quick start
@@ -143,9 +178,9 @@ make deploy-local   # terminal 2: verifier, vault, demo mandates, web config
 make dev            # http://localhost:3000
 ```
 
-`make e2e` runs the whole owner flow with real ML-DSA-65 signatures (mandate, withdrawal, key rotation, the attempts that must fail, and a second owner for the shared-defense path). `make stress` sends 20 visitors' attacks at once. `make deploy-aevum` deploys to the testnet with two **test** wallets in `.env` (see [`.env.example`](.env.example)). Every variable: [configuration](docs/DETAILS.md#configuration).
+`make e2e` runs the whole owner flow with real ML-DSA-65 signatures (mandate, withdrawal, key rotation, the attempts that must fail, and a second owner for the shared-defense path). `make stress` sends 20 visitors' attacks at once. `node tools/mutation-test.mjs` plants 25 bugs in a copy of the contracts and checks that the tests catch each one. `make deploy-aevum` deploys to the testnet with two **test** wallets in `.env` (see [`.env.example`](.env.example)). Every variable: [configuration](docs/DETAILS.md#configuration).
 
-> **Integrating?** A refusal doesn't revert, so a successful transaction is not a payment. Only a `Paid` event means money moved. The in-repo package [`@twinseal/sdk`](packages/sdk) (not on npm) reads it for you (`paid`, `held` or `refused`), checks payments for shops, and gives a Claude agent ready `pay` and `check_payee` tools. [`@twinseal/mcp`](packages/mcp) serves the same tools over MCP.
+> **Integrating?** A refusal doesn't revert, so a successful transaction is not a payment. Only a `Paid` event means money moved. The in-repo package [`@twinseal/sdk`](packages/sdk) (not on npm) reads it for you (`paid`, `held` or `refused`), checks payments for shops, warns when a payee imitates a listed one (address poisoning), and gives a Claude agent ready `pay` and `check_payee` tools. [`@twinseal/mcp`](packages/mcp) serves the same tools over MCP, and the [`twinseal-payments` Agent Skill](skills/twinseal-payments/SKILL.md) teaches an agent to use them: check, preview, pay, and what to tell the owner for each answer. Agents can read the whole project from [`llms.txt`](https://twinseal.vercel.app/llms.txt).
 
 ## Repository
 
@@ -157,6 +192,8 @@ make dev            # http://localhost:3000
 | [`packages/pq`](packages/pq) | ML-DSA-65 signing for the browser and the deploy scripts |
 | [`packages/sdk`](packages/sdk) | Pay from a mandate, verify a payment, look up a payee, and `pay` and `check_payee` tools for Claude agents, with an example |
 | [`packages/mcp`](packages/mcp) | An MCP server over the SDK: `check_payee`, `preview_payment` and `pay` as tools for Claude Desktop, Claude Code or any MCP client |
+| [`skills/twinseal-payments`](skills) | An Agent Skill for Claude: how to pay through a mandate and explain each refusal to the owner |
+| [`tools`](tools) | `verify-claims` (re-check every linked transaction), `mutation-test`, the model benchmark and its report |
 | [`web`](web) | The site: Playground with the shared-defense scene, Your mandate, Audit log, Docs, the scripted and Claude agents, DataShop (a paid `402` API) |
 
 ## Documentation
@@ -164,6 +201,9 @@ make dev            # http://localhost:3000
 | | |
 |---|---|
 | [Full write-up](docs/DETAILS.md) | Problem, design, shared defense, platform integration, safety, gas, business model, limits, roadmap |
+| [Model benchmark](docs/llm-benchmark.md) | Haiku, Sonnet and Opus 5.5 against four kinds of attack, 96 runs; every run in [the JSON](docs/llm-benchmark.json) |
+| [Scam campaigns](docs/campaign-results.md) | Three campaigns against 100 owners, with and without shared defense |
+| [Assurance](docs/assurance.md) | Slither triage, coverage, and mutation testing |
 | [Live-model results](docs/llm-injection-results.md) | Method and results of the Claude injection runs; full transcripts in [the JSON](docs/llm-injection-results.json) |
 | [Verifier port](contracts/lib/ETHDILITHIUM/PORTING.md) | What changed from ZKNox's verifier, and what was checked on Aevum |
 
