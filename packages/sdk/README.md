@@ -28,6 +28,8 @@ const r = await payeeStatus(publicClient, { vault, payee });
 
 TwinSeal vaults share what their owners decide: an owner who lists or approves a payee vouches for it, and one who rejects a payment can flag it. `payeeStatus` reads that record. `claudeCheckPayeeTool({ publicClient, vault })` gives a Claude agent the same lookup as a `check_payee` tool. It is advice for the model; the vault enforces the same record at payment time, so a flagged address is refused whatever the model decides.
 
+**Lookalikes.** Give the tool the mandate, `claudeCheckPayeeTool({ publicClient, vault, mandateId, labels })`, and it also reports `on_mandate`, plus `lookalike: { of, label?, reason }` and a plain-English `warning` when the address is not on the list but imitates a payee that is (same first 4 and last 4 hex characters, or at most 4 edits apart): address poisoning. `previewPayment` adds the same two fields. `findLookalike(payee, listed, labels)` is the rule on its own. Advice only: the vault decides by the exact address.
+
 ## For a Claude agent
 
 ```js
@@ -51,5 +53,7 @@ if (!v.paid) return reply402(v.why); // "refused: this payee is not on the manda
 ```
 
 ## Tests
+
+`pnpm --filter @twinseal/sdk test:unit` runs the lookalike rule's unit tests (no chain needed).
 
 `pnpm --filter @twinseal/sdk test` runs 17 checks against the local demo deployment (`make anvil`, `make deploy-local`): a payment, a shop's check, a duplicate invoice, an attacker payee, a held payment, a wrong agent key, payee lookups, and the Claude tools with bad and injected input.

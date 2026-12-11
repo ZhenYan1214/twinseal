@@ -35,10 +35,32 @@ export interface PaymentOutcome {
   hash: Hex;
 }
 
+/** A payee that is not on the mandate's list but imitates one that is (address poisoning). Advice only. */
+export interface Lookalike {
+  /** The listed payee it imitates. */
+  of: Address;
+  /** That payee's name, when labels were given. */
+  label?: string;
+  /** "same first 4 and last 4 characters" or "only N characters different". */
+  reason: string;
+  /** Edit distance between the two addresses' hex. */
+  distance: number;
+}
+/** Payee names, keyed by address. */
+export type PayeeLabels = Record<string, string>;
+export declare const LOOKALIKE_MAX_EDITS: number;
+export declare function shortAddress(address: string): string;
+export declare function findLookalike(payee: string, listed: readonly string[], labels?: PayeeLabels): Lookalike | null;
+export declare function lookalikeWarning(lookalike: Lookalike, vaultWould?: "pay" | "hold" | "refuse" | "open"): string;
+export declare function mandatePayees(
+  publicClient: PublicClient,
+  q: { vault: Address; mandateId: Hex },
+): Promise<{ payees: Address[]; /** 0n = the list only */ openCap: bigint }>;
+
 export declare function previewPayment(
   publicClient: PublicClient,
-  req: PaymentRequest,
-): Promise<{ allowed: boolean; outcome: "pay" | "hold" | "refuse"; reason: Reason; text: string }>;
+  req: PaymentRequest & { labels?: PayeeLabels },
+): Promise<{ allowed: boolean; outcome: "pay" | "hold" | "refuse"; reason: Reason; text: string; lookalike?: Lookalike; warning?: string }>;
 
 export interface PayeeRecord {
   status: PayeeStanding;
@@ -78,6 +100,7 @@ export declare function claudePayTool(opts: {
 
 export interface ClaudeCheckPayeeTool {
   definition: { name: "check_payee"; description: string; input_schema: Record<string, unknown> };
-  run(input: unknown): Promise<{ content: string; isError: boolean; status?: PayeeRecord }>;
+  run(input: unknown): Promise<{ content: string; isError: boolean; status?: PayeeRecord; lookalike?: Lookalike }>;
 }
-export declare function claudeCheckPayeeTool(opts: { publicClient: PublicClient; vault: Address }): ClaudeCheckPayeeTool;
+/** With `mandateId`, the answer also has `on_mandate`, and `lookalike` and `warning` for an imitation of a listed payee. */
+export declare function claudeCheckPayeeTool(opts: { publicClient: PublicClient; vault: Address; mandateId?: Hex; labels?: PayeeLabels }): ClaudeCheckPayeeTool;

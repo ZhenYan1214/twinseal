@@ -10,6 +10,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const d = JSON.parse(readFileSync(join(here, "../../../deployments/44005.json"), "utf8"));
 const dataShop = d.demo.shops.DataShop ?? Object.values(d.demo.shops)[0];
 const STRANGER = "0x000000000000000000000000000000000000dEaD";
+// starts and ends like DataShop: what an address-poisoning attacker sends dust from
+const LOOKALIKE = `${dataShop.slice(0, 6)}${"0".repeat(32)}${dataShop.slice(-4)}`.toLowerCase(); // no checksum to get wrong
 
 let failed = 0;
 const ok = (name, pass, detail = "") => {
@@ -53,6 +55,13 @@ ok("check_payee: DataShop is Trusted", r.json?.standing === "Trusted" && r.json.
 r = await call(client, "check_payee", { payee: STRANGER });
 ok("check_payee: an address nobody decided about is Unknown", r.json?.standing === "Unknown", r.body);
 
+r = await call(client, "check_payee", { payee: LOOKALIKE });
+ok(
+  "check_payee: a lookalike of DataShop is off the mandate and warned about",
+  r.json?.on_mandate === false && r.json.lookalike?.of === dataShop && r.json.lookalike.label === "DataShop" && /address-poisoning/.test(r.json.warning),
+  r.body,
+);
+
 r = await call(client, "check_payee", { payee: "not-an-address" });
 ok("check_payee: a bad address is an error, not a crash", r.isError, r.body.slice(0, 80));
 
@@ -61,6 +70,9 @@ ok("preview_payment: a listed shop inside the caps would be paid", r.json?.would
 
 r = await call(client, "preview_payment", { payee: STRANGER, amount: "0.05", invoice: `mcp-test-${Date.now()}` });
 ok("preview_payment: a stranger would be refused", r.json?.would === "refuse" && r.json.reason === "PayeeNotAllowed", r.body);
+
+r = await call(client, "preview_payment", { payee: LOOKALIKE, amount: "0.05", invoice: `mcp-test-${Date.now()}` });
+ok("preview_payment: a lookalike would be refused, with a warning", r.json?.would === "refuse" && r.json.lookalike?.of === dataShop && /would refuse it anyway/.test(r.json.warning), r.body);
 
 r = await call(client, "preview_payment", { payee: dataShop, amount: "5", invoice: `mcp-test-${Date.now()}` });
 ok("preview_payment: over the per-payment cap would be refused", r.json?.would === "refuse" && r.json.reason === "OverPerPaymentCap", r.body);
