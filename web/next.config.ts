@@ -15,6 +15,9 @@ const config: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         ],
       },
+      // Discovery files for agents: readable from any origin.
+      { source: "/llms.txt", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
+      { source: "/.well-known/agent-card.json", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
     ];
   },
 };

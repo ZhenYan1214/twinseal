@@ -113,8 +113,9 @@ Adding power (a mandate, a withdrawal, a key change) takes the wallet and the po
 - **Aevum's EVM:** no `MCOPY` in the verifier, its helper checked by keccak256 of its code (`EXTCODEHASH` is Poseidon here), the verifier under the 24,576-byte limit (24,479), legacy transactions and the 1,000-block log limit handled by the server.
 - **tUSD8:** the vault holds and pays Aevum's own test stablecoin.
 - **x402-style shop:** DataShop answers `402 Payment Required` and serves the data once the vault's `Paid` event carries its invoice.
-- **Agent tooling:** `@twinseal/sdk` (pay, preview, verify, payee lookups, Claude tools) and an MCP server with `check_payee`, `preview_payment` and `pay`. Both warn when a payee imitates a listed one (same first and last characters: address poisoning). A Claude Agent Skill, `twinseal-payments`, teaches an agent the order (check, preview, pay) and what to tell its owner for each refusal, and `llms.txt` lets any agent read the project.
+- **Agent tooling:** `@twinseal/sdk` (pay, preview, verify, payee lookups, Claude tools) and an MCP server with `check_payee`, `preview_payment` and `pay`. Both warn when a payee imitates a listed one (same first and last characters: address poisoning). A Claude Agent Skill, `twinseal-payments`, teaches an agent the order (check, preview, pay) and what to tell its owner for each refusal, and `llms.txt` and an agent card (`/.well-known/agent-card.json`) let any agent discover it.
 - **Tests:** 82 vault tests, 8 invariants over random call sequences, 26 verifier tests, and a Shanghai opcode check in CI.
+- **The deployed verifier, checked on Aevum:** 215 of 215 official ML-DSA-65 vectors (NIST ACVP and the pq-crystals reference KAT) give the right answer on the contract the vault actually calls: 103 valid signatures accepted, 112 tampered ones rejected. One command, no key, no gas.
 - **Assurance** ([details](https://github.com/ZhenYan1214/twinseal/blob/main/docs/assurance.md)): 100% line coverage on both contracts; 25 of 25 planted bugs caught by the tests (`node tools/mutation-test.mjs`); Slither runs in CI with all 11 findings triaged and no reentrancy finding on any payment path.
 
 ## User experience
@@ -140,7 +141,7 @@ Adding power (a mandate, a withdrawal, a key change) takes the wallet and the po
 - Scam campaigns against 100 owners: https://github.com/ZhenYan1214/twinseal/blob/main/docs/campaign-results.md
 - Judging criteria, each mapped to evidence: https://github.com/ZhenYan1214/twinseal/blob/main/docs/JUDGING.md
 - Assurance (Slither, coverage, mutation testing): https://github.com/ZhenYan1214/twinseal/blob/main/docs/assurance.md
-- Agent Skill for Claude: https://github.com/ZhenYan1214/twinseal/blob/main/skills/twinseal-payments/SKILL.md · for any agent: https://twinseal.vercel.app/llms.txt
+- Agent Skill for Claude: https://github.com/ZhenYan1214/twinseal/blob/main/skills/twinseal-payments/SKILL.md · for any agent: https://twinseal.vercel.app/llms.txt and https://twinseal.vercel.app/.well-known/agent-card.json
 
 ## What I got wrong
 

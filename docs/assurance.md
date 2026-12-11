@@ -1,6 +1,6 @@
 # Assurance: static analysis, coverage, mutation testing
 
-Three independent checks on the two contracts that are deployed and source-verified on Aevum:
+Four independent checks. The first three are on the two contracts that are deployed and source-verified on Aevum:
 `contracts/src/TwinSealVault.sol` and `contracts/src/Sentinel.sol`. None of them changed a byte of either file
 (`git diff contracts/src` is empty); everything below was added around them (tests, a config, a script, a CI job).
 
@@ -9,6 +9,9 @@ Three independent checks on the two contracts that are deployed and source-verif
 | Static analysis | Slither 0.11.6 | 0 high, 1 medium, 9 low, 1 informational: 11 findings, all triaged, none a real issue |
 | Coverage | `forge coverage` (Foundry 1.8.5) | TwinSealVault 100% lines, 99.7% statements, 98.7% branches, 100% functions; Sentinel 100% on all four |
 | Mutation testing | `tools/mutation-test.mjs` (25 hand-written mutants) | 25 of 25 killed (100%); 22 of 25 (88%) before `Coverage.t.sol` was added |
+| Official vectors against the **deployed** ML-DSA-65 verifier | `pnpm --filter @twinseal/pq nist-onchain` | 215 of 215 correct on Aevum: 103 valid signatures accepted, 112 invalid ones rejected |
+
+The fourth is on the verifier itself, the contract the vault calls for every owner signature. See [section 4](#4-official-ml-dsa-65-vectors-against-the-deployed-verifier).
 
 ---
 
@@ -184,3 +187,24 @@ Same fixtures and helpers as `TwinSealVault.t.sol` (mock ML-DSA-65 verifier, Moc
   `test_dailyWindow_isAUtcDay_notAnHour`: each cap is checked exactly at its limit and one unit above, so M01-M03 and
   M17 each fail a test written for that rule, not only as a side effect of broader tests
 - `test_sentinel_status_tieBetweenFlagsAndVouchesIsFlagged` (kills M25)
+
+---
+
+## 4. Official ML-DSA-65 vectors against the deployed verifier
+
+The 26 verifier tests run in Foundry, against a fresh copy of the verifier. This check runs the official vectors through **the verifier deployed on Aevum testnet** ([`0x9A6a…274b`](https://explorer-test.qday.info/address/0x9A6a09191dDf21CB5a123101d26eA6273a3E274b?tab=contract), source-verified), with its Keccak helper, inside Aevum's zkEVM.
+
+- **Command:** `pnpm --filter @twinseal/pq nist-onchain` ([`packages/pq/scripts/nist-onchain.mjs`](../packages/pq/scripts/nist-onchain.mjs)). Every call is an `eth_call`: no key, no gas, nothing written.
+- **NIST ACVP sigVer, ML-DSA-65** (FIPS 204, external interface, no pre-hash, with a context string, the form TwinSeal uses): 15 cases. 3 valid signatures must verify; 12 must fail (modified message, commitment, response `z`, hint). Each must give exactly the expected answer.
+- **pq-crystals reference KAT** (`PQCsignKAT_Dilithium3.rsp`, FIPS 204): 100 keys and signatures, each of which must verify; each is run again with one bit of the message flipped, which must not.
+- **How the keys get there:** the verifier reads a key from two SSTORE2 contracts that `setKey` writes. Uploading 115 keys would cost about 1 billion gas, so the call places each key's two halves at two unused addresses with `eth_call`'s state override, byte for byte what `setKey` would have written (`0x00` followed by the data). The verifier's code is the one on chain.
+
+| Set | Cases | Expected | Result on Aevum |
+|---|---|---|---|
+| NIST ACVP sigVer | 15 | 3 accept, 12 reject | 15 of 15 correct |
+| pq-crystals KAT, as published | 100 | accept | 100 of 100 accepted |
+| pq-crystals KAT, message changed | 100 | reject | 100 of 100 rejected |
+| **Total** | **215** | 103 accept, 112 reject | **215 of 215 correct** |
+
+Run on 11 December 2026 against block 5,386,457. The script exits 1 if any vector gives the wrong answer.
+

@@ -14,6 +14,7 @@ Agents: check the payee and preview the payment before paying, never pay an addr
 
 ## For agents and integrators
 
+- [Agent card](https://twinseal.vercel.app/.well-known/agent-card.json): skills, interfaces and contract addresses as JSON (A2A agent card format)
 - [Agent Skill: twinseal-payments](https://github.com/ZhenYan1214/twinseal/blob/main/skills/twinseal-payments/SKILL.md): how an agent should pay through a TwinSeal vault and read the vault's answers
 - [Installing the skill](https://github.com/ZhenYan1214/twinseal/blob/main/skills/README.md): copy the folder into ~/.claude/skills/ or a project's .claude/skills/
 - [MCP server](https://github.com/ZhenYan1214/twinseal/blob/main/packages/mcp/README.md): `check_payee`, `preview_payment` and `pay` for Claude Desktop, Claude Code or any MCP client

@@ -1,0 +1,56 @@
+{
+  "protocolVersion": "0.3.0",
+  "name": "TwinSeal",
+  "description": "Spending mandates for AI agents on QDay Aevum testnet (chain 44005). An owner seals a mandate with ECDSA and ML-DSA-65 (post-quantum, verified in Solidity): payees, caps per payment, per day and in total, an approval line and an expiry. The agent's key can only ask; the vault answers paid, held for the owner, or refused with a reason. A shared Sentinel makes one owner's flag protect every owner's agent. A refusal is a Refused event in a successful transaction: only a Paid event is a payment.",
+  "url": "https://twinseal.vercel.app/api",
+  "preferredTransport": "HTTP+JSON",
+  "version": "0.1.0",
+  "provider": { "organization": "TwinSeal", "url": "https://github.com/ZhenYan1214/twinseal" },
+  "documentationUrl": "https://twinseal.vercel.app/llms.txt",
+  "capabilities": { "streaming": false, "pushNotifications": false, "stateTransitionHistory": false },
+  "defaultInputModes": ["application/json"],
+  "defaultOutputModes": ["application/json"],
+  "skills": [
+    {
+      "id": "check_payee",
+      "name": "Check a payee",
+      "description": "Whether an address is on the mandate, vouched for by other owners, or flagged in the shared Sentinel, and whether it imitates a listed payee (address poisoning). MCP tool check_payee; SDK payeeStatus and findLookalike.",
+      "tags": ["payments", "safety", "address-poisoning", "sentinel"],
+      "examples": ["Is 0x… safe to pay under my mandate?"]
+    },
+    {
+      "id": "preview_payment",
+      "name": "Preview a payment",
+      "description": "Simulates agentPay and says what the vault would do: paid, held for the owner, or refused with its reason (PayeeNotAllowed, OverDailyCap, FlaggedPayee, …), before anything is sent. MCP tool preview_payment; SDK previewPayment.",
+      "tags": ["payments", "mandate", "simulation"],
+      "examples": ["Would paying 0.05 tUSD8 to DataShop go through?"]
+    },
+    {
+      "id": "pay",
+      "name": "Pay from a mandate",
+      "description": "Asks the vault to pay in tUSD8 under the owner's mandate, with a ref for the invoice so it is paid once, and reports the vault's answer from its events. MCP tool pay; SDK payFromMandate and verifyPayment.",
+      "tags": ["payments", "tUSD8", "x402", "aevum"],
+      "examples": ["Pay DataShop's invoice inv-42 for the price feed."]
+    },
+    {
+      "id": "datashop",
+      "name": "Buy data over HTTP 402",
+      "description": "GET /api/datashop answers 402 Payment Required with the price, an invoice and where to pay; with ?tx=0x…&invoice=… it checks the vault's Paid event and serves the data.",
+      "tags": ["x402", "http-402", "pay-per-call"],
+      "examples": ["GET https://twinseal.vercel.app/api/datashop"]
+    }
+  ],
+  "additionalInterfaces": [
+    { "url": "https://github.com/ZhenYan1214/twinseal/blob/main/packages/mcp/README.md", "transport": "MCP (stdio)" }
+  ],
+  "x-twinseal": {
+    "chainId": 44005,
+    "rpc": "https://rpc-test.qday.info",
+    "vault": "0xBd66DB5D8Da8982dc3c80BDE06C4a78AE92BC18F",
+    "sentinel": "0x7efe3B6d6FC5EC57dA7d2bF40019d8A099716EDA",
+    "pqVerifier": "0x9A6a09191dDf21CB5a123101d26eA6273a3E274b",
+    "token": "0x456569838f1d43009A91ebA4263147Afd7233483",
+    "agentSkill": "https://github.com/ZhenYan1214/twinseal/blob/main/skills/twinseal-payments/SKILL.md",
+    "challenge": "https://twinseal.vercel.app/challenge"
+  }
+}
